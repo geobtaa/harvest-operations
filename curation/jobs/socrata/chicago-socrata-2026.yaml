@@ -1,0 +1,93 @@
+# Socrata curation job template. Setup notes:
+# socrata_curation_pipeline_reference.md
+version: 1
+
+job:
+  id: "chicago-socrata-2026"
+  work_directory: ../../work/chicago-socrata-2026
+
+provider: BTAA-GIN
+
+hub:
+  name: "Chicago Data Portal"
+  landing_page: "https://data.cityofchicago.org/"
+  dcat_api: "https://data.cityofchicago.org/data.json"
+  # Optional when the SODA API is served from a different origin.
+  soda_api_base: "https://data.cityofchicago.org"
+  website_reference_id: "12c-01"
+  websites_csv: ../../../reference_data/websites.csv
+
+coordinate_reference_system:
+  authority: "EPSG:3435"
+  uri: "https://spatialreference.org/ref/epsg/3435/"
+
+metadata:
+  code: "b1g_17_14000"
+  member_of: b1g_urbanBaseLayers
+  export_date: "2026-11-26"
+
+# Every output filename is assembled as:
+# <city_abbreviation>_<record filename_theme>_<download_year>.gpkg
+file_naming:
+  city_abbreviation: "chi"
+  download_year: "2026"
+
+download:
+  # SODA2 defaults to 1,000 rows unless $limit is explicit. Keep this at or
+  # below SODA2's 50,000-row maximum. Smaller pages reduce timeout risk.
+  page_size: 10000
+  # Optional. The token itself is never stored in YAML or the manifest.
+  app_token_environment: SOCRATA_APP_TOKEN
+
+selection_criteria:
+  allowed_resource_types:
+    - Polygon data
+    - Line data
+    - Point data
+
+manual_review:
+  required_fields:
+    - filename
+    - ID
+    - Title
+    - Description
+    - Creator
+    - Publisher
+    - Provider
+    - Resource Class
+    - Rights
+    - Access Rights
+
+derivatives:
+  pmtiles_config: ../../pmtiles_config.sample.json
+
+records:
+  - id: "qqq8-j68g"
+    filename_theme: "boundary"
+    basic_theme: "Municipal boundary"
+    # Add when the DCAT title does not contain the desired archive year.
+    # temporal_year: "YYYY"
+
+  - id: "syp8-uezg"
+    filename_theme: "buildings"
+    basic_theme: "Building footprints"
+    # Add when the DCAT title does not contain the desired archive year.
+    # temporal_year: "YYYY"
+
+  - id: "ejsh-fztr"
+    filename_theme: "parks"
+    basic_theme: "Parks"
+    # Add when the DCAT title does not contain the desired archive year.
+    # temporal_year: "YYYY"
+
+  - id: "pr57-gg9e"
+    filename_theme: "streets"
+    basic_theme: "Street centerlines"
+    # Add when the DCAT title does not contain the desired archive year.
+    # temporal_year: "YYYY"
+
+  - id: "dj47-wfun"
+    filename_theme: "Zoning"
+    basic_theme: "zoning"
+    # Add when the DCAT title does not contain the desired archive year.
+    # temporal_year: "YYYY"

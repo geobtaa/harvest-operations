@@ -1,0 +1,454 @@
+{
+  "version": 1,
+  "source_platform": "socrata",
+  "job_id": "chicago-socrata-2026",
+  "config_path": "curation/jobs/socrata/chicago-socrata-2026.yaml",
+  "work_directory": "curation/work/chicago-socrata-2026",
+  "metadata_path": "metadata/metadata.csv",
+  "file_naming": {
+    "city_abbreviation": "chi",
+    "download_year": "2026"
+  },
+  "config_sha256": "17ab16f7c37a848b6ad8cc2c925bd7c4dba890c3139c5ec291106b255bd77c43",
+  "created_at": "2026-11-27T00:15:58+00:00",
+  "updated_at": "2026-11-27T00:46:11+00:00",
+  "manual_review": {
+    "status": "confirmed",
+    "confirmed_at": "2026-11-27T00:23:16+00:00",
+    "metadata_sha256": "c428e23d05132f717274ba053f1b40bf939e1d91785b0c3fa6a9aec936264a21",
+    "pipeline_updated_at": "2026-11-27T00:38:58+00:00"
+  },
+  "stages": {
+    "validate": {
+      "status": "completed",
+      "completed_at": "2026-11-27T00:15:58+00:00"
+    },
+    "metadata": {
+      "status": "completed",
+      "completed_at": "2026-11-27T00:15:58+00:00"
+    },
+    "download": {
+      "status": "completed",
+      "completed_at": "2026-11-27T00:38:52+00:00",
+      "outputs": [
+        {
+          "status": "skipped_existing",
+          "output": "chi_boundary_2026/chi_boundary_2026.gpkg"
+        },
+        {
+          "feature_count": 820606,
+          "page_count": 83,
+          "page_size": 10000,
+          "source_url": "https://data.cityofchicago.org/resource/syp8-uezg.geojson",
+          "output": "chi_buildings_2026/chi_buildings_2026.gpkg",
+          "status": "downloaded"
+        },
+        {
+          "feature_count": 617,
+          "page_count": 1,
+          "page_size": 10000,
+          "source_url": "https://data.cityofchicago.org/resource/ejsh-fztr.geojson",
+          "output": "chi_parks_2026/chi_parks_2026.gpkg",
+          "status": "downloaded"
+        },
+        {
+          "feature_count": 56338,
+          "page_count": 6,
+          "page_size": 10000,
+          "source_url": "https://data.cityofchicago.org/resource/pr57-gg9e.geojson",
+          "output": "chi_streets_2026/chi_streets_2026.gpkg",
+          "status": "downloaded"
+        },
+        {
+          "feature_count": 15051,
+          "page_count": 2,
+          "page_size": 10000,
+          "source_url": "https://data.cityofchicago.org/resource/dj47-wfun.geojson",
+          "output": "chi_Zoning_2026/chi_Zoning_2026.gpkg",
+          "status": "downloaded"
+        }
+      ]
+    },
+    "enrich": {
+      "status": "completed",
+      "completed_at": "2026-11-27T00:38:58+00:00",
+      "records": [
+        {
+          "filename": "chi_boundary_2026.gpkg",
+          "feature_count": 1,
+          "resource_type": "Polygon data",
+          "bounding_box": "-87.9423,41.6440,-87.5202,42.0242"
+        },
+        {
+          "filename": "chi_buildings_2026.gpkg",
+          "feature_count": 820606,
+          "resource_type": "Polygon data",
+          "bounding_box": "-87.9420,41.6441,-87.5202,42.0242"
+        },
+        {
+          "filename": "chi_parks_2026.gpkg",
+          "feature_count": 617,
+          "resource_type": "Polygon data",
+          "bounding_box": "-87.8416,41.6444,-87.5206,42.0238"
+        },
+        {
+          "filename": "chi_streets_2026.gpkg",
+          "feature_count": 56338,
+          "resource_type": "Line data",
+          "bounding_box": "-87.9423,41.6440,-87.5204,42.0242"
+        },
+        {
+          "filename": "chi_Zoning_2026.gpkg",
+          "feature_count": 15051,
+          "resource_type": "Polygon data",
+          "bounding_box": "-87.9423,41.6440,-87.5202,42.0242"
+        }
+      ]
+    },
+    "dictionaries": {
+      "status": "completed",
+      "completed_at": "2026-11-27T00:39:27+00:00",
+      "outputs": [
+        "chi_boundary_2026/chi_boundary_2026.csv",
+        "chi_buildings_2026/chi_buildings_2026.csv",
+        "chi_parks_2026/chi_parks_2026.csv",
+        "chi_streets_2026/chi_streets_2026.csv",
+        "chi_Zoning_2026/chi_Zoning_2026.csv"
+      ]
+    },
+    "embed": {
+      "status": "completed",
+      "completed_at": "2026-11-27T00:42:08+00:00",
+      "outputs": [
+        "chi_boundary_2026/chi_boundary_2026.gpkg",
+        "chi_buildings_2026/chi_buildings_2026.gpkg",
+        "chi_parks_2026/chi_parks_2026.gpkg",
+        "chi_streets_2026/chi_streets_2026.gpkg",
+        "chi_Zoning_2026/chi_Zoning_2026.gpkg"
+      ]
+    },
+    "thumbnails": {
+      "status": "completed",
+      "completed_at": "2026-11-27T00:42:50+00:00",
+      "outputs": [
+        "chi_boundary_2026/chi_boundary_2026.png",
+        "chi_buildings_2026/chi_buildings_2026.png",
+        "chi_parks_2026/chi_parks_2026.png",
+        "chi_streets_2026/chi_streets_2026.png",
+        "chi_Zoning_2026/chi_Zoning_2026.png"
+      ]
+    },
+    "derivatives": {
+      "status": "completed",
+      "completed_at": "2026-11-27T00:45:59+00:00",
+      "report": "reports/pmtiles_build_report.csv"
+    },
+    "zip": {
+      "status": "completed",
+      "completed_at": "2026-11-27T00:46:11+00:00",
+      "outputs": [
+        "chi_boundary_2026/chi_boundary_2026.gpkg.zip",
+        "chi_buildings_2026/chi_buildings_2026.gpkg.zip",
+        "chi_parks_2026/chi_parks_2026.gpkg.zip",
+        "chi_streets_2026/chi_streets_2026.gpkg.zip",
+        "chi_Zoning_2026/chi_Zoning_2026.gpkg.zip"
+      ]
+    },
+    "snapshot": {
+      "status": "completed",
+      "completed_at": "2026-11-27T00:46:20+00:00"
+    }
+  },
+  "records": [
+    {
+      "source_id": "qqq8-j68g",
+      "filename_theme": "boundary",
+      "curated_id": "b1g_NHofUDmdj8S8",
+      "filename": "chi_boundary_2026.gpkg",
+      "landing_page": "https://data.cityofchicago.org/d/qqq8-j68g",
+      "metadata_url": "https://data.cityofchicago.org/api/views/qqq8-j68g",
+      "geojson_url": "https://data.cityofchicago.org/resource/qqq8-j68g.geojson",
+      "row_count": 1,
+      "source_revision": 1498859974,
+      "geometry_columns": [
+        {
+          "field_name": "the_geom",
+          "field_type": "multipolygon"
+        }
+      ]
+    },
+    {
+      "source_id": "syp8-uezg",
+      "filename_theme": "buildings",
+      "curated_id": "b1g_5CxE8bZkW6GF",
+      "filename": "chi_buildings_2026.gpkg",
+      "landing_page": "https://data.cityofchicago.org/d/syp8-uezg",
+      "metadata_url": "https://data.cityofchicago.org/api/views/syp8-uezg",
+      "geojson_url": "https://data.cityofchicago.org/resource/syp8-uezg.geojson",
+      "row_count": 820606,
+      "source_revision": 1439602534,
+      "geometry_columns": [
+        {
+          "field_name": "the_geom",
+          "field_type": "multipolygon"
+        }
+      ]
+    },
+    {
+      "source_id": "ejsh-fztr",
+      "filename_theme": "parks",
+      "curated_id": "b1g_24Kr7csh3uxF",
+      "filename": "chi_parks_2026.gpkg",
+      "landing_page": "https://data.cityofchicago.org/d/ejsh-fztr",
+      "metadata_url": "https://data.cityofchicago.org/api/views/ejsh-fztr",
+      "geojson_url": "https://data.cityofchicago.org/resource/ejsh-fztr.geojson",
+      "row_count": 617,
+      "source_revision": 1652888389,
+      "geometry_columns": [
+        {
+          "field_name": "the_geom",
+          "field_type": "multipolygon"
+        }
+      ]
+    },
+    {
+      "source_id": "pr57-gg9e",
+      "filename_theme": "streets",
+      "curated_id": "b1g_y3MAH2uju3qE",
+      "filename": "chi_streets_2026.gpkg",
+      "landing_page": "https://data.cityofchicago.org/d/pr57-gg9e",
+      "metadata_url": "https://data.cityofchicago.org/api/views/pr57-gg9e",
+      "geojson_url": "https://data.cityofchicago.org/resource/pr57-gg9e.geojson",
+      "row_count": 56338,
+      "source_revision": 1623448549,
+      "geometry_columns": [
+        {
+          "field_name": "the_geom",
+          "field_type": "multiline"
+        }
+      ]
+    },
+    {
+      "source_id": "dj47-wfun",
+      "filename_theme": "Zoning",
+      "curated_id": "b1g_TvaiUgi7fMri",
+      "filename": "chi_Zoning_2026.gpkg",
+      "landing_page": "https://data.cityofchicago.org/d/dj47-wfun",
+      "metadata_url": "https://data.cityofchicago.org/api/views/dj47-wfun",
+      "geojson_url": "https://data.cityofchicago.org/resource/dj47-wfun.geojson",
+      "row_count": 15051,
+      "source_revision": 1793814614,
+      "geometry_columns": [
+        {
+          "field_name": "the_geom",
+          "field_type": "multipolygon"
+        }
+      ]
+    }
+  ],
+  "run_record": {
+    "run_id": "20261127T004620Z",
+    "saved_at": "2026-11-27T00:46:20+00:00",
+    "record_path": "curation/run_records/chicago-socrata-2026/20261127T004620Z",
+    "metadata_csv": "metadata.csv",
+    "job_config": "job.yaml",
+    "git": {
+      "revision": "c5a61391e2f4004eed9ab8822e7698e4ae01526f",
+      "dirty": true
+    }
+  },
+  "artifacts": [
+    {
+      "role": "data_dictionary",
+      "path": "chi_boundary_2026/chi_boundary_2026.csv",
+      "size_bytes": 592,
+      "sha256": "149aa5f413eff29a487176a2e75221f91fddd56bf6e176c60f1f597cd3a36497"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "chi_boundary_2026/chi_boundary_2026.fgb",
+      "size_bytes": 208496,
+      "sha256": "08a57d58416a31b95aaada745f7f36ca57c99b827576cb3cda03eb51814065bb"
+    },
+    {
+      "role": "geopackage",
+      "path": "chi_boundary_2026/chi_boundary_2026.gpkg",
+      "size_bytes": 307200,
+      "sha256": "f527c066caf60f8e10fa8593dd545448bd2ce00ea54f99c9f0d162097928f905"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "chi_boundary_2026/chi_boundary_2026.gpkg.zip",
+      "size_bytes": 163380,
+      "sha256": "e35aa8898abae3249fae434a8f8a6d5a6b72956353b734f3117433162d6a4e8b"
+    },
+    {
+      "role": "pmtiles",
+      "path": "chi_boundary_2026/chi_boundary_2026.pmtiles",
+      "size_bytes": 20053,
+      "sha256": "7c49f331680ee7f5e16c492ecb1b0932418026afeeee9220e8023d3936f4b83f"
+    },
+    {
+      "role": "thumbnail",
+      "path": "chi_boundary_2026/chi_boundary_2026.png",
+      "size_bytes": 32480,
+      "sha256": "ebf377c426f6bafd47a5a9e1a5bcabf6e6fc68f3c68ffc8afab57c080012ae4b"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "chi_buildings_2026/chi_buildings_2026.csv",
+      "size_bytes": 4384,
+      "sha256": "df67bd29bd5c8154aadfa9a5b77f522b2ac78d4201d76abb0a5513055ae32034"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "chi_buildings_2026/chi_buildings_2026.fgb",
+      "size_bytes": 533645496,
+      "sha256": "67ffa5f4e2872c2c6181502241e8f02d3fa4e0bad46dce794cffebca94fb2f45"
+    },
+    {
+      "role": "geopackage",
+      "path": "chi_buildings_2026/chi_buildings_2026.gpkg",
+      "size_bytes": 409964544,
+      "sha256": "55fc4958812c8e99a5bd2af9fff594a4004da3a2639607eb18f0e49e6319ed06"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "chi_buildings_2026/chi_buildings_2026.gpkg.zip",
+      "size_bytes": 160252425,
+      "sha256": "ce0563fbe6075d24c46a36c5ac4736f427a32c0c1f9b1450fa78bd5ccd6f0bfd"
+    },
+    {
+      "role": "pmtiles",
+      "path": "chi_buildings_2026/chi_buildings_2026.pmtiles",
+      "size_bytes": 112488753,
+      "sha256": "d58ee432bd6f26985b6955c40f33fe9943938921ea19fcbca993a4f5ce075f9d"
+    },
+    {
+      "role": "thumbnail",
+      "path": "chi_buildings_2026/chi_buildings_2026.png",
+      "size_bytes": 124205,
+      "sha256": "169f53015ca7069fb3d03f02282dd2802ebd5f1dec5a143d2a71fd47857d879f"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "chi_parks_2026/chi_parks_2026.csv",
+      "size_bytes": 8270,
+      "sha256": "728a071321a1dcc1a009e386766cb8edb0ece290b3e678a4108b0783b47a1fc9"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "chi_parks_2026/chi_parks_2026.fgb",
+      "size_bytes": 1234616,
+      "sha256": "45b90be39d6e41dd5846abe4392065fc723a042b1e848477e1273b13a955b1f6"
+    },
+    {
+      "role": "geopackage",
+      "path": "chi_parks_2026/chi_parks_2026.gpkg",
+      "size_bytes": 1245184,
+      "sha256": "6b3d25d418ca0e7aa81326006460b6ddcdd4d367aeceb12d06bcfa98837612a5"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "chi_parks_2026/chi_parks_2026.gpkg.zip",
+      "size_bytes": 655029,
+      "sha256": "a7d9eac4d9fe66b5717e43518d2f39bb8bfe5b5c36178b3b48cb8dcb893049e4"
+    },
+    {
+      "role": "pmtiles",
+      "path": "chi_parks_2026/chi_parks_2026.pmtiles",
+      "size_bytes": 1514273,
+      "sha256": "09ee62da9b4edbd17590c54e606428878da930874123f0fccce84f8ffedaa296"
+    },
+    {
+      "role": "thumbnail",
+      "path": "chi_parks_2026/chi_parks_2026.png",
+      "size_bytes": 84257,
+      "sha256": "195e33bb38de5302bcd9219b4f7e4cfe91c26f4d7d438a1a98bc8b631b0c638a"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "chi_streets_2026/chi_streets_2026.csv",
+      "size_bytes": 4986,
+      "sha256": "ff1ff1b5e69c54fb7365dba896922e72b4c64ca90da08b126f7400220de442e7"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "chi_streets_2026/chi_streets_2026.fgb",
+      "size_bytes": 41956544,
+      "sha256": "fd53008c44e07ed4e9f35cbf73152204b05d827637fb30d8432f6c7d17becac1"
+    },
+    {
+      "role": "geopackage",
+      "path": "chi_streets_2026/chi_streets_2026.gpkg",
+      "size_bytes": 33681408,
+      "sha256": "1ee9e1ce949a82c913d47579c5931b3c5b7dacdb4064c73c47aced3775c216d6"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "chi_streets_2026/chi_streets_2026.gpkg.zip",
+      "size_bytes": 14572894,
+      "sha256": "6d8b422d9c147fef05f13bbd0f37e8e010009f7cb242d2b98486ad3e411e98a6"
+    },
+    {
+      "role": "pmtiles",
+      "path": "chi_streets_2026/chi_streets_2026.pmtiles",
+      "size_bytes": 14922779,
+      "sha256": "19488c61de1ede4427f1625706f7f447aa4948de97c43671576d4a867e2b8b47"
+    },
+    {
+      "role": "thumbnail",
+      "path": "chi_streets_2026/chi_streets_2026.png",
+      "size_bytes": 197803,
+      "sha256": "28b77cd7f12e227cad94af98c7d06c09e0caa2bc0e30189b917782b00536b831"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "chi_Zoning_2026/chi_Zoning_2026.csv",
+      "size_bytes": 2626,
+      "sha256": "6e85c781fba478103faff2d01f9effd8cea381c1dd3c96ea3713877639859ef9"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "chi_Zoning_2026/chi_Zoning_2026.fgb",
+      "size_bytes": 16502888,
+      "sha256": "c897d8d716e28f94f10cd770982675ac1e80ce5687204bcf97c6d886284a9551"
+    },
+    {
+      "role": "geopackage",
+      "path": "chi_Zoning_2026/chi_Zoning_2026.gpkg",
+      "size_bytes": 18571264,
+      "sha256": "88180af4d99ffc74fc71ee2e510d6bb04f5a6261b79be4ab7f8906e0c84c7786"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "chi_Zoning_2026/chi_Zoning_2026.gpkg.zip",
+      "size_bytes": 10741327,
+      "sha256": "4de316b6ec0061bb9fef2adaf7882951bd229f27bb74d0774c63dcf5bc75d4c7"
+    },
+    {
+      "role": "pmtiles",
+      "path": "chi_Zoning_2026/chi_Zoning_2026.pmtiles",
+      "size_bytes": 4522111,
+      "sha256": "0d81246ed0011423a42dfae84fab68aecd7833e91a607b610821dd45913476de"
+    },
+    {
+      "role": "thumbnail",
+      "path": "chi_Zoning_2026/chi_Zoning_2026.png",
+      "size_bytes": 188349,
+      "sha256": "25b292ba66be5fde00ccbc6a33e7589bc8c8b83da56d71d10ebdcc6d9bf35c4f"
+    },
+    {
+      "role": "report",
+      "path": "reports/pmtiles_build_report.csv",
+      "size_bytes": 404067,
+      "sha256": "950e1b0307ebab7eae4b6681a0be96b674a6d92e9d0f3c62dc01f571c8b18c67"
+    },
+    {
+      "role": "report",
+      "path": "reports/pmtiles_build_report_fields.csv",
+      "size_bytes": 36930,
+      "sha256": "8f495b6a957b74217a5a12fe21e215e393c370c3050976d7e5b0aaeb5b907ec4"
+    }
+  ]
+}

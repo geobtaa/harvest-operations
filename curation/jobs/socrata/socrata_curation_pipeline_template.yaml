@@ -33,8 +33,16 @@ file_naming:
   download_year: "YYYY"
 
 download:
-  # SODA2 defaults to 1,000 rows unless $limit is explicit. Keep this at or
-  # below SODA2's 50,000-row maximum. Smaller pages reduce timeout risk.
+  # Rows are dataset records. page_size is the maximum number of rows requested
+  # per API call, not a limit on the total number of rows downloaded.
+  # The pipeline fetches every page and combines them into one GeoPackage per
+  # dataset. For example, 15,051 rows with page_size: 10000 takes two requests:
+  # 10,000 rows followed by 5,051 rows. A 617-row dataset takes one request.
+  # Use an integer from 1 to 50,000 (the pipeline's SODA2 page limit).
+  # Start with 10,000; reduce to 1,000 if requests time out, especially for
+  # complex polygons. Smaller pages mean more requests with smaller responses.
+  # The pipeline sets $limit explicitly (SODA2 otherwise defaults to 1,000)
+  # and checks the downloaded total against the source row count.
   page_size: 10000
   # Optional. The token itself is never stored in YAML or the manifest.
   app_token_environment: SOCRATA_APP_TOKEN

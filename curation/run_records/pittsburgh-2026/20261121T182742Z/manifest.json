@@ -1,0 +1,437 @@
+{
+  "version": 1,
+  "job_id": "pittsburgh-2026",
+  "config_path": "curation/jobs/pittsburgh-2026.yaml",
+  "work_directory": "curation/work/pittsburgh-2026",
+  "metadata_path": "metadata/metadata.csv",
+  "config_sha256": "4daf572cbfe748d4cc187e3833e25c9e875d412aa0b3dc82305fd666b6c36262",
+  "created_at": "2026-11-21T00:57:23+00:00",
+  "updated_at": "2026-11-21T01:12:57+00:00",
+  "manual_review": {
+    "status": "confirmed",
+    "confirmed_at": "2026-11-21T01:10:35+00:00",
+    "metadata_sha256": "3777f6c809882ca50466fab458303251d2d2ce83ab37a07b26836c8d1cea5f0d",
+    "pipeline_updated_at": "2026-11-21T01:11:31+00:00"
+  },
+  "stages": {
+    "validate": {
+      "status": "completed",
+      "completed_at": "2026-11-21T00:57:23+00:00"
+    },
+    "metadata": {
+      "status": "completed",
+      "completed_at": "2026-11-21T00:57:23+00:00"
+    },
+    "download": {
+      "status": "completed",
+      "completed_at": "2026-11-21T01:11:27+00:00",
+      "failed_count": 0,
+      "outputs": [
+        {
+          "feature_count": 3,
+          "geometry_type": "esriGeometryPolygon",
+          "output": "pgh_boundary_2026/pgh_boundary_2026.gpkg",
+          "status": "downloaded"
+        },
+        {
+          "feature_count": 215,
+          "geometry_type": "esriGeometryPolygon",
+          "output": "pgh_parks_2026/pgh_parks_2026.gpkg",
+          "status": "downloaded"
+        },
+        {
+          "feature_count": 19683,
+          "geometry_type": "esriGeometryPolyline",
+          "output": "pgh_streets_2026/pgh_streets_2026.gpkg",
+          "status": "downloaded"
+        },
+        {
+          "feature_count": 739,
+          "geometry_type": "esriGeometryPolyline",
+          "output": "pgh_steps_2026/pgh_steps_2026.gpkg",
+          "status": "downloaded"
+        },
+        {
+          "feature_count": 1069,
+          "geometry_type": "esriGeometryPolygon",
+          "output": "pgh_zoning_2026/pgh_zoning_2026.gpkg",
+          "status": "downloaded"
+        }
+      ]
+    },
+    "enrich": {
+      "status": "completed",
+      "completed_at": "2026-11-21T01:11:31+00:00",
+      "records": [
+        {
+          "filename": "pgh_boundary_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 3,
+          "resource_type": "Polygon data",
+          "bounding_box": "-80.0968,40.3579,-79.8629,40.5038"
+        },
+        {
+          "filename": "pgh_parks_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 215,
+          "resource_type": "Polygon data",
+          "bounding_box": "-80.0830,40.3654,-79.8661,40.4957"
+        },
+        {
+          "filename": "pgh_streets_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 19683,
+          "resource_type": "Line data",
+          "bounding_box": "-80.0941,40.3585,-79.8636,40.5036"
+        },
+        {
+          "filename": "pgh_steps_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 739,
+          "resource_type": "Line data",
+          "bounding_box": "-80.0753,40.3676,-79.8740,40.4975"
+        },
+        {
+          "filename": "pgh_zoning_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 1069,
+          "resource_type": "Polygon data",
+          "bounding_box": "-80.0968,40.3580,-79.8629,40.5037"
+        }
+      ]
+    },
+    "dictionaries": {
+      "status": "completed",
+      "completed_at": "2026-11-21T01:12:33+00:00",
+      "fallback_count": 0,
+      "outputs": [
+        "pgh_boundary_2026/pgh_boundary_2026.csv",
+        "pgh_parks_2026/pgh_parks_2026.csv",
+        "pgh_streets_2026/pgh_streets_2026.csv",
+        "pgh_steps_2026/pgh_steps_2026.csv",
+        "pgh_zoning_2026/pgh_zoning_2026.csv"
+      ],
+      "records": [
+        {
+          "filename": "pgh_boundary_2026.gpkg",
+          "output": "pgh_boundary_2026/pgh_boundary_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "pgh_parks_2026.gpkg",
+          "output": "pgh_parks_2026/pgh_parks_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "pgh_streets_2026.gpkg",
+          "output": "pgh_streets_2026/pgh_streets_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "pgh_steps_2026.gpkg",
+          "output": "pgh_steps_2026/pgh_steps_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "pgh_zoning_2026.gpkg",
+          "output": "pgh_zoning_2026/pgh_zoning_2026.csv",
+          "metadata_source": "arcgis_rest"
+        }
+      ]
+    },
+    "embed": {
+      "status": "completed",
+      "completed_at": "2026-11-21T01:12:36+00:00",
+      "outputs": [
+        "pgh_boundary_2026/pgh_boundary_2026.gpkg",
+        "pgh_parks_2026/pgh_parks_2026.gpkg",
+        "pgh_streets_2026/pgh_streets_2026.gpkg",
+        "pgh_steps_2026/pgh_steps_2026.gpkg",
+        "pgh_zoning_2026/pgh_zoning_2026.gpkg"
+      ]
+    },
+    "thumbnails": {
+      "status": "completed",
+      "completed_at": "2026-11-21T01:12:41+00:00",
+      "outputs": [
+        "pgh_boundary_2026/pgh_boundary_2026.png",
+        "pgh_parks_2026/pgh_parks_2026.png",
+        "pgh_streets_2026/pgh_streets_2026.png",
+        "pgh_steps_2026/pgh_steps_2026.png",
+        "pgh_zoning_2026/pgh_zoning_2026.png"
+      ]
+    },
+    "derivatives": {
+      "status": "completed",
+      "completed_at": "2026-11-21T01:12:55+00:00",
+      "report": "reports/pmtiles_build_report.csv"
+    },
+    "zip": {
+      "status": "completed",
+      "completed_at": "2026-11-21T01:12:57+00:00",
+      "outputs": [
+        "pgh_boundary_2026/pgh_boundary_2026.gpkg.zip",
+        "pgh_parks_2026/pgh_parks_2026.gpkg.zip",
+        "pgh_streets_2026/pgh_streets_2026.gpkg.zip",
+        "pgh_steps_2026/pgh_steps_2026.gpkg.zip",
+        "pgh_zoning_2026/pgh_zoning_2026.gpkg.zip"
+      ]
+    },
+    "snapshot": {
+      "status": "completed",
+      "completed_at": "2026-11-21T18:27:42+00:00"
+    }
+  },
+  "records": [
+    {
+      "source_id": "b1fb758c0c5a4af2b7d84b434210c1da_0",
+      "curated_id": "b1g_LdvMjCARRMuw",
+      "filename": "pgh_boundary_2026.gpkg",
+      "landing_page": "https://pghgishub-pittsburghpa.opendata.arcgis.com/datasets/pittsburghpa::pittsburgh-boundary",
+      "service_url": "https://services1.arcgis.com/YZCmUqbcsUpOKfj7/arcgis/rest/services/City_Boundary/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "c39ca624271a4fe0afe7087a9ea805f9_0",
+      "curated_id": "b1g_skPDBNrZBYSv",
+      "filename": "pgh_parks_2026.gpkg",
+      "landing_page": "https://pghgishub-pittsburghpa.opendata.arcgis.com/datasets/pittsburghpa::pghwebparks",
+      "service_url": "https://services1.arcgis.com/YZCmUqbcsUpOKfj7/arcgis/rest/services/PGHWebParks/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "db12137760a64e86bc4ea74574c4dd30_0",
+      "curated_id": "b1g_yaaVzC4Bp8tm",
+      "filename": "pgh_streets_2026.gpkg",
+      "landing_page": "https://pghgishub-pittsburghpa.opendata.arcgis.com/datasets/pittsburghpa::pittsburgh-street-centerline",
+      "service_url": "https://services1.arcgis.com/YZCmUqbcsUpOKfj7/arcgis/rest/services/PavementPublic/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "4ac06184f99e475897b92fb12e2222c2_0",
+      "curated_id": "b1g_xYAg3Nj4WeyV",
+      "filename": "pgh_steps_2026.gpkg",
+      "landing_page": "https://pghgishub-pittsburghpa.opendata.arcgis.com/datasets/pittsburghpa::pittsburgh-steps-1",
+      "service_url": "https://services1.arcgis.com/YZCmUqbcsUpOKfj7/arcgis/rest/services/PittsburghSteps/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "e67592c2904b497b83ccf876fced7979_0",
+      "curated_id": "b1g_igD8vNrjeJ3c",
+      "filename": "pgh_zoning_2026.gpkg",
+      "landing_page": "https://pghgishub-pittsburghpa.opendata.arcgis.com/datasets/pittsburghpa::zoning",
+      "service_url": "https://services1.arcgis.com/YZCmUqbcsUpOKfj7/arcgis/rest/services/PGHWebZoning/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    }
+  ],
+  "run_record": {
+    "run_id": "20261121T182742Z",
+    "saved_at": "2026-11-21T18:27:42+00:00",
+    "record_path": "curation/run_records/pittsburgh-2026/20261121T182742Z",
+    "metadata_csv": "metadata.csv",
+    "job_config": "job.yaml",
+    "git": {
+      "revision": "c5a61391e2f4004eed9ab8822e7698e4ae01526f",
+      "dirty": true
+    }
+  },
+  "artifacts": [
+    {
+      "role": "data_dictionary",
+      "path": "pgh_boundary_2026/pgh_boundary_2026.csv",
+      "size_bytes": 924,
+      "sha256": "806281ba782f2ddc45fca8893d926e1d8ebb5f54f95a7fd204c36743f06392d8"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "pgh_boundary_2026/pgh_boundary_2026.fgb",
+      "size_bytes": 187672,
+      "sha256": "6e4e350579ae3d6383c16ad851d45f46b5faf5df584c3289d028f459b6f937c8"
+    },
+    {
+      "role": "geopackage",
+      "path": "pgh_boundary_2026/pgh_boundary_2026.gpkg",
+      "size_bytes": 290816,
+      "sha256": "0ecac29da98c015bcb61816ba7e68f1228ac79b3fe1b36650e080988adbcab1b"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "pgh_boundary_2026/pgh_boundary_2026.gpkg.zip",
+      "size_bytes": 153153,
+      "sha256": "59c12f483d54b7d5de1084c38f5c2c37f39091ebad5e5b6dcca13f139a185877"
+    },
+    {
+      "role": "pmtiles",
+      "path": "pgh_boundary_2026/pgh_boundary_2026.pmtiles",
+      "size_bytes": 24518,
+      "sha256": "2d0e0cf1f3699a2173471530d6c65abe86073312221c8472fe69acf3dac6345e"
+    },
+    {
+      "role": "thumbnail",
+      "path": "pgh_boundary_2026/pgh_boundary_2026.png",
+      "size_bytes": 68983,
+      "sha256": "8f6b652b29df03dc78658ff9e20fda56770339c43ce291d7eecdcf60b3651760"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "pgh_parks_2026/pgh_parks_2026.csv",
+      "size_bytes": 3617,
+      "sha256": "f0ab304ec19ca79ff3aef0c97aaa509a0cad1270dff5781a7c65eb987f00e922"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "pgh_parks_2026/pgh_parks_2026.fgb",
+      "size_bytes": 844816,
+      "sha256": "9714272a31c380527387e73212b8346e6a6eef9c380fa15893f0016c4cdffd25"
+    },
+    {
+      "role": "geopackage",
+      "path": "pgh_parks_2026/pgh_parks_2026.gpkg",
+      "size_bytes": 991232,
+      "sha256": "fd8ce3d7107b4c7f9087a1f8727533b131f90a8c730e7e18d145c137ce9f9970"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "pgh_parks_2026/pgh_parks_2026.gpkg.zip",
+      "size_bytes": 617446,
+      "sha256": "d4e51715eedbcec61dca20f5eaab9ee9a55097f9d6df6bc74b1ac64342331a8c"
+    },
+    {
+      "role": "pmtiles",
+      "path": "pgh_parks_2026/pgh_parks_2026.pmtiles",
+      "size_bytes": 418329,
+      "sha256": "c725294d9f9f3132bc09d2f6ae828faeff19643ae2efe5b258bc751ad01d8d10"
+    },
+    {
+      "role": "thumbnail",
+      "path": "pgh_parks_2026/pgh_parks_2026.png",
+      "size_bytes": 83392,
+      "sha256": "39b2cc93508cab15541371d823089eb45226b4e6bcd2c33040f8f8b283b99074"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "pgh_streets_2026/pgh_streets_2026.csv",
+      "size_bytes": 19287,
+      "sha256": "ec583d39dc58235c6fe040eb7fdced162d40bc001c6aa0780d768744206a0512"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "pgh_streets_2026/pgh_streets_2026.fgb",
+      "size_bytes": 22394688,
+      "sha256": "ed06e5e310d2157bd1febd5480a0ccbca39c385f16384e04efcb249741b3a6c5"
+    },
+    {
+      "role": "geopackage",
+      "path": "pgh_streets_2026/pgh_streets_2026.gpkg",
+      "size_bytes": 15392768,
+      "sha256": "195b7f9470b73491808a03dc916d9d16e311ca42eaa0bd125a5e45cb98ed2e8d"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "pgh_streets_2026/pgh_streets_2026.gpkg.zip",
+      "size_bytes": 6506733,
+      "sha256": "bde90a48b90e7d34a0d6920c8b287fc52713a47f4ba907e7a41c10ef07d55d5f"
+    },
+    {
+      "role": "pmtiles",
+      "path": "pgh_streets_2026/pgh_streets_2026.pmtiles",
+      "size_bytes": 11467090,
+      "sha256": "9236db487de4fae6a2609db17cae59ce9d87196da212d18524e6639c55e35241"
+    },
+    {
+      "role": "thumbnail",
+      "path": "pgh_streets_2026/pgh_streets_2026.png",
+      "size_bytes": 225064,
+      "sha256": "51b37b16dfdee1bf0be6ba0fbce0a28f3edb528f2ad25a6e185ac5c4a134604f"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "pgh_steps_2026/pgh_steps_2026.csv",
+      "size_bytes": 4940,
+      "sha256": "867e46429baca66efd7a0c3dc08bd7065ad101c7acbd640ab4dc94f7217ab160"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "pgh_steps_2026/pgh_steps_2026.fgb",
+      "size_bytes": 302272,
+      "sha256": "92ec05fc1c794167e8830714551870e8c7ec77849f9659dedf1bda711816535b"
+    },
+    {
+      "role": "geopackage",
+      "path": "pgh_steps_2026/pgh_steps_2026.gpkg",
+      "size_bytes": 319488,
+      "sha256": "e4e047d16217271ff67e61ede9e6edd81d188c6dce2da757d34a376752f19692"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "pgh_steps_2026/pgh_steps_2026.gpkg.zip",
+      "size_bytes": 101754,
+      "sha256": "1cb96d951ac8edd182341b4e9b08f350eb1dad479aa3ff9b80e9606ce7dd67fc"
+    },
+    {
+      "role": "pmtiles",
+      "path": "pgh_steps_2026/pgh_steps_2026.pmtiles",
+      "size_bytes": 250246,
+      "sha256": "b8869b75e7603e87e4fa6f7deac32a389aed11b155188d7bba0cdc904fd0a2e4"
+    },
+    {
+      "role": "thumbnail",
+      "path": "pgh_steps_2026/pgh_steps_2026.png",
+      "size_bytes": 28005,
+      "sha256": "b9151682a8b4665a788cf971927028714816f8400c1c527e4f4032e5d7227364"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "pgh_zoning_2026/pgh_zoning_2026.csv",
+      "size_bytes": 3201,
+      "sha256": "e0946c5e122d9fe0ca010b39d342859fda1de97512da0b14856b0dce248ae6d0"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "pgh_zoning_2026/pgh_zoning_2026.fgb",
+      "size_bytes": 1367752,
+      "sha256": "4296dac8d70d82cdf1e0c71a59411890225a4770f5751102145c1cccce63e183"
+    },
+    {
+      "role": "geopackage",
+      "path": "pgh_zoning_2026/pgh_zoning_2026.gpkg",
+      "size_bytes": 1687552,
+      "sha256": "1d8e8d3eca85b7b396a76231157e7ce98ca9859539f9f5e497f6f507ca2e4249"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "pgh_zoning_2026/pgh_zoning_2026.gpkg.zip",
+      "size_bytes": 920487,
+      "sha256": "bc4f6262428558229578130d62316bca3674b6e8fcdce2f3ebaf630e852f3951"
+    },
+    {
+      "role": "pmtiles",
+      "path": "pgh_zoning_2026/pgh_zoning_2026.pmtiles",
+      "size_bytes": 611201,
+      "sha256": "a4a77b50719ad613acfc4a7af2125a15f58c246bbe57c355d0c8de0a71bc5018"
+    },
+    {
+      "role": "thumbnail",
+      "path": "pgh_zoning_2026/pgh_zoning_2026.png",
+      "size_bytes": 241178,
+      "sha256": "b3f619bb2b489eaf4226c6fab28a9c08bb8e778b9e4b563c01275c81e657a8ae"
+    },
+    {
+      "role": "report",
+      "path": "reports/pmtiles_build_report.csv",
+      "size_bytes": 191227,
+      "sha256": "ee20324a0ada7abe744fda074aff52be33416ca52057fc507c6c83defd072ff4"
+    },
+    {
+      "role": "report",
+      "path": "reports/pmtiles_build_report_fields.csv",
+      "size_bytes": 35326,
+      "sha256": "5e72ce8e44506139f30155f8a5e1c6357f1372348f556e58ccbe6a9c63f84b17"
+    }
+  ]
+}

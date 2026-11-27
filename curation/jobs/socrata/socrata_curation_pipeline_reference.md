@@ -6,6 +6,12 @@ It reuses `harvesters/socrata.py` for the initial Aardvark mapping and uses the
 same manual-review, GeoPackage metadata, thumbnail, derivative, ZIP, and run
 record stages as the ArcGIS workflow.
 
+Explicitly selected datasets qualify through their supported geometry column
+in `/api/views/<id>`, rather than the general harvester's `gis` keyword or
+`GIS/Maps` category filter. Spatial tables without those catalog labels (such
+as Chicago parks `ejsh-fztr` and zoning `dj47-wfun`) can be downloaded directly
+from `/resource/<id>.geojson`; their derived map views are not needed.
+
 ## Why the pipeline uses SODA2 GeoJSON pages
 
 Socrata's SODA endpoints return 1,000 rows by default. The SODA2 endpoint
@@ -57,8 +63,8 @@ uv run --locked python curation/scripts/socrata_curation_pipeline.py \
 The metadata stage:
 
 1. Selects `ndfd-h5qf` from the portal's existing `data.json` catalog.
-2. Passes that DCAT resource through the existing Socrata harvester.
-3. Verifies that `/api/views/ndfd-h5qf` has a supported geometry column.
+2. Verifies that `/api/views/ndfd-h5qf` has a supported geometry column.
+3. Applies the existing Socrata metadata mapping and transformations.
 4. Records the source revision and exact SODA2 row count in `manifest.json`.
 5. Writes `curation/work/bloomington-socrata-2026/metadata/metadata.csv`.
 
