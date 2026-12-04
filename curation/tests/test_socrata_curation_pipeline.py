@@ -218,6 +218,60 @@ def test_metadata_stage_reuses_socrata_mapping_and_records_source_identity(
     ]
 
 
+@pytest.mark.parametrize("source_id", ["ejsh-fztr", "dj47-wfun"])
+def test_metadata_accepts_spatial_tables_without_gis_catalog_labels(
+    tmp_path: Path, source_id: str,
+) -> None:
+    config_path = write_config(tmp_path)
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config["records"][0]["id"] = source_id
+    config["selection_criteria"]["allowed_resource_types"] = ["Polygon data"]
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    job = load_job_config(config_path)
+    catalog = catalog_fixture()
+    resource = catalog["dataset"][0]
+    resource.update(
+        identifier=f"{API_BASE}/api/views/{source_id}",
+        landingPage=f"{API_BASE}/d/{source_id}",
+        keyword=["parks"] if source_id == "ejsh-fztr" else ["zoning", "geo_layer"],
+        theme=["Parks & Recreation"],
+    )
+    metadata = view_metadata_fixture()
+    metadata["id"] = source_id
+    metadata["columns"][-1]["dataTypeName"] = "multipolygon"
+
+    def requester(url, params, headers):
+        if url == job.metadata_url(source_id):
+            return deepcopy(metadata)
+        assert url == f"{API_BASE}/resource/{source_id}.json"
+        assert params == {"$select": "count(*)"}
+        return [{"count": "617"}]
+
+    output = run_metadata_stage(job, requester=requester, catalog=catalog)
+    assert len(pd.read_csv(output)) == 1
+    manifest = json.loads(job.manifest_path.read_text(encoding="utf-8"))
+    assert manifest["records"][0]["geometry_columns"] == [
+        {"field_name": "the_geom", "field_type": "multipolygon"}
+    ]
+    assert resource["keyword"] == (
+        ["parks"] if source_id == "ejsh-fztr" else ["zoning", "geo_layer"]
+    )
+
+
+def test_metadata_rejects_gis_labeled_table_without_geometry(tmp_path: Path) -> None:
+    job = load_job_config(write_config(tmp_path))
+
+    def requester(url, params, headers):
+        assert url == METADATA_URL
+        metadata = view_metadata_fixture()
+        metadata["columns"] = metadata["columns"][:-1]
+        return metadata
+
+    with pytest.raises(RuntimeError, match="no supported geometry column"):
+        run_metadata_stage(job, requester=requester, catalog=catalog_fixture())
+    assert not job.metadata_path.exists()
+
+
 def test_download_pages_past_the_default_thousand_row_limit(
     tmp_path: Path,
     monkeypatch,

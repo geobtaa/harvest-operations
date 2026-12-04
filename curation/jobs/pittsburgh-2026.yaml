@@ -1,0 +1,70 @@
+# ArcGIS curation job template. Setup notes and optional fields:
+# arcgis_curation_pipeline_reference.md
+version: 1
+
+job:
+  id: "pittsburgh-2026"
+  work_directory: "../work/pittsburgh-2026"
+
+provider: BTAA-GIN
+
+hub:
+  name: "City of Pittsburgh Open Data Portal"
+  landing_page: "https://pghgishub-pittsburghpa.opendata.arcgis.com"
+  dcat_api: "https://pghgishub-pittsburghpa.opendata.arcgis.com/api/feed/dcat-us/1.1.json"
+  website_reference_id: "08c-02"
+  websites_csv: ../../reference_data/websites.csv
+
+coordinate_reference_system:
+  authority: "EPSG:2272"
+  uri: "https://spatialreference.org/ref/epsg/2272/"
+
+metadata:
+  code: "b1g_42_61000"
+  member_of: b1g_urbanBaseLayers
+  export_date: "2026-11-20"
+
+selection_criteria:
+  allowed_resource_types:
+    - Polygon data
+    - Line data
+    - Point data
+
+manual_review:
+  required_fields:
+    - filename
+    - ID
+    - Title
+    - Description
+    - Creator
+    - Publisher
+    - Provider
+    - Resource Class
+    - Rights
+    - Access Rights
+
+derivatives:
+  pmtiles_config: ../pmtiles_config.sample.json
+
+# Fill the layers the Hub provides and delete unused rows.
+records:
+
+  - id: "b1fb758c0c5a4af2b7d84b434210c1da_0"
+    filename: "pgh_boundary_2026"
+    basic_theme: Municipal boundary
+
+  - id: "c39ca624271a4fe0afe7087a9ea805f9_0"
+    filename: "pgh_parks_2026"
+    basic_theme: Parks
+
+  - id: "db12137760a64e86bc4ea74574c4dd30_0"
+    filename: "pgh_streets_2026"
+    basic_theme: Streets
+    
+  - id: "4ac06184f99e475897b92fb12e2222c2_0"
+    filename: "pgh_steps_2026"
+    basic_theme: Steps
+
+  - id: "e67592c2904b497b83ccf876fced7979_0"
+    filename: "pgh_zoning_2026"
+    basic_theme: Zoning

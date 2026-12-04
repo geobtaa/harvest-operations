@@ -45,7 +45,7 @@
       "title": "New Member and New Geography Integration",
       "period": "October-December 2026",
       "goal": "Make sure recently added institutions and their regions are represented in the Geoportal.",
-      "status": "planned",
+      "status": "active",
       "workstreams": [
         {
           "title": "USC / California",
@@ -59,16 +59,19 @@
         {
           "title": "University of Washington and University of Oregon",
           "items": [
-            "Index university-hosted scanned map collections from each institution."
+            "Identified candidate university-hosted scanned map collections.",
+            "Successfully tested metadata harvesting for both institutions.",
+            "Identified image access requirements for Oregon Digital.",
+            "Awaiting institutional confirmation to proceed with publication."
           ],
           "status": "waiting"
         },
         {
           "title": "University of Iowa",
           "items": [
-            "Check with new team members about collections or resources they consider priorities."
+            "Check with new team members about existing collection status and potential new submissions."
           ],
-          "status": "planned"
+          "status": "complete"
         }
       ],
       "outcome": "Each BTAA member has an identifiable presence in the collection."
