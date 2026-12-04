@@ -284,7 +284,7 @@ def write_index_page(
     .current-focus ul {{ margin: 0.75rem 0; padding-left: 1.25rem; }}
     .current-focus-link {{ white-space: nowrap; font-weight: 700; }}
     .status-pill {{ display: inline-flex; align-items: center; width: fit-content; padding: 0.12rem 0.48rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.75rem; font-weight: 700; line-height: 1.3; }}
-    .status-pill--active {{ color: #0f766e; background-color: #d8f3ee; }}
+    .status-pill--active {{ color: #6b21a8; background-color: #f3e8ff; }}
     .status-pill--planned {{ color: #1d4ed8; background-color: #dbeafe; }}
     .status-pill--complete {{ color: #315f3e; background-color: #edf7ef; }}
     .status-pill--waiting {{ color: #7a4a20; background-color: #fff7e8; }}
@@ -629,7 +629,7 @@ def render_collection_cycle_page(
     .title-row {{ display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }}
     .title-row h2, .title-row h3 {{ margin-bottom: 0; }}
     .status-pill {{ display: inline-flex; align-items: center; flex: none; width: fit-content; padding: 0.16rem 0.55rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.76rem; font-weight: 700; line-height: 1.3; }}
-    .status-pill--active {{ color: #0f766e; background-color: #d8f3ee; }}
+    .status-pill--active {{ color: #6b21a8; background-color: #f3e8ff; }}
     .status-pill--planned {{ color: #1d4ed8; background-color: #dbeafe; }}
     .status-pill--complete {{ color: #315f3e; background-color: #edf7ef; }}
     .status-pill--waiting {{ color: #7a4a20; background-color: #fff7e8; }}
