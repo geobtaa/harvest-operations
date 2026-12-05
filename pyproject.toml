@@ -29,6 +29,7 @@ dependencies = [
 
   # External platforms
   "hdx-python-api",
+  "boto3>=1.44.19",
 
   # Compatibility pin
   "typing_extensions<4.15",

@@ -21,6 +21,7 @@ from harvesters.base import BaseHarvester
 from utils.derive_themes import derive_themes_from_keywords
 from utils.field_order import PRIMARY_FIELD_ORDER
 from utils.geometry_repair import repair_geometry_fields
+from utils.s3_xml import write_s3_comparison
 
 
 LOGGER = logging.getLogger(__name__)
@@ -634,6 +635,8 @@ class PasdaHarvester(BaseHarvester):
             results["normalized_registry_jsonl"] = self.config[
                 "normalized_registry_path"
             ]
+        if self.config.get("s3_compare_enabled", False):
+            results.update(write_s3_comparison(self.manifest_rows, self.config, reports_dir))
         LOGGER.info("PASDA metadata-directory harvest outputs written: %s", results)
         return results
 
