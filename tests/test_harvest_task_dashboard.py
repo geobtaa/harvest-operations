@@ -197,6 +197,42 @@ def test_harvest_task_dashboard_lists_and_renders_historical_workflow_reports(
     )
 
 
+@pytest.mark.parametrize("workflow", ["py_arcgis_hub", "py_socrata", "py_ckan"])
+def test_dated_report_membership_survives_registry_changes(
+    tmp_path: Path, workflow: str,
+) -> None:
+    report_path = tmp_path / "2026-05-01_report.csv"
+    pd.DataFrame([
+        {"Code": "01a-01", "Title": "Original portal", "Identifier": "01a-01",
+         "Harvest Run": "success", "Total Records Found": "7"},
+        {"Code": "02a-01", "Title": "Removed portal", "Identifier": "02a-01",
+         "Harvest Run": "error", "Harvest Message": "Historical failure",
+         "Total Records Found": "0"},
+        {"Code": "TOTAL", "Total Records Found": "7"},
+    ]).to_csv(report_path, index=False)
+    records = pd.DataFrame([
+        {"ID": "harvest_01a-01", "Code": "01a-01", "Title": "Original portal"},
+        {"ID": "harvest_18a-01", "Code": "18a-01", "Title": "New USC portal"},
+    ])
+    job = HarvestTaskDashboardJob({})
+    html = job._render_combined_workflow_html(
+        records, workflow, historical_report_path=report_path,
+    )
+    assert "Original portal" in html
+    assert "Removed portal" in html
+    assert "Historical failure" in html
+    assert "New USC portal" not in html
+    assert "2 records" in html
+    assert ">7</td>" in html
+
+    empty_html = job._render_combined_workflow_html(
+        records.iloc[:0], workflow, historical_report_path=report_path,
+    )
+    assert "Original portal" in empty_html
+    assert "Removed portal" in empty_html
+    assert "2 records" in empty_html
+
+
 def test_harvest_task_dashboard_adds_standalone_link_checks_to_retrospective(
     tmp_path: Path,
 ) -> None:
