@@ -4868,17 +4868,33 @@ class HarvestTaskDashboardJob:
             if report_path is not None
             else self._load_latest_harvest_report(workflow)
         )
-        if report_df.empty:
+        selected_report_path = report_path or self._latest_harvest_report_path(workflow)
+        if selected_report_path is None:
             return working_df
 
+        # The dated report owns membership; today's registry only supplies display metadata.
         report_lookup = self._harvest_report_lookup(report_df)
-        for index, row in working_df.iterrows():
+        matched_keys: set[str] = set()
+        report_rows: list[dict[str, Any]] = []
+        for _, row in working_df.iterrows():
             metrics = self._harvest_report_metrics_for_row(row, report_lookup)
             if not metrics:
                 continue
+            matched_keys.update(self._harvest_report_match_keys(row))
             for column in (*ARCGIS_REPORT_NUMBER_COLUMNS, *ARCGIS_REPORT_STATUS_COLUMNS):
-                working_df.at[index, column] = metrics.get(column, "")
-        return working_df
+                row[column] = metrics.get(column, "")
+            report_rows.append(row.to_dict())
+
+        # Retain results for portals that have since been removed from the registry.
+        for _, row in report_df.iterrows():
+            if matched_keys.intersection(self._harvest_report_match_keys(row)):
+                continue
+            record = row.to_dict()
+            identifier = self._first_non_empty(record.get("Identifier"), record.get("Code"))
+            record["ID"] = self._first_non_empty(record.get("ID"), f"harvest_{identifier}")
+            record["Harvest Workflow"] = workflow
+            report_rows.append(record)
+        return pd.DataFrame(report_rows, columns=working_df.columns.union(report_df.columns)).fillna("")
 
     def _load_latest_arcgis_report(self) -> pd.DataFrame:
         return self._load_latest_harvest_report("py_arcgis_hub")
