@@ -3,6 +3,7 @@ from pathlib import Path
 
 import harvesters.pasda as pasda_module
 import pandas as pd
+import pytest
 from harvesters.base import BaseHarvester
 from harvesters.pasda import (
     PasdaHarvester,
@@ -1612,6 +1613,215 @@ def test_pasda_aardvark_spatial_coverage_matches_pa_county_reference_format() ->
     assert rows[3]["Spatial Coverage"] == "New York|Montgomery County"
 
 
+@pytest.fixture
+def creator_county_lookup():
+    return build_pasda_county_lookup(
+        pd.DataFrame(
+            {
+                "County": [
+                    "Pennsylvania--Allegheny County",
+                    "Pennsylvania--Adams County",
+                    "Pennsylvania--Washington County",
+                    "Pennsylvania--Chester County",
+                    "Pennsylvania--Pike County",
+                    "Pennsylvania--Erie County",
+                    "Maryland--Washington County",
+                    "New York--Erie County",
+                    "Washington--King County",
+                    "Ohio--Pike County",
+                ]
+            }
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "creator,county",
+    [
+        (
+            "Allegheny County Division of Computer Services Geographic Information Systems Group",
+            "Allegheny",
+        ),
+        (
+            "Allegheny County Division of Computer Services Geographic Information Systems Group; Modified by GDR for the Allegheny County CAD project, October 2008.",
+            "Allegheny",
+        ),
+        ("Adams County, Pennsylvania", "Adams"),
+        ("Washington County, Pennsylvania", "Washington"),
+        ("Chester County, Pennsylvania", "Chester"),
+        ("Pike County, Pennsylvania", "Pike"),
+        ("Chester County Planning Commission", "Chester"),
+        ("Erie County", "Erie"),
+        ("  chester   county planning commission ", "Chester"),
+    ],
+)
+def test_pasda_spatial_coverage_from_county_creators(
+    creator_county_lookup, creator, county
+):
+    record = {
+        "source_record_id": "test",
+        "creator": creator,
+        "place_keywords": [],
+        "xml_parse_status": "parsed",
+        "metadata_profile": "fgdc_csdgm",
+    }
+    rows = build_pasda_aardvark_draft_records(
+        [record], county_lookup=creator_county_lookup
+    )
+    assert rows[0]["Spatial Coverage"] == f"Pennsylvania--{county} County|Pennsylvania"
+    assert rows[0]["Creator"] == pasda_module.clean_text(creator)
+    assert record["place_keywords"] == []
+
+
+@pytest.mark.parametrize(
+    "creator",
+    [
+        "",
+        "Pennsylvania Geological Survey",
+        "Created for Chester County",
+        "Unknown County Planning Commission",
+        "West Chester County",
+        "Erie Countywide Association",
+        "Erie County, New York",
+        "Erie County, NY",
+        "Erie County, ny",
+        "Erie County ny",
+        "Washington County, Maryland",
+        "Pike County, Ohio",
+        "Pike County (OH)",
+    ],
+)
+def test_pasda_creator_county_inference_rejects_unclear_or_other_state_creators(
+    creator_county_lookup,
+    creator,
+):
+    assert (
+        pasda_module.pasda_spatial_coverage_value(
+            {"creator": creator}, county_lookup=creator_county_lookup
+        )
+        == ""
+    )
+
+
+def test_pasda_creator_counties_preserve_places_and_deduplicate(creator_county_lookup):
+    record = {
+        "creator": "Chester County Planning Commission|Pike County, Pennsylvania; Chester County GIS",
+        "place_keywords": ["Chester County", "PA", "West Chester"],
+    }
+    assert pasda_module.pasda_spatial_coverage_value(record, creator_county_lookup) == (
+        "Pennsylvania--Chester County|Pennsylvania--Pike County|Pennsylvania|West Chester"
+    )
+
+
+@pytest.mark.parametrize("places", [["New York"], ["NY"], ["New York", "Pennsylvania"]])
+def test_pasda_creator_counties_respect_foreign_place_context(
+    creator_county_lookup, places
+):
+    record = {"creator": "Erie County", "place_keywords": places}
+    assert (
+        pasda_module.pasda_creator_county_spatial_values(record, creator_county_lookup)
+        == []
+    )
+
+
+def test_pasda_creator_county_requires_reference_data():
+    assert (
+        pasda_module.pasda_spatial_coverage_value({"creator": "Chester County"}) == ""
+    )
+
+
+def test_pasda_county_names_that_are_also_states_are_not_foreign_context():
+    lookup = build_pasda_county_lookup(
+        pd.DataFrame(
+            {
+                "County": [
+                    "Pennsylvania--Indiana County",
+                    "Indiana--Adams County",
+                ]
+            }
+        )
+    )
+    assert (
+        pasda_module.pasda_spatial_coverage_value(
+            {
+                "creator": "Indiana County, Pennsylvania",
+                "place_keywords": ["Indiana County"],
+            },
+            lookup,
+        )
+        == "Pennsylvania--Indiana County|Pennsylvania"
+    )
+
+
+def test_pasda_empty_spatial_snapshot_uses_keyword_baseline(creator_county_lookup):
+    record = {
+        "source_record_id": "chester",
+        "metadata_filename": "chester.xml",
+        "xml_sha256": "samehash",
+        "place_keywords": ["Chester County"],
+        "creator": "Chester County Planning Commission",
+    }
+    rows = build_pasda_aardvark_draft_records(
+        [record], county_lookup=creator_county_lookup
+    )
+    # A sampled run can leave the new snapshot column blank for unselected rows.
+    _, changed = build_pasda_new_changed_record_review_rows(
+        rows,
+        [record],
+        {"chester.xml": {"xml_sha256": "samehash", "spatial_coverage": ""}},
+        county_lookup=creator_county_lookup,
+    )
+    assert changed == []
+
+
+def test_pasda_creator_spatial_improvements_write_changed_upload_once(
+    tmp_path, creator_county_lookup
+):
+    config = _config(tmp_path)
+    config.update(
+        metadata_registry_path=str(tmp_path / "metadata_registry.csv"),
+        normalized_registry_path=str(tmp_path / "normalized_registry.jsonl"),
+    )
+    harvester = PasdaHarvester(config)
+    harvester.spatial_data = pd.DataFrame(
+        {"County": list(set(creator_county_lookup["pennsylvania_counties"].values()))}
+    )
+    record = {
+        "source_record_id": "chester",
+        "metadata_filename": "chester.xml",
+        "metadata_file_stem": "chester",
+        "creator": "Chester County, Pennsylvania",
+        "title": "Chester County Roads",
+        "place_keywords": [],
+        "metadata_url": "https://example.com/chester.xml",
+        "xml_sha256": "samehash",
+        "xml_parse_status": "parsed",
+        "metadata_profile": "fgdc_csdgm",
+        "xml_fetch_status": "registry",
+    }
+    harvester.normalized_records = [record]
+    harvester.manifest_rows = [record]
+    harvester.inventory_rows = [record]
+    harvester.metadata_registry = {"chester.xml": {"xml_sha256": "samehash"}}
+    results = harvester.write_outputs(pd.DataFrame([record]))
+    changed = pd.read_csv(results["changed_aardvark_upload_csv"], keep_default_na=False)
+    assert changed["Spatial Coverage"].tolist() == [
+        "Pennsylvania--Chester County|Pennsylvania"
+    ]
+    registry = pasda_module.load_pasda_metadata_registry(
+        config["metadata_registry_path"]
+    )
+    assert (
+        registry["chester.xml"]["spatial_coverage"]
+        == "Pennsylvania--Chester County|Pennsylvania"
+    )
+    assert registry["chester.xml"]["xml_sha256"] == "samehash"
+    assert registry["chester.xml"]["registry_version"] == "1"
+    harvester.metadata_registry = registry
+    results = harvester.write_outputs(pd.DataFrame([record]))
+    assert "changed_aardvark_upload_csv" not in results
+
+
 def test_pasda_aardvark_resource_class_identifies_imagery_records() -> None:
     rows = build_pasda_aardvark_draft_records(
         [
@@ -1784,6 +1994,299 @@ def test_pasda_aardvark_temporal_coverage_uses_readable_range_separator() -> Non
 
     assert rows[0]["Temporal Coverage"] == "1994-01-01 to 2005-01-01"
     assert rows[1]["Temporal Coverage"] == "2012"
+
+
+@pytest.mark.parametrize(
+    "title,expected",
+    [
+        (
+            "Adams County - Agriculture Security Areas",
+            "Agriculture Security Areas [Pennsylvania--Adams County]",
+        ),
+        (
+            "Adams County - Agriculture Security Areas {2026-10}",
+            "Agriculture Security Areas [Pennsylvania--Adams County] {2026-10}",
+        ),
+        (
+            "Allegheny County Parcels 20261109",
+            "Parcels [Pennsylvania--Allegheny County] {2026-11-09}",
+        ),
+        (
+            "Allegheny County Address Points 201812",
+            "Address Points 2018-12 [Pennsylvania--Allegheny County]",
+        ),
+        (
+            "Chester County, Pennsylvania - Roads",
+            "Roads [Pennsylvania--Chester County]",
+        ),
+        ("Pennsylvania--Chester County: Roads", "Roads [Pennsylvania--Chester County]"),
+        (
+            "Adams County Roads [Pennsylvania--Adams County]",
+            "Roads [Pennsylvania--Adams County]",
+        ),
+        (
+            "Roads [Pennsylvania--Adams County] {2026-10}",
+            "Roads [Pennsylvania--Adams County] {2026-10}",
+        ),
+    ],
+)
+def test_pasda_titles_move_pa_county_prefixes_to_fast_suffix(
+    creator_county_lookup, title, expected
+):
+    record = {"source_record_id": "test", "title": title}
+    row = build_pasda_aardvark_draft_records(
+        [record], county_lookup=creator_county_lookup
+    )[0]
+    assert row["Title"] == expected
+    assert row["Alternative Title"] == title
+    assert (
+        pasda_module.pasda_title(
+            {**record, "title": row["Title"]}, county_lookup=creator_county_lookup
+        )
+        == expected
+    )
+
+
+def test_pasda_county_title_keeps_series_date_after_place(creator_county_lookup):
+    record = {
+        "source_record_id": "AdamsCounty_AgSecurityAreas202610",
+        "metadata_filename": "AdamsCounty_AgSecurityAreas202610.xml",
+        "title": "Adams County - Agriculture Security Areas",
+        "creator": "Adams County, Pennsylvania",
+        "place_keywords": ["Adams County", "Pennsylvania"],
+        "xml_sha256": "samehash",
+    }
+    series = build_pasda_series_review_records([record])
+    rows = build_pasda_aardvark_draft_records(
+        [record], county_lookup=creator_county_lookup, series_review_rows=series
+    )
+    assert (
+        rows[0]["Title"]
+        == "Agriculture Security Areas [Pennsylvania--Adams County] {2026-10}"
+    )
+    _, changed = build_pasda_new_changed_record_review_rows(
+        rows,
+        [record],
+        {
+            record["metadata_filename"]: {
+                "xml_sha256": "samehash",
+                "spatial_coverage": rows[0]["Spatial Coverage"],
+            }
+        },
+        county_lookup=creator_county_lookup,
+        series_review_rows=series,
+    )
+    assert len(changed) == 1
+    assert changed[0]["pasda_change_reason"] == "title_changed"
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Erie County, New York Roads",
+        "Erie County, NY Roads",
+        "Erie County NY Roads",
+        "Washington County, Maryland Roads",
+        "Unknown County Roads",
+        "Adams County and Chester County Roads",
+        "Adams County",
+        "Adams County 2026",
+        "Lakes [Allegheny National Forest]",
+    ],
+)
+def test_pasda_county_titles_leave_other_places_and_ambiguous_themes_alone(
+    creator_county_lookup, title
+):
+    assert (
+        pasda_module.pasda_title({"title": title}, county_lookup=creator_county_lookup)
+        == title
+    )
+
+
+def test_pasda_generic_titles_use_single_inferred_county(creator_county_lookup):
+    assert (
+        pasda_module.pasda_title(
+            {
+                "title": "Parcels {2026-10}",
+                "creator": "Chester County Planning Commission",
+            },
+            county_lookup=creator_county_lookup,
+        )
+        == "Parcels [Pennsylvania--Chester County] {2026-10}"
+    )
+    record = {
+        "title": "Roads",
+        "creator": "Erie County",
+        "place_keywords": ["Erie County", "NY"],
+    }
+    assert (
+        pasda_module.pasda_title(record, county_lookup=creator_county_lookup)
+        == "Roads [Erie County]"
+    )
+
+
+@pytest.mark.parametrize(
+    "previous_title", [None, "Adams County - Agriculture Security Areas"]
+)
+def test_pasda_title_only_updates_write_changed_csv_once(
+    tmp_path, creator_county_lookup, previous_title
+):
+    config = _config(tmp_path)
+    config.update(
+        metadata_registry_path=str(tmp_path / "metadata.csv"),
+        normalized_registry_path=str(tmp_path / "normalized.jsonl"),
+    )
+    harvester = PasdaHarvester(config)
+    harvester.spatial_data = pd.DataFrame(
+        {"County": list(set(creator_county_lookup["pennsylvania_counties"].values()))}
+    )
+    record = {
+        "source_record_id": "adams",
+        "metadata_filename": "adams.xml",
+        "metadata_file_stem": "adams",
+        "title": "Adams County - Agriculture Security Areas",
+        "creator": "Adams County, Pennsylvania",
+        "place_keywords": ["Adams County", "Pennsylvania"],
+        "xml_sha256": "samehash",
+        "xml_parse_status": "parsed",
+        "metadata_profile": "fgdc_csdgm",
+        "xml_fetch_status": "registry",
+    }
+    harvester.normalized_records = harvester.manifest_rows = (
+        harvester.inventory_rows
+    ) = [record]
+    prior = {
+        "xml_sha256": "samehash",
+        "spatial_coverage": "Pennsylvania--Adams County|Pennsylvania",
+    }
+    if previous_title is not None:
+        prior["aardvark_title"] = previous_title
+    harvester.metadata_registry = {"adams.xml": prior}
+    results = harvester.write_outputs(pd.DataFrame([record]))
+    changed = pd.read_csv(results["changed_aardvark_upload_csv"], keep_default_na=False)
+    expected = "Agriculture Security Areas [Pennsylvania--Adams County]"
+    assert changed["Title"].tolist() == [expected]
+    assert changed["Alternative Title"].tolist() == [record["title"]]
+    registry = pasda_module.load_pasda_metadata_registry(
+        config["metadata_registry_path"]
+    )
+    assert registry["adams.xml"]["aardvark_title"] == expected
+    harvester.metadata_registry = registry
+    assert "changed_aardvark_upload_csv" not in harvester.write_outputs(
+        pd.DataFrame([record])
+    )
+
+
+@pytest.mark.parametrize(
+    "title,expected",
+    [
+        ("Roads 20261109", "Roads [Pennsylvania] {2026-11-09}"),
+        ("Roads 2026-11-09", "Roads [Pennsylvania] {2026-11-09}"),
+        ("20261109 Roads", "Roads [Pennsylvania] {2026-11-09}"),
+        ("Roads - 20261109", "Roads [Pennsylvania] {2026-11-09}"),
+        ("Roads20261109", "Roads [Pennsylvania] {2026-11-09}"),
+        ("Roads {20261109}", "Roads [Pennsylvania] {2026-11-09}"),
+        ("Roads [Pennsylvania] {2026-11-09}", "Roads [Pennsylvania] {2026-11-09}"),
+        ("Roads 20240229", "Roads [Pennsylvania] {2024-02-29}"),
+    ],
+)
+def test_pasda_full_date_title_formatting_and_idempotency(title, expected):
+    record = {
+        "source_record_id": "roads",
+        "title": title,
+        "place_keywords": ["Pennsylvania"],
+    }
+    row = build_pasda_aardvark_draft_records([record])[0]
+    assert row["Title"] == expected
+    assert row["Alternative Title"] == title
+    assert pasda_module.pasda_title({**record, "title": expected}) == expected
+
+
+@pytest.mark.parametrize(
+    "value", ["20260230", "20230229", "20261301", "20261100", "20261139"]
+)
+def test_pasda_invalid_eight_digit_dates_are_not_interpreted_as_dates(value):
+    title = "Roads " + value
+    assert pasda_module.format_pasda_title_dates(title) == title
+    assert pasda_module.pasda_series_date_from_text(value) == ""
+    record = {"source_record_id": "roads" + value, "title": title}
+    assert (
+        build_pasda_aardvark_draft_records(
+            [record], series_review_rows=build_pasda_series_review_records([record])
+        )[0]["Title"]
+        == title
+    )
+
+
+@pytest.mark.parametrize(
+    "title,expected",
+    [
+        ("Roads 1202611090", "Roads 1202611090"),
+        ("Roads 20261108 to 20261109", "Roads 2026-11-08 to 2026-11-09"),
+        ("Roads 2020-20261109", "Roads 2020-2026-11-09"),
+        ("Roads surveyed on 20261109", "Roads surveyed on 2026-11-09"),
+        ("Roads 20261109 survey notes", "Roads 2026-11-09 survey notes"),
+        ("Roads 202610", "Roads 2026-10"),
+    ],
+)
+def test_pasda_full_date_formatting_preserves_identifiers_ranges_and_prose(
+    title, expected
+):
+    assert pasda_module.pasda_title({"title": title}) == expected
+
+
+def test_pasda_full_title_date_wins_over_series_metadata_date(creator_county_lookup):
+    record = {
+        "source_record_id": "parcels",
+        "title": "Allegheny County Parcels 20261109",
+        "publication_date": "2026-11-20",
+    }
+    rows = build_pasda_aardvark_draft_records(
+        [record],
+        county_lookup=creator_county_lookup,
+        series_review_rows=build_pasda_series_review_records([record]),
+    )
+    assert rows[0]["Title"] == "Parcels [Pennsylvania--Allegheny County] {2026-11-09}"
+
+
+@pytest.mark.parametrize("previous_title", [None, "Roads 20261109 [Pennsylvania]"])
+def test_pasda_full_date_title_changes_are_exported_once(tmp_path, previous_title):
+    config = _config(tmp_path)
+    config.update(
+        metadata_registry_path=str(tmp_path / "metadata.csv"),
+        normalized_registry_path=str(tmp_path / "normalized.jsonl"),
+    )
+    harvester = PasdaHarvester(config)
+    record = {
+        "source_record_id": "roads",
+        "metadata_filename": "roads.xml",
+        "metadata_file_stem": "roads",
+        "title": "Roads 20261109",
+        "place_keywords": ["Pennsylvania"],
+        "xml_sha256": "samehash",
+        "xml_parse_status": "parsed",
+        "metadata_profile": "fgdc_csdgm",
+        "xml_fetch_status": "registry",
+    }
+    prior = {"xml_sha256": "samehash", "spatial_coverage": "Pennsylvania"}
+    if previous_title:
+        prior["aardvark_title"] = previous_title
+    harvester.normalized_records = harvester.manifest_rows = (
+        harvester.inventory_rows
+    ) = [record]
+    harvester.metadata_registry = {"roads.xml": prior}
+    results = harvester.write_outputs(pd.DataFrame([record]))
+    changed = pd.read_csv(results["changed_aardvark_upload_csv"], keep_default_na=False)
+    assert changed["Title"].tolist() == ["Roads [Pennsylvania] {2026-11-09}"]
+    assert changed["Alternative Title"].tolist() == [record["title"]]
+    registry = pasda_module.load_pasda_metadata_registry(
+        config["metadata_registry_path"]
+    )
+    assert registry["roads.xml"]["xml_sha256"] == "samehash"
+    harvester.metadata_registry = registry
+    assert "changed_aardvark_upload_csv" not in harvester.write_outputs(
+        pd.DataFrame([record])
+    )
 
 
 def test_pasda_aardvark_title_refinement_preserves_dates_and_adds_place_when_helpful() -> (

@@ -10,6 +10,86 @@ PASDA writes these files here by default:
 
 The raw PASDA XML cache remains local in `inputs/pasda/metadata_xml/`.
 
+### PASDA Spatial Coverage
+
+PASDA output uses county labels from `reference_data/spatial_counties.csv`,
+such as `Pennsylvania--Chester County|Pennsylvania`. In addition to matching
+place keywords, it recognizes Creator values beginning with a known Pennsylvania
+county name followed by `County`, including county departments and commissions.
+Semicolon- and pipe-separated Creators are checked independently. Unqualified
+county organizations use PASDA's Pennsylvania context; explicit other-state
+context prevents that inference. Incidental mentions such as `Created for
+Chester County` do not establish a county Creator.
+
+Existing place keywords are retained, with matched counties normalized and
+duplicate values removed. Creator strings and source XMLs are preserved.
+For example, `Chester County Planning Commission` with no place keywords
+produces `Pennsylvania--Chester County|Pennsylvania`.
+
+The metadata registry saves the last exported `spatial_coverage` value. Spatial
+Coverage changes appear in the changed-record upload CSV even when the XML hash
+is unchanged. Older registries are migrated using the previous keyword-only
+value as the baseline; unchanged XMLs continue to be reused. Once an updated
+value is recorded, subsequent identical runs do not emit it again.
+
+### PASDA titles
+
+For a title beginning with a single recognized Pennsylvania county, the county
+prefix moves into a bracketed reference label after the theme. For example,
+`Adams County - Agriculture Security Areas {2026-10}` becomes
+`Agriculture Security Areas [Pennsylvania--Adams County] {2026-10}`.
+Generic titles can use a single county inferred from Creator or place keywords.
+Existing brace suffixes stay after the place. The original title is retained
+in Alternative Title.
+
+Other-state county prefixes, titles naming multiple counties, and county-only
+titles are left to the existing county title rules.
+
+Valid eight-digit dates (`YYYYMMDD`) are normalized to `YYYY-MM-DD`. A single
+leading or trailing full date moves into a brace suffix after the place label.
+For example, `Allegheny County Parcels 20261109` becomes
+`Parcels [Pennsylvania--Allegheny County] {2026-11-09}`. An explicit full date
+in the brace suffix takes precedence over an inferred series metadata/publication date.
+Original titles remain available in Alternative Title.
+
+Calendar validation recognizes leap days and rejects impossible dates such as
+`20260230`. Longer numeric identifiers are left intact. Multiple-date ranges
+and dates embedded in prose are normalized without rearranging that text.
+Existing six-digit year-month formatting remains unchanged.
+
+The metadata registry stores `aardvark_title` alongside `spatial_coverage`, so
+title-only changes are included in changed-record uploads even when the XML
+hash matches. For older registries, the previous title rules and current series
+context supply the baseline for county title improvements. Subsequent identical
+runs do not emit the same title updates again.
+
+### Reprocessing an existing PASDA upload batch offline
+
+To apply the current title and place rules to a saved new/changed upload batch:
+
+```sh
+uv run python -m scripts.reprocess_pasda --harvest-date 2026-11-18
+```
+
+This processes only IDs in that date's existing `pasda_aardvark_new.csv` and
+`pasda_aardvark_changed.csv`. It uses the normalized and metadata registries,
+checks that the selected records belong to the requested harvest date and have
+matching source hashes, and uses the complete saved snapshot for series dates.
+It does not fetch XMLs, crawl link inventories, access S3, or update registries.
+
+Regenerated CSVs go under `outputs/pasda/reprocessed/2026-11-18/upload/` by
+default; `--output-dir` selects a different, separate destination. Only Title,
+Alternative Title, and Spatial Coverage are recalculated. All other exported
+fields, column order, IDs, and record membership are preserved. Existing
+distribution CSVs are copied byte for byte because metadata display changes do
+not change their links. The original upload batch remains in place.
+
+The adjacent `reports/` folder contains a before/after review CSV and a JSON
+summary with row counts and output paths. Missing source metadata, a registry
+hash mismatch, or a mismatched snapshot date stops processing before output
+files are written. If the registries have since advanced to another harvest,
+use saved copies of the matching registries via `--config`.
+
 ### Comparing PASDA XMLs with S3
 
 From the repository root, run:
