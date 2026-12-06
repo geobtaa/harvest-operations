@@ -11,6 +11,9 @@
 </head>
 <body>
   <h1>PASDA Portal Harvester</h1>
+  <p>For the XML workflow, first <a href="/static/pasda-metadata.html">run the Metadata Directory Harvester</a>, then use the S3 controls below. The portal harvest on this page is a separate workflow.</p>
+  <div id="pasda-s3-workflow"></div>
+  <script src="/static/pasda-s3.js" defer></script>
 
   <h2>Purpose</h2>
   <p>This script parses metadata from the PASDA search results page and produces two CSV files:</p>
@@ -28,12 +31,14 @@
   </p>
 
   <h2>Step 2: Run the PASDA Harvester</h2>
-  <button onclick="runHarvester()">Run Portal Harvester</button>
+  <button id="run-button" onclick="runHarvester()">Run Portal Harvester</button>
   <pre id="stream-output" style="border:1px solid #ccc; padding:1em; margin-top:1em; height:300px; overflow:auto;"></pre>
 
   <script>
     // Streaming harvester output
     function runHarvester() {
+      const button = document.getElementById("run-button");
+      button.disabled = true;
       const output = document.getElementById("stream-output");
       output.textContent = "Starting PASDA portal harvester...\n";
       const eventSource = new EventSource("/run-pasda-portal-stream");
@@ -41,6 +46,7 @@
       eventSource.onmessage = function (event) {
         if (event.data === "DONE") {
           eventSource.close();
+          button.disabled = false;
         } else {
           output.textContent += event.data + "\n";
           output.scrollTop = output.scrollHeight;
@@ -50,6 +56,7 @@
       eventSource.onerror = function () {
         output.textContent += "Stream closed. The harvester did not complete, please check logs.\n";
         eventSource.close();
+        button.disabled = false;
       };
     }
   </script>

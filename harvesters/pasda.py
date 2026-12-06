@@ -21,6 +21,7 @@ from harvesters.base import BaseHarvester
 from utils.derive_themes import derive_themes_from_keywords
 from utils.field_order import PRIMARY_FIELD_ORDER
 from utils.geometry_repair import repair_geometry_fields
+from utils.s3_xml import write_s3_comparison
 
 
 LOGGER = logging.getLogger(__name__)
@@ -468,6 +469,8 @@ class PasdaHarvester(BaseHarvester):
                 aardvark_draft_rows,
                 normalized_records=self.normalized_records,
                 existing_metadata_registry=self.metadata_registry,
+                county_lookup=county_lookup,
+                series_review_rows=series_review_rows,
             )
         )
         deleted_records_review_rows = build_pasda_deleted_record_review_rows(
@@ -574,6 +577,7 @@ class PasdaHarvester(BaseHarvester):
                 manifest_rows=self.manifest_rows,
                 normalized_records=self.normalized_records,
                 seen_at=today,
+                aardvark_rows=aardvark_draft_rows,
             )
             normalized_registry_records = build_pasda_normalized_registry_records(
                 existing_registry=self.normalized_registry,
@@ -634,6 +638,8 @@ class PasdaHarvester(BaseHarvester):
             results["normalized_registry_jsonl"] = self.config[
                 "normalized_registry_path"
             ]
+        if self.config.get("s3_compare_enabled", False):
+            results.update(write_s3_comparison(self.manifest_rows, self.config, reports_dir))
         LOGGER.info("PASDA metadata-directory harvest outputs written: %s", results)
         return results
 
@@ -711,6 +717,8 @@ PASDA_METADATA_REGISTRY_FIELDS = [
     "metadata_last_modified",
     "metadata_size_bytes",
     "xml_sha256",
+    "spatial_coverage",
+    "aardvark_title",
     "metadata_profile",
     "metadata_profile_confidence",
     "xml_fetch_status",
@@ -1668,7 +1676,10 @@ def build_pasda_new_changed_record_review_rows(
     aardvark_rows: list[dict[str, Any]],
     normalized_records: list[dict[str, Any]],
     existing_metadata_registry: dict[str, dict[str, Any]],
+    county_lookup: dict[str, Any] | None = None,
+    series_review_rows: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    series_contexts = pasda_series_context_by_record_id(series_review_rows or [])
     records_by_public_id = {
         pasda_record_id_from_source(
             clean_text(record.get("source_record_id", ""))
@@ -1699,14 +1710,41 @@ def build_pasda_new_changed_record_review_rows(
 
         previous_hash = clean_text(existing_entry.get("xml_sha256", ""))
         current_hash = clean_text(record.get("xml_sha256", ""))
+        change_reason = ""
         if previous_hash and current_hash and previous_hash != current_hash:
+            change_reason = "source_xml_hash_changed"
+        elif previous_hash and previous_hash == current_hash:
+            if "Spatial Coverage" in aardvark_row:
+                previous_spatial = existing_entry.get("spatial_coverage")
+                if not previous_spatial:
+                    # Reconstruct the keyword-only baseline for older registries.
+                    previous_spatial = pasda_spatial_coverage_value(
+                        {**record, "creator": ""}, county_lookup=county_lookup
+                    )
+                if clean_text(previous_spatial) != clean_text(
+                    aardvark_row["Spatial Coverage"]
+                ):
+                    change_reason = "spatial_coverage_changed"
+            if not change_reason and "Title" in aardvark_row:
+                previous_title = clean_text(existing_entry.get("aardvark_title", ""))
+                if not previous_title:
+                    legacy_title = pasda_title(record, normalize_full_dates=False)
+                    if legacy_title != pasda_title(record, county_lookup=county_lookup):
+                        previous_title = pasda_title_with_series_date(
+                            legacy_title, record, series_contexts.get(public_id, {})
+                        )
+                if previous_title and previous_title != clean_text(
+                    aardvark_row["Title"]
+                ):
+                    change_reason = "title_changed"
+        if change_reason:
             changed_rows.append(
                 pasda_record_change_review_row(
                     aardvark_row,
                     record,
                     existing_entry=existing_entry,
                     change_type="changed",
-                    change_reason="source_xml_hash_changed",
+                    change_reason=change_reason,
                 )
             )
     return new_rows, changed_rows
@@ -2077,11 +2115,15 @@ def pasda_series_date_from_text(value: Any) -> str:
     if not clean_value:
         return ""
     date_match = re.search(
-        r"(?<!\d)((?:19|20)\d{2})[_\-. /]?(0[1-9]|1[0-2])[_\-. /]?([0-3]\d)(?!\d)",
+        r"(?<!\d)((?:19|20)\d{2})[_\-. /]?(\d{2})[_\-. /]?(\d{2})(?!\d)",
         clean_value,
     )
     if date_match:
         year, month, day = date_match.groups()
+        try:
+            datetime(int(year), int(month), int(day))
+        except ValueError:
+            return ""
         return f"{year}-{month}-{day}"
     date_match = re.search(
         r"(?<!\d)((?:19|20)\d{2})[_\-. /]?(0[1-9]|1[0-2])(?!\d)",
@@ -2482,7 +2524,9 @@ def build_pasda_metadata_registry_rows(
     manifest_rows: list[dict[str, Any]],
     normalized_records: list[dict[str, Any]],
     seen_at: str,
+    aardvark_rows: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
+    aardvark_by_id = {row["ID"]: row for row in aardvark_rows or []}
     rows_by_filename = {
         filename: {
             field: clean_text(row.get(field, ""))
@@ -2558,6 +2602,10 @@ def build_pasda_metadata_registry_rows(
                 "registry_version": PASDA_REGISTRY_VERSION,
             }
         )
+        if registry_row["pasda_record_id"] in aardvark_by_id:
+            exported = aardvark_by_id[registry_row["pasda_record_id"]]
+            registry_row["spatial_coverage"] = clean_text(exported.get("Spatial Coverage", ""))
+            registry_row["aardvark_title"] = clean_text(exported.get("Title", ""))
         if row.get("xml_fetch_status") != "registry" and row.get(
             "xml_parse_status"
         ) in {
@@ -3746,7 +3794,10 @@ def build_pasda_aardvark_draft_record(
     original_title = clean_text(record.get("title", ""))
     asset_match_context = asset_match_context or {}
     series_context = series_context or {}
-    title = pasda_title(record, publication_date, modified_date, metadata_date)
+    title = pasda_title(
+        record, publication_date, modified_date, metadata_date,
+        county_lookup=county_lookup,
+    )
     title = pasda_title_with_series_date(title, record, series_context)
     local_collection = pasda_local_collection_value(series_context)
     display_note = pasda_display_note_value(series_context)
@@ -3839,17 +3890,101 @@ def pasda_title(
     publication_date: str = "",
     modified_date: str = "",
     metadata_date: str = "",
+    county_lookup: dict[str, Any] | None = None,
+    *,
+    normalize_full_dates: bool = True,
 ) -> str:
-    title = format_pasda_title_dates(clean_text(record.get("title", "")))
+    title = format_pasda_title_dates(
+        clean_text(record.get("title", "")), normalize_full_dates=normalize_full_dates
+    )
     if not title:
         return ""
+    if normalize_full_dates:
+        title = pasda_title_full_date_suffix(title)
+
+    county_title = pasda_pa_county_title(title, record, county_lookup)
+    if county_title:
+        return (
+            pasda_title_full_date_suffix(county_title)
+            if normalize_full_dates
+            else county_title
+        )
 
     spatial_label = pasda_primary_spatial_label(record)
     if spatial_label and not pasda_title_has_place_context(
         title, record, spatial_label
     ):
         title = f"{title} [{spatial_label}]"
-    return title
+    return pasda_title_full_date_suffix(title) if normalize_full_dates else title
+
+
+def pasda_pa_county_title(
+    title: str,
+    record: dict[str, Any],
+    county_lookup: dict[str, Any] | None,
+) -> str:
+    """Move an unambiguous PA county prefix into a FAST place suffix.
+
+    Existing brace suffixes are retained after the place. Full date formatting
+    is handled after the county suffix has been added.
+    """
+    if not county_lookup:
+        return ""
+    date_match = re.search(r"\s+(\{[^{}]+\})$", title)
+    body = title[: date_match.start()] if date_match else title
+    date_suffix = f" {date_match.group(1)}" if date_match else ""
+    # Reuse the Creator county matcher for leading county names and state guards.
+    leading_body = re.sub(r"^Pennsylvania--", "", body, flags=re.I)
+    counties = pasda_creator_county_spatial_values(
+        {**record, "creator": leading_body}, county_lookup
+    )
+    if len(counties) == 1:
+        county = counties[0]
+        county_name = county.partition("--")[2]
+        prefix = re.match(
+            r"^"
+            + re.escape(county_name).replace(r"\ ", r"\s+")
+            + r"\b(?:\s*(?:,\s*(?:Pennsylvania|PA)\b|\((?:Pennsylvania|PA)\)))?",
+            leading_body,
+            re.I,
+        )
+        if prefix is None:
+            return ""
+        theme = leading_body[prefix.end() :].strip(" -–—,:;")
+        theme = re.sub(
+            r"\s*\[(?:Pennsylvania--)?" + re.escape(county_name) + r"\]",
+            "",
+            theme,
+            flags=re.I,
+        ).strip()
+        # Do not drop a second named county, or turn a county-only title into
+        # an empty/date-only theme.
+        if not re.search(r"[A-Za-z]", theme):
+            return ""
+        for other in set(county_lookup.get("pennsylvania_counties", {}).values()) - {
+            county
+        }:
+            if re.search(
+                r"\b" + re.escape(other.partition("--")[2]) + r"\b", theme, re.I
+            ):
+                return ""
+        return f"{theme} [{county}]{date_suffix}"
+
+    # A generic title can use the same single county inferred for Spatial Coverage.
+    counties = [
+        value
+        for value in pasda_spatial_coverage_value(record, county_lookup).split("|")
+        if value.startswith("Pennsylvania--")
+    ]
+    if (
+        len(counties) == 1
+        and pasda_creator_county_spatial_values(
+            {**record, "creator": counties[0].partition("--")[2]}, county_lookup
+        )
+        and not pasda_title_has_place_context(body, record, counties[0])
+    ):
+        return f"{body} [{counties[0]}]{date_suffix}"
+    return ""
 
 
 def pasda_title_with_series_date(
@@ -3859,6 +3994,10 @@ def pasda_title_with_series_date(
 ) -> str:
     clean_title = clean_text(title)
     if not series_context:
+        return clean_title
+    # An explicit full date in the brace suffix takes precedence over an inferred
+    # publication or metadata date from series context.
+    if re.search(r"\{(?:19|20)\d{2}-\d{2}-\d{2}\}$", clean_title):
         return clean_title
     date_value = clean_text(
         series_context.get("record_date", "")
@@ -3914,12 +4053,63 @@ def pasda_series_context_record_count(series_context: dict[str, Any]) -> int:
         return 0
 
 
-def format_pasda_title_dates(title: str) -> str:
+def format_pasda_title_dates(title: str, *, normalize_full_dates: bool = True) -> str:
+    title = clean_text(title)
+    if normalize_full_dates:
+        title = re.sub(
+            r"(?<!\d)(?:19|20)\d{6}(?!\d)", normalize_pasda_compact_title_date, title
+        )
     return re.sub(
         r"(?<!\d)((?:19|20)\d{2})[_-]?(0[1-9]|1[0-2])(?!\d)",
         r"\1-\2",
-        clean_text(title),
+        title,
     )
+
+
+def normalize_pasda_compact_title_date(match: re.Match[str]) -> str:
+    try:
+        return datetime.strptime(match.group(0), "%Y%m%d").strftime("%Y-%m-%d")
+    except ValueError:
+        return match.group(0)
+
+
+def pasda_title_full_date_suffix(title: str) -> str:
+    """Place a single leading or trailing full date after place brackets."""
+    date_pattern = r"(?:19|20)\d{2}-\d{2}-\d{2}"
+    if len(re.findall(date_pattern, title)) != 1:
+        return title
+    match = re.search(
+        rf"(?<!\d)(?:\{{(?P<braced>{date_pattern})\}}|(?P<plain>{date_pattern}))(?!\d)"
+        r"(?P<places>(?:\s+\[[^\]]+\])*)$",
+        title,
+    )
+    if match:
+        date_value = match.group("braced") or match.group("plain")
+        theme = title[: match.start()].strip()
+        places = match.group("places")
+    else:
+        leading_match = re.match(
+            rf"^(?:\{{(?P<braced>{date_pattern})\}}|(?P<plain>{date_pattern}))"
+            r"\s+[-–—,:; ]*(?P<theme>.+)$",
+            title,
+        )
+        if not leading_match:
+            return title
+        date_value = leading_match.group("braced") or leading_match.group("plain")
+        theme = leading_match.group("theme").strip()
+        places = ""
+    try:
+        datetime.strptime(date_value, "%Y-%m-%d")
+    except ValueError:
+        return title
+    if not theme or re.search(
+        r"\b(?:on|from|to|through|since|until|as of)\s*$", theme, re.I
+    ):
+        return title
+    if re.search(r"(?:19|20)\d{2}\s*[-–—]\s*$", theme):
+        return title
+    theme = theme.rstrip(" -–—,:;")
+    return f"{theme}{places} {{{date_value}}}"
 
 
 def pasda_alternative_title(record: dict[str, Any], original_title: str) -> str:
@@ -4020,6 +4210,9 @@ def pasda_spatial_coverage_value(
 ) -> str:
     place_keywords = pasda_place_keyword_candidates(record)
     county_values = pasda_pa_county_spatial_values(place_keywords, county_lookup)
+    county_values = dedupe_list(
+        county_values + pasda_creator_county_spatial_values(record, county_lookup)
+    )
     values = []
     if county_values:
         values.extend(county_values)
@@ -4040,6 +4233,65 @@ def pasda_spatial_coverage_value(
         if len(values) >= 6:
             break
     return "|".join(dedupe_list(values))
+
+
+def pasda_creator_county_spatial_values(
+    record: dict[str, Any],
+    county_lookup: dict[str, Any] | None,
+) -> list[str]:
+    """Infer PA counties from county-led creator names, not incidental mentions.
+
+    PASDA supplies the state context for unqualified county organizations, such
+    as Erie County. Explicit other-state context prevents that inference.
+    """
+    creator_value = clean_text(record.get("creator", ""))
+    if not county_lookup or not re.search(r"\bcounty\b", creator_value, re.I):
+        return []
+    places = pasda_place_keyword_candidates(record)
+    other_state_codes = US_STATE_ABBREVIATIONS - {"PA"}
+    county_names = {
+        key
+        for key in county_lookup.get("pennsylvania_counties", {})
+        if key.endswith(" county")
+    }
+    if any(
+        clean_text(value).upper().replace(".", "") in other_state_codes
+        or (
+            normalize_pasda_place_key(value) not in county_names
+            and is_pasda_non_pennsylvania_state_context(value, county_lookup)
+        )
+        for value in places
+    ):
+        return []
+    values = []
+    counties = dedupe_list(
+        list(county_lookup.get("pennsylvania_counties", {}).values())
+    )
+    creator_parts = re.split(r"[;|]", creator_value)
+    for creator in creator_parts:
+        for county in counties:
+            county_name = county.partition("--")[2]
+            pattern = (
+                r"^\s*" + re.escape(county_name).replace(r"\ ", r"\s+") + r"\b"
+            )
+            match = re.match(pattern, creator, re.I)
+            if not match:
+                continue
+            suffix = creator[match.end():]
+            if is_pasda_non_pennsylvania_state_context(suffix, county_lookup):
+                continue
+            state_codes = [
+                code.upper()
+                for code in re.findall(r"[,(\[]\s*([A-Za-z]{2})\b", suffix)
+            ]
+            leading_state_code = re.match(r"\s*([A-Z]{2})\b", suffix)
+            if leading_state_code:
+                state_codes.append(leading_state_code.group(1))
+            state_codes.append(suffix.strip(" .()[]").upper())
+            if any(code in other_state_codes for code in state_codes):
+                continue
+            values.append(county)
+    return dedupe_list(values)
 
 
 def build_pasda_county_lookup(spatial_data: pd.DataFrame | None) -> dict[str, Any]:
