@@ -4,7 +4,7 @@ import os
 import re
 from datetime import date
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urlsplit
 
 import requests
 import pandas as pd
@@ -906,7 +906,7 @@ def arcgis_map_resource_fields(resources: pd.Series) -> pd.DataFrame:
 
 def arcgis_extract_distributions(df):
     # Split distribution links into dedicated service columns and assign a matching format label.
-    def derive_dist_fields(dists):
+    def derive_dist_fields(row):
         out = {
             "featureService": "",
             "mapService": "",
@@ -914,6 +914,7 @@ def arcgis_extract_distributions(df):
             "tileService": "",
             "Format": "",
         }
+        dists = row["distributions"]
         if not isinstance(dists, list):
             dists = []
 
@@ -922,10 +923,10 @@ def arcgis_extract_distributions(df):
             access_url = str(dist.get("accessURL", ""))
             if title == "ArcGIS GeoService" and access_url:
                 if "FeatureServer" in access_url:
-                    out["featureService"] = access_url
+                    out["featureService"] = arcgis_restore_service_layer(access_url, row["identifier_raw"])
                     out["Format"] = "ArcGIS FeatureLayer"
                 elif "MapServer" in access_url:
-                    out["mapService"] = access_url
+                    out["mapService"] = arcgis_restore_service_layer(access_url, row["identifier_raw"])
                     out["Format"] = "ArcGIS DynamicMapLayer"
                 elif "ImageServer" in access_url:
                     out["imageService"] = access_url
@@ -935,7 +936,7 @@ def arcgis_extract_distributions(df):
                     out["Format"] = "ArcGIS TiledMapLayer"
         return pd.Series(out)
 
-    dist_df = df["distributions"].apply(derive_dist_fields)
+    dist_df = df.apply(derive_dist_fields, axis=1)
     return pd.concat([df, dist_df], axis=1)
 
 
@@ -1083,3 +1084,16 @@ def arcgis_set_resource_type(df):
 
     df["Resource Type"] = df.apply(match_keywords, axis=1)
     return df
+
+
+def arcgis_restore_service_layer(url, identifier):
+    """Restore an explicit DCAT sublayer on a FeatureServer or MapServer root."""
+    layers = parse_qs(urlsplit(identifier).query).get("sublayer", [])
+    if len(layers) != 1 or not re.fullmatch(r"[0-9]+", layers[0]):
+        return url
+
+    # Match the service path before any query or fragment and preserve both verbatim.
+    root = re.match(r"https?://[^/?#]+(?:/[^?#]*)?/(?:FeatureServer|MapServer)/*(?=[?#]|$)", url)
+    if root is None:
+        return url
+    return f"{root[0].rstrip('/')}/{layers[0]}{url[root.end():]}"

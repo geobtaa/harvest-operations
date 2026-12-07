@@ -39,6 +39,39 @@ def _config() -> dict:
     }
 
 
+@pytest.mark.parametrize(
+    "identifier_query, service_path, field, expected",
+    [
+        ("&sublayer=0", "FeatureServer", "featureService", "FeatureServer/0"),
+        ("&sublayer=6", "MapServer/?f=json#layer", "mapService", "MapServer/6?f=json#layer"),
+        ("&sublayer=6", "MapServer/2", "mapService", "MapServer/2"),
+        ("", "FeatureServer", "featureService", "FeatureServer"),
+        ("&sublayer=bad", "FeatureServer", "featureService", "FeatureServer"),
+        ("&sublayer=6&sublayer=7", "MapServer", "mapService", "MapServer"),
+        ("&sublayer=6", "ImageServer", "imageService", "ImageServer"),
+    ],
+)
+def test_arcgis_service_urls_use_explicit_sublayer(identifier_query, service_path, field, expected):
+    base_url = "https://example.org/arcgis/rest/services/example/"
+    landing_page = "https://example.org/maps/example"
+    resource = {
+        "title": "Example layer",
+        "identifier": f"https://www.arcgis.com/home/item.html?id=example{identifier_query}",
+        "landingPage": landing_page,
+        "distribution": [
+            {"title": "Shapefile", "accessURL": "https://example.org/example.zip"},
+            {"title": "ArcGIS GeoService", "accessURL": base_url + service_path},
+        ],
+    }
+    harvester = ArcGISHarvester(_config())
+    items = harvester.flatten([{"workflow": {}, "fetched_catalog": {"dataset": [resource]}}])
+
+    extracted = harvester.build_dataframe(items).iloc[0]
+
+    assert extracted[field] == base_url + expected
+    assert extracted["information"] == landing_page
+
+
 def test_arcgis_harvester_processes_fixture_hubs_and_appends_harvest_record_rows() -> None:
     harvester = ArcGISHarvester(_config())
 
