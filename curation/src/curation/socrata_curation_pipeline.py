@@ -35,7 +35,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from harvesters.base import BaseHarvester  # noqa: E402
-from harvesters.socrata import SocrataHarvester  # noqa: E402
+from harvesters.socrata import SocrataHarvester, socrata_map_to_schema  # noqa: E402
 from utils.field_order import PRIMARY_FIELD_ORDER  # noqa: E402
 from utils.geometry_repair import repair_geometry_fields  # noqa: E402
 
@@ -624,8 +624,13 @@ def build_metadata_dataframe(
     harvester.theme_map = load_theme_map(REPO_ROOT / "reference_data" / "themes.csv")
 
     mapped_records: list[pd.DataFrame] = []
-    rejected: list[str] = []
-    for record, resource, _ in selected:
+    for record, resource, metadata in selected:
+        # Explicit selections use the actual schema rather than the broad
+        # harvester's GIS keyword/category discovery heuristic. Socrata spatial
+        # tables can contain geometry without either of those catalog labels.
+        validate_socrata_metadata(
+            record.source_id, metadata, job.metadata_url(record.source_id)
+        )
         flattened_record = pd.DataFrame(
             [
                 {
@@ -635,16 +640,7 @@ def build_metadata_dataframe(
                 }
             ]
         )
-        mapped = harvester.build_dataframe(flattened_record)
-        if mapped.empty:
-            rejected.append(record.source_id)
-        else:
-            mapped_records.append(mapped)
-    if rejected:
-        raise RuntimeError(
-            "Selected records did not pass the Socrata harvester's GIS filter: "
-            + ", ".join(rejected)
-        )
+        mapped_records.append(flattened_record.pipe(socrata_map_to_schema))
     dataframe = pd.concat(mapped_records, ignore_index=True)
 
     dataframe = harvester.derive_fields(dataframe)

@@ -10,6 +10,15 @@ cache_dir: inputs/pasda/metadata_xml
 output_dir: outputs/pasda
 incremental: true
 use_registry: true
+# Read-only comparison; this does not upload, replace, or delete S3 objects.
+# Can also run independently: python -m scripts.compare_pasda_s3
+s3_compare_enabled: false
+s3_destinations:
+  - bucket: geobtaa-assets-prod
+    prefix: store/asset/pasda
+# Optional AWS named profile; otherwise use the normal AWS credential chain.
+# s3_profile: default
+s3_fingerprint_cache: outputs/pasda/reports/s3_fingerprints.json
 # These compact registries are intended to be Git-trackable recovery state.
 # The raw XML cache and dated outputs can remain local/disposable.
 metadata_registry_path: registry/pasda_metadata_registry.csv

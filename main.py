@@ -25,6 +25,7 @@ from routers import arcgis_curation as arcgis_curation_router
 from routers import ckan_curation as ckan_curation_router
 from routers import jobs as jobs_router
 from routers import oai_pmh as oai_pmh_router
+from routers import pasda_s3 as pasda_s3_router
 from routers import schema as schema_router
 from routers import socrata_curation as socrata_curation_router
 from utils.oai_pmh import load_configured_sets
@@ -166,6 +167,7 @@ app.include_router(arcgis_curation_router.router)
 app.include_router(ckan_curation_router.router)
 app.include_router(socrata_curation_router.router)
 app.include_router(oai_pmh_router.router)
+app.include_router(pasda_s3_router.router)
 
 # Mount static files at /static
 app.mount("/static", StaticFiles(directory="static"), name="static")
