@@ -215,7 +215,7 @@ async def run_arcgis_harvester(test_run: bool = Query(default=False)):
     upload_message = ""
     if test_run:
         temp_input_path, selected_count = create_arcgis_test_input_csv(config["input_csv"])
-        config = {**config, "input_csv": temp_input_path}
+        config = {**config, "input_csv": temp_input_path, "build_uploads": False}
         test_run_message = f"<p>Test run used {selected_count} randomly selected hubs.</p>"
 
     try:
@@ -277,7 +277,7 @@ async def run_arcgis_stream(test_run: bool = Query(default=False)):
         temp_input_path = None
         if test_run:
             temp_input_path, selected_count = create_arcgis_test_input_csv(config["input_csv"])
-            config = {**config, "input_csv": temp_input_path}
+            config = {**config, "input_csv": temp_input_path, "build_uploads": False}
             yield (
                 f"data: Test run enabled. Using {selected_count} randomly selected hubs "
                 f"from py-arcgis-hub.csv.\n\n"
