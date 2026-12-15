@@ -3,8 +3,46 @@ import csv
 from datetime import date
 import os
 from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
 
 from main import app, create_arcgis_test_input_csv
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_arcgis_test_mode_skips_uploads_and_registry_writes(monkeypatch, tmp_path, stream):
+    import harvesters.arcgis
+    import main
+
+    source = tmp_path / "sample.csv"
+    source.touch()
+    monkeypatch.setattr(main, "create_arcgis_test_input_csv", lambda _: (str(source), 3))
+    original = harvesters.arcgis.ArcGISHarvester
+    registry_write = Mock(side_effect=AssertionError("Test mode reached the shared registries"))
+    monkeypatch.setattr(harvesters.arcgis, "write_arcgis_registry", registry_write)
+
+    def make_harvester(config):
+        harvester = Mock()
+        harvester.fetch.return_value = []
+        harvester.write_outputs.return_value = {
+            "primary_csv": "primary.csv", "distributions_csv": "distributions.csv",
+        }
+        harvester.build_uploads.side_effect = original(config).build_uploads
+        assert config["build_uploads"] is False
+        return harvester
+
+    monkeypatch.setattr(harvesters.arcgis, "ArcGISHarvester", make_harvester)
+
+    async def run():
+        if stream:
+            response = await main.run_arcgis_stream(test_run=True)
+            return "".join([chunk async for chunk in response.body_iterator])
+        return (await main.run_arcgis_harvester(test_run=True)).body.decode()
+
+    assert "Test run" in asyncio.run(run())
+    registry_write.assert_not_called()
+    assert not source.exists()
 
 
 def test_create_arcgis_test_input_csv_writes_three_sampled_rows(tmp_path: Path) -> None:

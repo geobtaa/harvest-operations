@@ -41,3 +41,6 @@ inputs/*
 !inputs/.gitkeep
 outputs/*
 !outputs/.gitkeep
+
+# sample data
+sample_data/ 
