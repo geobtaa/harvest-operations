@@ -130,14 +130,14 @@
 </head>
 <body>
   <h1>Harvest Task Dashboard</h1>
-  <p class="muted">Generated from <code>inputs\harvest-records.csv</code> and <code>reference_data\websites.csv</code>.</p>
+  <p class="muted">Generated from <code>inputs/harvest-records.csv</code> and <code>reference_data/websites.csv</code>.</p>
   <p class="muted">Use the issue buttons to open a prefilled GitHub issue from the harvest-task template.</p>
   <div class="source-box">
     <h2>Get Latest Source CSVs</h2>
     <p>Download the newest files before running the dashboard, then save them with these names:</p>
     <ul>
-      <li><a href="https://geomg.lib.umn.edu/admin/documents?f%5Bb1g_publication_state_s%5D%5B%5D=draft&amp;f%5Bgbl_resourceClass_sm%5D%5B%5D=Series" target="_blank" rel="noreferrer"><code>harvest-records.csv</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span> -> save as <code>inputs\harvest-records.csv</code></li>
-      <li><a href="https://geomg.lib.umn.edu/admin/documents?f%5Bb1g_publication_state_s%5D%5B%5D=published&amp;f%5Bgbl_resourceClass_sm%5D%5B%5D=Websites" target="_blank" rel="noreferrer"><code>websites.csv</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span> -> save as <code>reference_data\websites.csv</code></li>
+      <li><a href="https://geomg.lib.umn.edu/admin/documents?f%5Bb1g_publication_state_s%5D%5B%5D=draft&amp;f%5Bgbl_resourceClass_sm%5D%5B%5D=Series" target="_blank" rel="noreferrer"><code>harvest-records.csv</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span> -> save as <code>inputs/harvest-records.csv</code></li>
+      <li><a href="https://geomg.lib.umn.edu/admin/documents?f%5Bb1g_publication_state_s%5D%5B%5D=published&amp;f%5Bgbl_resourceClass_sm%5D%5B%5D=Websites" target="_blank" rel="noreferrer"><code>websites.csv</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span> -> save as <code>reference_data/websites.csv</code></li>
     </ul>
     <p class="muted">After saving the source CSVs, generate per-workflow CSVs in <code>inputs/harvest-workflow-inputs/</code> before running Triage, Reports, or Lists.</p>
   </div>
@@ -146,7 +146,7 @@
       <h2>Workflow Run Queue</h2>
       <div class="workflow-meta">7 workflows</div>
     </div>
-    <p class="muted">Harvest jobs due now or within the next month, grouped by workflow. 8 review tasks are also due.</p>
+    <p class="muted">Harvest jobs due now or within the next month, grouped by workflow. 10 review tasks are also due.</p>
     <table>
       <thead>
         <tr>
@@ -158,32 +158,32 @@
         </tr>
       </thead>
       <tbody>
-        <tr><td data-label="Workflow"><strong>ISGS Harvester</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">1 due now</div></td><td data-label="Next Due">2026-10-29</td><td data-label="Prepared Input"><code>inputs\harvest-workflow-inputs\py-isgs.csv</code></td><td class="actions" data-label="Harvester Page"><a class="action-link" href="/static/isgs.html" target="_blank" rel="noreferrer">Open ISGS Harvester</a></td></tr>
-        <tr><td data-label="Workflow"><strong>CKAN Harvester</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">1 due now</div></td><td data-label="Next Due">2026-12-05</td><td data-label="Prepared Input"><code>inputs\harvest-workflow-inputs\py-ckan.csv</code></td><td class="actions" data-label="Harvester Page"><a class="action-link" href="/static/ckan.html" target="_blank" rel="noreferrer">Open CKAN Harvester</a></td></tr>
-        <tr><td data-label="Workflow"><strong>Socrata Harvester</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">1 due now</div></td><td data-label="Next Due">2026-12-05</td><td data-label="Prepared Input"><code>inputs\harvest-workflow-inputs\py-socrata.csv</code></td><td class="actions" data-label="Harvester Page"><a class="action-link" href="/static/socrata.html" target="_blank" rel="noreferrer">Open Socrata Harvester</a></td></tr>
-        <tr><td data-label="Workflow"><strong>HDX Harvester</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">1 due now</div></td><td data-label="Next Due">2026-12-08</td><td data-label="Prepared Input"><code>inputs\harvest-workflow-inputs\py-hdx.csv</code></td><td class="actions" data-label="Harvester Page"><a class="action-link" href="/static/hdx.html" target="_blank" rel="noreferrer">Open HDX Harvester</a></td></tr>
-        <tr><td data-label="Workflow"><strong>curation_datasets</strong></td><td data-label="Queued Tasks">2 tasks<div class="timing-meta">1 due now</div></td><td data-label="Next Due">2026-12-09</td><td data-label="Prepared Input"><code>inputs\harvest-workflow-inputs\curation-datasets.csv</code></td><td class="actions" data-label="Harvester Page"><span class="muted">No static page configured</span></td></tr>
-        <tr><td data-label="Workflow"><strong>ArcGIS Harvester</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">0 due now</div></td><td data-label="Next Due">2026-12-18</td><td data-label="Prepared Input"><code>inputs\harvest-workflow-inputs\py-arcgis-hub.csv</code></td><td class="actions" data-label="Harvester Page"><a class="action-link" href="/static/arcgis.html" target="_blank" rel="noreferrer">Open ArcGIS Harvester</a></td></tr>
-        <tr><td data-label="Workflow"><strong>py_pasda_metadata_directory</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">0 due now</div></td><td data-label="Next Due">2026-12-18</td><td data-label="Prepared Input"><code>inputs\harvest-workflow-inputs\py-pasda-metadata-directory.csv</code></td><td class="actions" data-label="Harvester Page"><span class="muted">No static page configured</span></td></tr>
+        <tr><td data-label="Workflow"><strong>ISGS Harvester</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">1 due now</div></td><td data-label="Next Due">2026-10-29</td><td data-label="Prepared Input"><code>inputs/harvest-workflow-inputs/py-isgs.csv</code></td><td class="actions" data-label="Harvester Page"><a class="action-link" href="/static/isgs.html" target="_blank" rel="noreferrer">Open ISGS Harvester</a></td></tr>
+        <tr><td data-label="Workflow"><strong>CKAN Harvester</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">1 due now</div></td><td data-label="Next Due">2026-12-05</td><td data-label="Prepared Input"><code>inputs/harvest-workflow-inputs/py-ckan.csv</code></td><td class="actions" data-label="Harvester Page"><a class="action-link" href="/static/ckan.html" target="_blank" rel="noreferrer">Open CKAN Harvester</a></td></tr>
+        <tr><td data-label="Workflow"><strong>Socrata Harvester</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">1 due now</div></td><td data-label="Next Due">2026-12-05</td><td data-label="Prepared Input"><code>inputs/harvest-workflow-inputs/py-socrata.csv</code></td><td class="actions" data-label="Harvester Page"><a class="action-link" href="/static/socrata.html" target="_blank" rel="noreferrer">Open Socrata Harvester</a></td></tr>
+        <tr><td data-label="Workflow"><strong>HDX Harvester</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">1 due now</div></td><td data-label="Next Due">2026-12-08</td><td data-label="Prepared Input"><code>inputs/harvest-workflow-inputs/py-hdx.csv</code></td><td class="actions" data-label="Harvester Page"><a class="action-link" href="/static/hdx.html" target="_blank" rel="noreferrer">Open HDX Harvester</a></td></tr>
+        <tr><td data-label="Workflow"><strong>curation_datasets</strong></td><td data-label="Queued Tasks">2 tasks<div class="timing-meta">1 due now</div></td><td data-label="Next Due">2026-12-09</td><td data-label="Prepared Input"><code>inputs/harvest-workflow-inputs/curation-datasets.csv</code></td><td class="actions" data-label="Harvester Page"><span class="muted">No static page configured</span></td></tr>
+        <tr><td data-label="Workflow"><strong>ArcGIS Harvester</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">0 due now</div></td><td data-label="Next Due">2026-12-18</td><td data-label="Prepared Input"><code>inputs/harvest-workflow-inputs/py-arcgis-hub.csv</code></td><td class="actions" data-label="Harvester Page"><a class="action-link" href="/static/arcgis.html" target="_blank" rel="noreferrer">Open ArcGIS Harvester</a></td></tr>
+        <tr><td data-label="Workflow"><strong>py_pasda_metadata_directory</strong></td><td data-label="Queued Tasks">1 task<div class="timing-meta">0 due now</div></td><td data-label="Next Due">2026-12-18</td><td data-label="Prepared Input"><code>inputs/harvest-workflow-inputs/py-pasda-metadata-directory.csv</code></td><td class="actions" data-label="Harvester Page"><span class="muted">No static page configured</span></td></tr>
       </tbody>
     </table>
   </section>
   <div class="summary">
     <div class="card">
       <span>Total Tasks</span>
-      <strong>89</strong>
+      <strong>90</strong>
     </div>
     <div class="card card--reviews">
       <span>Reviews due</span>
-      <strong>8</strong>
+      <strong>10</strong>
     </div>
     <div class="card card--due">
       <span>Harvests due</span>
-      <strong>4</strong>
+      <strong>6</strong>
     </div>
     <div class="card card--scheduled">
       <span>Scheduled</span>
-      <strong>27</strong>
+      <strong>26</strong>
     </div>
     <div class="card card--no-schedule">
       <span>No Schedule</span>
@@ -192,7 +192,7 @@
   </div>
   <section class="due-section section-pill--due">
     <div class="section-header">
-      <h2>To be harvested (25)</h2>
+      <h2>To be harvested (26)</h2>
     </div>
     <div class="workflow-block">
       <div class="workflow-header">
@@ -239,7 +239,7 @@
     <div class="workflow-block">
       <div class="workflow-header">
         <h3>curation_rest_service</h3>
-        <div class="workflow-meta">13 tasks</div>
+        <div class="workflow-meta">14 tasks</div>
       </div>
       <table>
         <thead>
@@ -313,6 +313,11 @@
           <tr>
             <td class="task-column" data-label="Task"><div class="task-name">Urban Base Layers - Illinois--Chicago</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/b1g_17_14000/edit" target="_blank" rel="noreferrer"><code>b1g_17_14000</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/12c-01" target="_blank" rel="noreferrer"><code>12c-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=b1g_17_14000" target="_blank" rel="noreferrer"><code>b1g_17_14000</code></a></div></td>
             <td class="timing-column" data-label="Timing"><div class="date-line"><span class="status-pill status-pill--scheduled">Scheduled</span><span>2027-11-26</span></div><div class="timing-meta">Last harvested: 2026-11-26</div><div class="timing-meta">Periodicity: Annual</div></td>
+            <td class="actions" data-label="Actions"><span class="muted">No issue target configured</span></td>
+          </tr>
+          <tr>
+            <td class="task-column" data-label="Task"><div class="task-name">Urban Base Layers - District of Columbia--Washington</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/b1g_11_00001/edit" target="_blank" rel="noreferrer"><code>b1g_11_00001</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/04c-01" target="_blank" rel="noreferrer"><code>04c-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=b1g_11_00001" target="_blank" rel="noreferrer"><code>b1g_11_00001</code></a></div></td>
+            <td class="timing-column" data-label="Timing"><div class="date-line"><span class="status-pill status-pill--scheduled">Scheduled</span><span>2027-12-15</span></div><div class="timing-meta">Last harvested: 2026-12-15</div><div class="timing-meta">Periodicity: Annual</div></td>
             <td class="actions" data-label="Actions"><span class="muted">No issue target configured</span></td>
           </tr>
         </tbody>
@@ -841,12 +846,12 @@
           </tr>
           <tr>
             <td class="task-column" data-label="Task"><div class="task-name">GeoDa Data and Lab</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12d-05/edit" target="_blank" rel="noreferrer"><code>harvest_12d-05</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/12d-05" target="_blank" rel="noreferrer"><code>12d-05</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12d-05" target="_blank" rel="noreferrer"><code>12d-05</code></a></div></td>
-            <td class="timing-column" data-label="Timing"><div class="date-line"><span class="status-pill status-pill--scheduled">Review Scheduled</span><span>2026-12-15</span></div><div class="timing-meta">Last harvested: 2024-03-01</div><div class="timing-meta">Periodicity: Irregular</div></td>
+            <td class="timing-column" data-label="Timing"><div class="date-line"><span class="status-pill status-pill--reviews">Review Due</span><span>2026-12-15</span></div><div class="timing-meta">Last harvested: 2024-03-01</div><div class="timing-meta">Periodicity: Irregular</div></td>
             <td class="actions" data-label="Actions"><span class="muted">No issue target configured</span></td>
           </tr>
           <tr>
             <td class="task-column" data-label="Task"><div class="task-name">University of Iowa Campus Map Features</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_03d-04/edit" target="_blank" rel="noreferrer"><code>harvest_03d-04</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/03d-04" target="_blank" rel="noreferrer"><code>03d-04</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=03d-04" target="_blank" rel="noreferrer"><code>03d-04</code></a></div></td>
-            <td class="timing-column" data-label="Timing"><div class="date-line"><span class="status-pill status-pill--scheduled">Review Scheduled</span><span>2026-12-15</span></div><div class="timing-meta">Last harvested: 2021-09-25</div><div class="timing-meta">Periodicity: Irregular</div></td>
+            <td class="timing-column" data-label="Timing"><div class="date-line"><span class="status-pill status-pill--reviews">Review Due</span><span>2026-12-15</span></div><div class="timing-meta">Last harvested: 2021-09-25</div><div class="timing-meta">Periodicity: Irregular</div></td>
             <td class="actions" data-label="Actions"><span class="muted">No issue target configured</span></td>
           </tr>
           <tr>
