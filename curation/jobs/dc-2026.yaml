@@ -1,0 +1,77 @@
+# ArcGIS curation job template. Setup notes and optional fields:
+# arcgis_curation_pipeline_reference.md
+version: 1
+
+job:
+  id: "dc-2026"
+  work_directory: "../work/dc-2026"
+
+provider: BTAA-GIN
+
+hub:
+  name: "Open Data DC"
+  landing_page: "hhttps://opendata.dc.gov/"
+  dcat_api: "https://opendata.dc.gov/api/feed/dcat-us/1.1.json"
+  website_reference_id: "04c-01"
+  websites_csv: ../../reference_data/websites.csv
+
+coordinate_reference_system:
+  authority: "EPSG:26985"
+  uri: "https://spatialreference.org/ref/epsg/26985/"
+
+metadata:
+  code: "b1g_11_00001"
+  member_of: b1g_urbanBaseLayers
+  export_date: "2026-12-15"
+
+selection_criteria:
+  allowed_resource_types:
+    - Polygon data
+    - Line data
+    - Point data
+
+manual_review:
+  required_fields:
+    - filename
+    - ID
+    - Title
+    - Description
+    - Creator
+    - Publisher
+    - Provider
+    - Resource Class
+    - Rights
+    - Access Rights
+
+derivatives:
+  pmtiles_config: ../pmtiles_config.sample.json
+
+# Fill the layers the Hub provides and delete unused rows.
+records:
+  - id: "aa514416aaf74fdc94748f1e56e7cc8a_0"
+    filename: "dc_address_2026"
+    basic_theme: Address points
+
+  - id: "a657b34942564aa8b06f293cb0934cbd_1"
+    filename: "dc_buildings_2026"
+    basic_theme: Building footprints
+
+  - id: "7241f6d500b44288ad983f0942b39663_10"
+    filename: "dc_boundary_2026"
+    basic_theme: Municipal boundary
+
+  - id: "287eaa2ecbff4d699762bbc6795ffdca_9"
+    filename: "dc_parks_2026"
+    basic_theme: Parks
+
+  - id: "6fcba8618ae744949630da3ea12d90eb_163"
+    filename: "dc_streets_2026"
+    basic_theme: Streets
+    
+  - id: "f6c3c04113944f23a7993f2e603abaf2_23"
+    filename: "dc_trees_2026"
+    basic_theme: Trees
+
+  - id: "fd7c1d709bca4a9295b6fa5ec7d62446_32"
+    filename: "dc_zoning_2026"
+    basic_theme: Zoning

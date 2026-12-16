@@ -1,0 +1,561 @@
+{
+  "version": 1,
+  "job_id": "dc-2026",
+  "config_path": "curation/jobs/dc-2026.yaml",
+  "work_directory": "curation/work/dc-2026",
+  "metadata_path": "metadata/metadata.csv",
+  "config_sha256": "1c7c4d88647893584e09b5a155ebe395076df891419d9f5abc913b9f09358ac8",
+  "created_at": "2026-12-16T00:49:11+00:00",
+  "updated_at": "2026-12-16T01:03:31+00:00",
+  "manual_review": {
+    "status": "confirmed",
+    "confirmed_at": "2026-12-16T00:52:52+00:00",
+    "metadata_sha256": "9ff246c8985e43b61f7e4a46a088d25ff4f86b62052d18e6cd49cb1ff2e541a9",
+    "pipeline_updated_at": "2026-12-16T00:57:44+00:00"
+  },
+  "stages": {
+    "validate": {
+      "status": "completed",
+      "completed_at": "2026-12-16T00:49:11+00:00"
+    },
+    "metadata": {
+      "status": "completed",
+      "completed_at": "2026-12-16T00:49:11+00:00"
+    },
+    "download": {
+      "status": "completed",
+      "completed_at": "2026-12-16T00:55:43+00:00",
+      "failed_count": 0,
+      "outputs": [
+        {
+          "status": "skipped_existing",
+          "output": "dc_address_2026/dc_address_2026.gpkg"
+        },
+        {
+          "status": "skipped_existing",
+          "output": "dc_buildings_2026/dc_buildings_2026.gpkg"
+        },
+        {
+          "status": "skipped_existing",
+          "output": "dc_boundary_2026/dc_boundary_2026.gpkg"
+        },
+        {
+          "status": "skipped_existing",
+          "output": "dc_parks_2026/dc_parks_2026.gpkg"
+        },
+        {
+          "status": "skipped_existing",
+          "output": "dc_streets_2026/dc_streets_2026.gpkg"
+        },
+        {
+          "feature_count": 224531,
+          "geometry_type": "esriGeometryPoint",
+          "output": "dc_trees_2026/dc_trees_2026.gpkg",
+          "status": "downloaded"
+        },
+        {
+          "feature_count": 982,
+          "geometry_type": "esriGeometryPolygon",
+          "output": "dc_zoning_2026/dc_zoning_2026.gpkg",
+          "status": "downloaded"
+        }
+      ]
+    },
+    "enrich": {
+      "status": "completed",
+      "completed_at": "2026-12-16T00:57:44+00:00",
+      "records": [
+        {
+          "filename": "dc_address_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 144454,
+          "resource_type": "Point data",
+          "bounding_box": "-77.1184,38.7932,-76.9096,38.9956"
+        },
+        {
+          "filename": "dc_buildings_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 165326,
+          "resource_type": "Polygon data",
+          "bounding_box": "-77.1153,38.8031,-76.9096,38.9956"
+        },
+        {
+          "filename": "dc_boundary_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 1,
+          "resource_type": "Polygon data",
+          "bounding_box": "-77.1199,38.7916,-76.9090,38.9960"
+        },
+        {
+          "filename": "dc_parks_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 254,
+          "resource_type": "Polygon data",
+          "bounding_box": "-77.1112,38.8177,-76.9109,38.9881"
+        },
+        {
+          "filename": "dc_streets_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 13833,
+          "resource_type": "Line data",
+          "bounding_box": "-77.1167,38.7932,-76.9094,38.9953"
+        },
+        {
+          "filename": "dc_trees_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 224531,
+          "resource_type": "Point data",
+          "bounding_box": "-77.1145,38.8136,-76.7732,39.1113"
+        },
+        {
+          "filename": "dc_zoning_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 982,
+          "resource_type": "Polygon data",
+          "bounding_box": "-77.1199,38.7916,-76.9090,38.9960"
+        }
+      ]
+    },
+    "dictionaries": {
+      "status": "completed",
+      "completed_at": "2026-12-16T00:58:17+00:00",
+      "fallback_count": 0,
+      "outputs": [
+        "dc_address_2026/dc_address_2026.csv",
+        "dc_buildings_2026/dc_buildings_2026.csv",
+        "dc_boundary_2026/dc_boundary_2026.csv",
+        "dc_parks_2026/dc_parks_2026.csv",
+        "dc_streets_2026/dc_streets_2026.csv",
+        "dc_trees_2026/dc_trees_2026.csv",
+        "dc_zoning_2026/dc_zoning_2026.csv"
+      ],
+      "records": [
+        {
+          "filename": "dc_address_2026.gpkg",
+          "output": "dc_address_2026/dc_address_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "dc_buildings_2026.gpkg",
+          "output": "dc_buildings_2026/dc_buildings_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "dc_boundary_2026.gpkg",
+          "output": "dc_boundary_2026/dc_boundary_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "dc_parks_2026.gpkg",
+          "output": "dc_parks_2026/dc_parks_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "dc_streets_2026.gpkg",
+          "output": "dc_streets_2026/dc_streets_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "dc_trees_2026.gpkg",
+          "output": "dc_trees_2026/dc_trees_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "dc_zoning_2026.gpkg",
+          "output": "dc_zoning_2026/dc_zoning_2026.csv",
+          "metadata_source": "arcgis_rest"
+        }
+      ]
+    },
+    "embed": {
+      "status": "completed",
+      "completed_at": "2026-12-16T00:58:21+00:00",
+      "outputs": [
+        "dc_address_2026/dc_address_2026.gpkg",
+        "dc_buildings_2026/dc_buildings_2026.gpkg",
+        "dc_boundary_2026/dc_boundary_2026.gpkg",
+        "dc_parks_2026/dc_parks_2026.gpkg",
+        "dc_streets_2026/dc_streets_2026.gpkg",
+        "dc_trees_2026/dc_trees_2026.gpkg",
+        "dc_zoning_2026/dc_zoning_2026.gpkg"
+      ]
+    },
+    "thumbnails": {
+      "status": "completed",
+      "completed_at": "2026-12-16T00:58:40+00:00",
+      "outputs": [
+        "dc_address_2026/dc_address_2026.png",
+        "dc_buildings_2026/dc_buildings_2026.png",
+        "dc_boundary_2026/dc_boundary_2026.png",
+        "dc_parks_2026/dc_parks_2026.png",
+        "dc_streets_2026/dc_streets_2026.png",
+        "dc_trees_2026/dc_trees_2026.png",
+        "dc_zoning_2026/dc_zoning_2026.png"
+      ]
+    },
+    "derivatives": {
+      "status": "completed",
+      "completed_at": "2026-12-16T01:00:44+00:00",
+      "report": "reports/pmtiles_build_report.csv"
+    },
+    "zip": {
+      "status": "completed",
+      "completed_at": "2026-12-16T01:03:31+00:00",
+      "outputs": [
+        "dc_address_2026/dc_address_2026.gpkg.zip",
+        "dc_buildings_2026/dc_buildings_2026.gpkg.zip",
+        "dc_boundary_2026/dc_boundary_2026.gpkg.zip",
+        "dc_parks_2026/dc_parks_2026.gpkg.zip",
+        "dc_streets_2026/dc_streets_2026.gpkg.zip",
+        "dc_trees_2026/dc_trees_2026.gpkg.zip",
+        "dc_zoning_2026/dc_zoning_2026.gpkg.zip"
+      ]
+    },
+    "snapshot": {
+      "status": "completed",
+      "completed_at": "2026-12-16T01:11:56+00:00"
+    }
+  },
+  "records": [
+    {
+      "source_id": "aa514416aaf74fdc94748f1e56e7cc8a_0",
+      "curated_id": "b1g_YhZpMrZZ4CYc",
+      "filename": "dc_address_2026.gpkg",
+      "landing_page": "https://opendata.dc.gov/datasets/aa514416aaf74fdc94748f1e56e7cc8a_0",
+      "service_url": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Location_WebMercator/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "a657b34942564aa8b06f293cb0934cbd_1",
+      "curated_id": "b1g_VUPU2Avbji1l",
+      "filename": "dc_buildings_2026.gpkg",
+      "landing_page": "https://opendata.dc.gov/datasets/a657b34942564aa8b06f293cb0934cbd_1",
+      "service_url": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Facility_and_Structure/MapServer/1",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "7241f6d500b44288ad983f0942b39663_10",
+      "curated_id": "b1g_d3xyofTSOjuH",
+      "filename": "dc_boundary_2026.gpkg",
+      "landing_page": "https://opendata.dc.gov/datasets/7241f6d500b44288ad983f0942b39663_10",
+      "service_url": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Administrative_Other_Boundaries_WebMercator/MapServer/10",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "287eaa2ecbff4d699762bbc6795ffdca_9",
+      "curated_id": "b1g_HvJjUoNnZWEm",
+      "filename": "dc_parks_2026.gpkg",
+      "landing_page": "https://opendata.dc.gov/datasets/287eaa2ecbff4d699762bbc6795ffdca_9",
+      "service_url": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Recreation_WebMercator/MapServer/9",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "6fcba8618ae744949630da3ea12d90eb_163",
+      "curated_id": "b1g_ArLA7ukq74IV",
+      "filename": "dc_streets_2026.gpkg",
+      "landing_page": "https://opendata.dc.gov/datasets/6fcba8618ae744949630da3ea12d90eb_163",
+      "service_url": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_WebMercator/MapServer/163",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "f6c3c04113944f23a7993f2e603abaf2_23",
+      "curated_id": "b1g_vXQm4mrVP4WJ",
+      "filename": "dc_trees_2026.gpkg",
+      "landing_page": "https://opendata.dc.gov/datasets/f6c3c04113944f23a7993f2e603abaf2_23",
+      "service_url": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Urban_Tree_Canopy/MapServer/23",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "fd7c1d709bca4a9295b6fa5ec7d62446_32",
+      "curated_id": "b1g_oltzpiS1Qfg9",
+      "filename": "dc_zoning_2026.gpkg",
+      "landing_page": "https://opendata.dc.gov/datasets/fd7c1d709bca4a9295b6fa5ec7d62446_32",
+      "service_url": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Planning_Landuse_and_Zoning_WebMercator/MapServer/32",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    }
+  ],
+  "run_record": {
+    "run_id": "20261216T011156Z",
+    "saved_at": "2026-12-16T01:11:56+00:00",
+    "record_path": "curation/run_records/dc-2026/20261216T011156Z",
+    "metadata_csv": "metadata.csv",
+    "job_config": "job.yaml",
+    "git": {
+      "revision": "b84ab1d77710c8a2e2bc8ceb9334779d8c41ad3a",
+      "dirty": true
+    }
+  },
+  "artifacts": [
+    {
+      "role": "data_dictionary",
+      "path": "dc_address_2026/dc_address_2026.csv",
+      "size_bytes": 8659,
+      "sha256": "ec0f3a65cfcf9d438775d43ab85023e61eeb5ea887dee29233ef555c0ae2d2f3"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "dc_address_2026/dc_address_2026.fgb",
+      "size_bytes": 95491528,
+      "sha256": "0c1442d06e2f80dd5452a07cab765d976f8a8470c4e8669aa889992c43c242b6"
+    },
+    {
+      "role": "geopackage",
+      "path": "dc_address_2026/dc_address_2026.gpkg",
+      "size_bytes": 92643328,
+      "sha256": "cd6bd9c719f9ef2d87549e7609230aa3ffc4d094089d97f5b8c4b34a1d0fc183"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "dc_address_2026/dc_address_2026.gpkg.zip",
+      "size_bytes": 31472120,
+      "sha256": "456200d9f4d59c273abb79d20042f15c36fe669ccf7ab5cae226442f300af776"
+    },
+    {
+      "role": "pmtiles",
+      "path": "dc_address_2026/dc_address_2026.pmtiles",
+      "size_bytes": 32495815,
+      "sha256": "4a5330434d989b8db7ce0799c96eb3e4cb2a29729e2599836ca72699903213f3"
+    },
+    {
+      "role": "thumbnail",
+      "path": "dc_address_2026/dc_address_2026.png",
+      "size_bytes": 171068,
+      "sha256": "cbbce69896f22e284d3ac58406ebb91fdde46532e45a3b9b838b71811be364f7"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "dc_buildings_2026/dc_buildings_2026.csv",
+      "size_bytes": 1342,
+      "sha256": "f31b34f9bb3dbd393102fe2041815f01380cfdffd2f74356db877a71bfe0a5c3"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "dc_buildings_2026/dc_buildings_2026.fgb",
+      "size_bytes": 66625432,
+      "sha256": "7c0e9d328216ca0b346edc44f1935e6411357459752a393f8c5dd3889c8caad4"
+    },
+    {
+      "role": "geopackage",
+      "path": "dc_buildings_2026/dc_buildings_2026.gpkg",
+      "size_bytes": 63594496,
+      "sha256": "343af15ef86ff96e020cfc9d73738588e0f622c7d3edff1ecb3a7249e42d8e37"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "dc_buildings_2026/dc_buildings_2026.gpkg.zip",
+      "size_bytes": 34132161,
+      "sha256": "848126947c0c95f420d7e31833726957d31883ebc1c8964d96ce318a6401b0e7"
+    },
+    {
+      "role": "pmtiles",
+      "path": "dc_buildings_2026/dc_buildings_2026.pmtiles",
+      "size_bytes": 15870153,
+      "sha256": "fec787815a6a1166bad77dbf4e32caac70a66695c74d7e12441375ccfe98d212"
+    },
+    {
+      "role": "thumbnail",
+      "path": "dc_buildings_2026/dc_buildings_2026.png",
+      "size_bytes": 138267,
+      "sha256": "edea06882defc4efe74b56f6c39a6585b7c43482b0f390151152eb280df3bf69"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "dc_boundary_2026/dc_boundary_2026.csv",
+      "size_bytes": 2537,
+      "sha256": "4d7999f13082850fac5f50503eba041b90f2202e6ddda947404ecb94380b7920"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "dc_boundary_2026/dc_boundary_2026.fgb",
+      "size_bytes": 200904,
+      "sha256": "a9bd0ddc047e65dbe99a1f6cb6516ebe6da8b616f70a879154bcc916020b2a8d"
+    },
+    {
+      "role": "geopackage",
+      "path": "dc_boundary_2026/dc_boundary_2026.gpkg",
+      "size_bytes": 303104,
+      "sha256": "425244cd936ab99a1bd875c79f507df913488e0217a9e451064860449b57c9ef"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "dc_boundary_2026/dc_boundary_2026.gpkg.zip",
+      "size_bytes": 154651,
+      "sha256": "7596e844282149204c4e34c169cb21218d3dd64fa507835def7e47d9d1217c69"
+    },
+    {
+      "role": "pmtiles",
+      "path": "dc_boundary_2026/dc_boundary_2026.pmtiles",
+      "size_bytes": 74135,
+      "sha256": "ad2f9330555b78fb26773772ebc3ac9fa64e28aa36b101c668f1f7deac93f328"
+    },
+    {
+      "role": "thumbnail",
+      "path": "dc_boundary_2026/dc_boundary_2026.png",
+      "size_bytes": 17986,
+      "sha256": "3bc6efcf611d32d46ac26d27928f298284e542c903e0155bd9c3dfdc1918745c"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "dc_parks_2026/dc_parks_2026.csv",
+      "size_bytes": 8828,
+      "sha256": "786ad834dd3ed51a1fc7199e0a1d61cbc2149ccad98d551ec76dc2c1ead8a822"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "dc_parks_2026/dc_parks_2026.fgb",
+      "size_bytes": 254784,
+      "sha256": "ab2e77c5d30957dcdae8d6c4cd34ab79bdedd3198f3aef3b07d9a2c99de3b385"
+    },
+    {
+      "role": "geopackage",
+      "path": "dc_parks_2026/dc_parks_2026.gpkg",
+      "size_bytes": 364544,
+      "sha256": "bbe21ea75d6313229f540e7e6d7dbbb620e6fd8b10c7bcf78f6cb46912bab9af"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "dc_parks_2026/dc_parks_2026.gpkg.zip",
+      "size_bytes": 145799,
+      "sha256": "19d38be0d43dc6899a4e17fb00f49bcf5eb07512a8085096b68acef42db5e9e4"
+    },
+    {
+      "role": "pmtiles",
+      "path": "dc_parks_2026/dc_parks_2026.pmtiles",
+      "size_bytes": 256545,
+      "sha256": "41fe7e15e9660de5a983525360f3b2fc40128354e6c516978d06179089c166c1"
+    },
+    {
+      "role": "thumbnail",
+      "path": "dc_parks_2026/dc_parks_2026.png",
+      "size_bytes": 37424,
+      "sha256": "7ed52500efe42cc4e8c117e7b68338b0bde04d3908299cb097c62b0548bd357c"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "dc_streets_2026/dc_streets_2026.csv",
+      "size_bytes": 22316,
+      "sha256": "43f68349cfe012b65f03d424a0f765b304273a003dec0275e8de56088263725b"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "dc_streets_2026/dc_streets_2026.fgb",
+      "size_bytes": 14441832,
+      "sha256": "d0586f2f4a65f5152a854a5ff6bb3b39f5ddf24268145d6041420db61a07c817"
+    },
+    {
+      "role": "geopackage",
+      "path": "dc_streets_2026/dc_streets_2026.gpkg",
+      "size_bytes": 12566528,
+      "sha256": "24629e4dbeed118901dc813b400a27ff5ae6d214e1963ba08008ac6c441e208e"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "dc_streets_2026/dc_streets_2026.gpkg.zip",
+      "size_bytes": 5977409,
+      "sha256": "945b068de1969e5229125a52ccac09e43a3339cbaba3ba00ae014b79a6ec1f5c"
+    },
+    {
+      "role": "pmtiles",
+      "path": "dc_streets_2026/dc_streets_2026.pmtiles",
+      "size_bytes": 8775702,
+      "sha256": "2e467e04bfd52ebdab143f476c09bc9387a93042b9f9764d2ef8d04449d9ac5c"
+    },
+    {
+      "role": "thumbnail",
+      "path": "dc_streets_2026/dc_streets_2026.png",
+      "size_bytes": 191176,
+      "sha256": "a011d16a443d735b26c1a4625e5a1a39008ad018f38ece6f3c9a3a9da8357b77"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "dc_trees_2026/dc_trees_2026.csv",
+      "size_bytes": 7475,
+      "sha256": "f739bec955e14fb541851ea6e37ef54e2d1a44f1134960369c95cea8df4d1502"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "dc_trees_2026/dc_trees_2026.fgb",
+      "size_bytes": 110424624,
+      "sha256": "e59e51f0f14c96e0f18d6533b1ab0c1035c3f7643e4aa079312c690b10d3c5c2"
+    },
+    {
+      "role": "geopackage",
+      "path": "dc_trees_2026/dc_trees_2026.gpkg",
+      "size_bytes": 105095168,
+      "sha256": "1c69350cb2b0ffb770bb573196064ea1df7529981b7712ac63d5908c4e275698"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "dc_trees_2026/dc_trees_2026.gpkg.zip",
+      "size_bytes": 44728620,
+      "sha256": "63f65449e665ec11fbd4df01bbcffc974094afc011f34bcd0d52a51e2f98d932"
+    },
+    {
+      "role": "pmtiles",
+      "path": "dc_trees_2026/dc_trees_2026.pmtiles",
+      "size_bytes": 48770362,
+      "sha256": "b716f167612d7d64ea779d1811ce73e9988e8c65c4459a8143fab2be7ee798e7"
+    },
+    {
+      "role": "thumbnail",
+      "path": "dc_trees_2026/dc_trees_2026.png",
+      "size_bytes": 55837,
+      "sha256": "18c82cd615df565da8c711d087f61c263aadf6a5f0c780ccd0ee33721350df3c"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "dc_zoning_2026/dc_zoning_2026.csv",
+      "size_bytes": 3192,
+      "sha256": "88d39a8018eccaaeecf109e7a13c98fd4c366bb4940ada00fb5c1ceb2c69f733"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "dc_zoning_2026/dc_zoning_2026.fgb",
+      "size_bytes": 3961848,
+      "sha256": "85bfaccec3edc18193d15bebfc525140eae8d264ba1d9810fa867ea56de32250"
+    },
+    {
+      "role": "geopackage",
+      "path": "dc_zoning_2026/dc_zoning_2026.gpkg",
+      "size_bytes": 4583424,
+      "sha256": "268b115905c7088d0184e1b8b87521212bc5fad3c034cb9b36e6affa1f73e8d1"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "dc_zoning_2026/dc_zoning_2026.gpkg.zip",
+      "size_bytes": 2827896,
+      "sha256": "f272045e97ec6878ece8c6f97284c5733bbda5d4718569c680045aae440aa5b5"
+    },
+    {
+      "role": "pmtiles",
+      "path": "dc_zoning_2026/dc_zoning_2026.pmtiles",
+      "size_bytes": 1361837,
+      "sha256": "baf6e91fa6219602398c8f8d50545a4f82f45c1d2d6e34abce866f63220b3d3d"
+    },
+    {
+      "role": "thumbnail",
+      "path": "dc_zoning_2026/dc_zoning_2026.png",
+      "size_bytes": 146633,
+      "sha256": "cac9b688b9a3879d7bc0f4194dc55d7bc73b36b10b177dd3ac34b7e12604be0c"
+    },
+    {
+      "role": "report",
+      "path": "reports/pmtiles_build_report.csv",
+      "size_bytes": 438776,
+      "sha256": "92f7892d48a9f0229e525acb11931fd4533b1418ffc17ab5ffc74e67df3f8295"
+    },
+    {
+      "role": "report",
+      "path": "reports/pmtiles_build_report_fields.csv",
+      "size_bytes": 49568,
+      "sha256": "c45c4f3da2a8990c637779de7c3695ed8327e1f67f3d86672d9a167258c1474c"
+    }
+  ]
+}
