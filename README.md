@@ -72,6 +72,10 @@ source jobs from `config/templates/oai_pmh.yaml`, and exposes validation,
 Identify, ListSets discovery, atomic XML download, and output-building stages.
 See `harvesters/oai_pmh_jobs.md` for the job schema and terminal commands.
 
+The [Oregon Digital maps workflow](harvesters/oregon_digital_workflow.md)
+reconstructs the existing JSON harvest and designs collection discovery,
+companion OAI metadata, cache reuse, and IIIF verification.
+
 In either case, the Python code reads the corresponding YAML in `config/`, creates the correct harvester class, runs the harvest pipeline, and writes outputs to the configured destination files.
 
 For example, the ArcGIS browser workflow is:
