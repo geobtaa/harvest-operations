@@ -42,7 +42,7 @@ The review list shows the error, the date the site last worked, its record count
 and a link to open it. The reviewer then chooses:
 
 - **Remind me in 30 days:** keep holding the records and ask again later.
-- **Moved:** update the Endpoint URL. Records match up if the item IDs are the same.
+- **Update Endpoint URL:** harvest from the new address. Records match up if the item IDs are the same.
   On a new platform they usually arrive as new records, and the old ones are retired.
 - **Retired:** unpublish the site's records. This can be chosen at any time.
 - **Drop is correct** (for a site with fewer records): accept the change.

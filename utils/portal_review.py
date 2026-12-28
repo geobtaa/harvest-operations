@@ -163,6 +163,20 @@ def apply_moved_endpoints(rows: list[dict], decisions: dict[str, dict]) -> list[
     return updated
 
 
+def new_address_status(decision: dict, listed_url: str, latest_run: dict) -> str:
+    """Say how far a corrected Endpoint URL has got on its way to GBL Admin."""
+    new_url = decision.get("New Endpoint URL", "")
+    if not new_url or decision["Decision"] == RETIRED:
+        return ""
+    if listed_url == new_url:
+        return "in_list"
+    if listed_url and listed_url != decision["Endpoint URL"]:
+        return "unused"
+    if str(latest_run.get("Endpoint URL") or "").strip() != new_url:
+        return "waiting"
+    return "ready" if latest_run.get("Harvest Run") == "success" else "failed"
+
+
 # Holding records during a harvest
 
 
@@ -352,8 +366,7 @@ def summarize_portals(
                 "code": code,
                 "title": latest.get("Title", ""),
                 "problem": problem,
-                # Moved since the last run, so no harvest has used the new address.
-                "untried": choice == MOVED and runs[-1][0] <= decided_on,
+                "address_status": new_address_status(decision, endpoints.get(code, ""), latest),
                 "needs_review": (problem == NOT_LISTED or large_drop or long_outage)
                 and not snoozed and not settled,
                 "failures": len(failures),
@@ -365,6 +378,7 @@ def summarize_portals(
                 "endpoint_url": first_non_empty(
                     decision.get("New Endpoint URL", ""), endpoints.get(code, "")
                 ),
+                "new_endpoint_url": decision.get("New Endpoint URL", ""),
                 "decision": choice,
                 "decided_on": decision.get("Decided On", ""),
             }

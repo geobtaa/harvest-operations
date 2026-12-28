@@ -265,6 +265,7 @@ def test_moved_portal_uses_and_uploads_the_new_address(portals):
     portals.harvest(a=range(4), b=range(4))
 
     assert not any(url.startswith("https://a.org") for url in portals.requested)
+    assert portals.report.loc["a", "Endpoint URL"] == "https://a.new.org"
     assert portals.upload.loc["harvest_a", "Endpoint URL"] == "https://a.new.org"
     assert portals.upload.loc["harvest_a", "Last Harvested"] == TODAY.isoformat()
 
@@ -345,7 +346,26 @@ def test_decisions_change_the_review_list(tmp_path, choice, days_ago, needs_revi
     decisions = load_portal_decisions(decisions_path, "arcgis")
     [portal] = summarize_portals("arcgis", tmp_path, "missing.csv", decisions)
     assert portal["needs_review"] is needs_review
-    assert portal["untried"] is (choice == "moved" and days_ago == 5)
+
+
+@pytest.mark.parametrize(
+    "listed, harvested, outcome, status",
+    [
+        ("old", "old", "error", "waiting"),
+        ("old", "new", "error", "failed"),
+        ("old", "new", "success", "ready"),
+        ("", "new", "success", "ready"),
+        ("new", "new", "success", "in_list"),
+        ("other", "new", "success", "unused"),
+    ],
+)
+def test_new_address_status_follows_the_workflow(tmp_path, listed, harvested, outcome, status):
+    write_reports(tmp_path, [(0, outcome)], **{"Endpoint URL": harvested})
+    path = str(tmp_path / "registry/decisions.csv")
+    save_portal_decision(path, "arcgis", "a", "moved", endpoint_url="old", new_endpoint_url="new")
+    decisions = load_portal_decisions(path, "arcgis")
+    [portal] = summarize_portals("arcgis", tmp_path, "missing.csv", decisions, {"a": listed})
+    assert portal["address_status"] == status
 
 
 @pytest.fixture
@@ -425,6 +445,7 @@ def test_review_routes_check_a_moved_address(review_root):
     # Workflow inputs are not synced, so they can be absent on this computer.
     assert status(code="a", new_endpoint_url="https://new.org") == 409
     (review_root / "inputs/arcgis.csv").write_text("Code,Endpoint URL\na,https://old.org\n")
+    assert status(code="a", new_endpoint_url="https://old.org") == 422
     saved = decide(code="a", decision="moved", new_endpoint_url="https://new.org")
     assert (saved["Endpoint URL"], saved["New Endpoint URL"]) == (
         "https://old.org",

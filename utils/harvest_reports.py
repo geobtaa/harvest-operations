@@ -25,6 +25,7 @@ REPORT_FIELDS = [
     "Unpublished Records",
     "Records Held",
     "Hold Reason",
+    "Endpoint URL",
 ]
 
 
@@ -42,6 +43,7 @@ def build_harvest_report_run_row(
         "Harvest Run": status,
         "Harvest Message": message,
         "Total Records Found": total_found,
+        "Endpoint URL": harvest_record.get("Endpoint URL", ""),
     }
 
 

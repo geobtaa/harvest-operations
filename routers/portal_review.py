@@ -102,6 +102,12 @@ def record_decision(request: DecisionRequest):
                 detail="This portal's current address is not on this computer. "
                 "Run Generate Workflow Inputs first.",
             )
+        if new_url == old_url:
+            raise HTTPException(
+                status_code=422,
+                detail="That address is already in the harvest list. "
+                "To cancel an earlier change, choose Undo.",
+            )
     else:
         old_url = ""
     if request.decision == ACCEPT_DROP and portal["problem"] != LARGE_DROP:

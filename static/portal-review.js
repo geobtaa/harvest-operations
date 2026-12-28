@@ -5,6 +5,11 @@
 (() => {
   const section = document.getElementById("portal-review");
   const source = section.dataset.source;
+  const addressExamples = {
+    arcgis: "https://example.opendata.arcgis.com/api/feed/dcat-us/1.1.json",
+    socrata: "https://data.example.gov/data.json",
+    ckan: "https://data.example.gov/api/3/action/package_list",
+  };
   section.classList.add("portal-review");
   section.innerHTML = `
     <h2>Portals needing review</h2>
@@ -23,10 +28,25 @@
       <div id="portal-decided-list"></div>
     </details>
     <details>
-      <summary>Mark another portal as moved or retired</summary>
+      <summary>Update the address of another portal, or retire it</summary>
       <p><label for="portal-picker">Portal</label> <select id="portal-picker"></select></p>
       <div id="portal-picked"></div>
-    </details>`;
+    </details>
+    <dialog id="portal-address" aria-labelledby="portal-address-title">
+      <form method="dialog">
+        <h3 id="portal-address-title">Update Endpoint URL</h3>
+        <p>For a portal that has a new address on the same platform.</p>
+        <p>Current: <span id="portal-address-current" class="portal-address-url"></span></p>
+        <label for="portal-address-new">New Endpoint URL</label>
+        <input id="portal-address-new" type="url" required autocomplete="off" aria-describedby="portal-address-help">
+        <p id="portal-address-help" class="portal-muted">Enter the data feed, not the landing page. Example:<br><span class="portal-address-url">${addressExamples[source]}</span></p>
+        <p id="portal-address-error" class="portal-address-error" role="alert"></p>
+        <div class="portal-choices">
+          <button type="submit">Save</button>
+          <button type="button" id="portal-address-cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>`;
 
   document.getElementById("portal-picker").addEventListener("change", showPickedPortal);
   section.addEventListener("click", (event) => {
@@ -40,12 +60,27 @@
     }
   });
 
+  const addressDialog = document.getElementById("portal-address");
+  document.getElementById("portal-address-cancel").addEventListener("click", () => addressDialog.close());
+  addressDialog.querySelector("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveNewAddress();
+  });
+
+  let addressPortal = null;
   let reviewPortals = [];
   const decisionLabels = {
     temporary: "Remind me in 30 days",
-    moved: "Moved",
+    moved: "Update Endpoint URL",
     retired: "Retired",
     accept_drop: "Drop is correct",
+  };
+  const addressStatus = {
+    waiting: "Waiting for a harvest.",
+    failed: "The last harvest could not reach this address. Check it, or enter another.",
+    ready: "Ready to upload. The primary upload CSV will update GBL Admin.",
+    in_list: "Already in your harvest list. Choose Undo to clear this entry.",
+    unused: "Not used, because the harvest list now has a different address. Choose Undo to clear this entry.",
   };
 
   async function loadPortalReview(message = "") {
@@ -102,11 +137,17 @@
           ? "Not in the harvest list"
         : portal.problem
           ? `Not reached ${portal.failures} time${portal.failures === 1 ? "" : "s"} in a row, since ${portal.failing_since}`
-          : portal.untried
+          : portal.address_status === "waiting"
             ? "New address not tried yet"
-            : "Working";
+            : portal.address_status === "failed"
+              ? "New address not reached"
+              : "Working";
+      const label = portal.decision === "moved" ? "New Endpoint URL saved" : decisionLabels[portal.decision];
+      const address = portal.address_status
+        ? `<div class="portal-address-url">${escapeHtml(portal.new_endpoint_url)}</div><div><strong>${addressStatus[portal.address_status]}</strong></div>`
+        : "";
       const decision = portal.decision
-        ? `<div>${decisionLabels[portal.decision]}, ${escapeHtml(portal.decided_on)}</div>`
+        ? `<div>${label}, ${escapeHtml(portal.decided_on)}</div>${address}`
         : "";
       const choices = ["temporary", "moved", "retired"];
       if (!portal.problem) choices.shift();
@@ -141,11 +182,11 @@
   async function decidePortal(index, decision) {
     const portal = reviewPortals[index];
     const name = portalName(portal);
-    let newUrl = "";
     if (decision === "moved") {
-      newUrl = window.prompt(`New Endpoint URL for ${name}:`, portal.endpoint_url);
-      if (!newUrl) return;
-    } else if (decision === "retired") {
+      openAddressForm(portal);
+      return;
+    }
+    if (decision === "retired") {
       if (!window.confirm(`Unpublish all ${portal.records} records from ${name} at the next harvest?`)) return;
     } else if (decision === "accept_drop") {
       const missing = portal.records - portal.found;
@@ -153,20 +194,44 @@
     }
     await sendPortalRequest(
       "/portal-review/decisions",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          source: portal.source,
-          code: portal.code,
-          decision,
-          new_endpoint_url: newUrl,
-        }),
-      },
+      decisionRequest(portal, decision),
       decision === "temporary"
         ? `${name}: hidden from review for 30 days. Its records stay published.`
         : `${name}: ${decisionLabels[decision]}. This applies at the next harvest.`
     );
+  }
+
+  function decisionRequest(portal, decision, newUrl = "") {
+    return {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: portal.source,
+        code: portal.code,
+        decision,
+        new_endpoint_url: newUrl,
+      }),
+    };
+  }
+
+  function openAddressForm(portal) {
+    addressPortal = portal;
+    document.getElementById("portal-address-title").textContent = `Update Endpoint URL: ${portalName(portal)}`;
+    document.getElementById("portal-address-current").textContent =
+      portal.endpoint_url || "Not on this computer. Run Generate Workflow Inputs first.";
+    document.getElementById("portal-address-new").value = "";
+    document.getElementById("portal-address-error").textContent = "";
+    addressDialog.showModal();
+  }
+
+  async function saveNewAddress() {
+    const saved = await sendPortalRequest(
+      "/portal-review/decisions",
+      decisionRequest(addressPortal, "moved", document.getElementById("portal-address-new").value.trim()),
+      `${portalName(addressPortal)}: new Endpoint URL saved in this project only. Run the harvest, then upload the primary CSV to update GBL Admin.`,
+      document.getElementById("portal-address-error")
+    );
+    if (saved) addressDialog.close();
   }
 
   async function undoPortalDecision(index) {
@@ -178,8 +243,12 @@
     );
   }
 
-  async function sendPortalRequest(url, options, successMessage) {
-    const status = document.getElementById("portal-review-message");
+  async function sendPortalRequest(
+    url,
+    options,
+    successMessage,
+    status = document.getElementById("portal-review-message")
+  ) {
     try {
       const response = await fetch(url, options);
       const data = await response.json();
@@ -187,9 +256,11 @@
         throw new Error(typeof data.detail === "string" ? data.detail : "The decision was not saved.");
       }
       await loadPortalReview(successMessage);
+      return true;
     } catch (error) {
       status.dataset.state = "error";
       status.textContent = error.message;
+      return false;
     }
   }
 

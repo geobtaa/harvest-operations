@@ -271,8 +271,9 @@ so both computers use the same decisions.
 - **Remind me in 30 days:** keep the records published and hide the portal from the
   review list for 30 days. Each harvest still tries it. If the problem is still there
   after 30 days, it is listed again. (Saved as `temporary` in the file.)
-- **Moved:** harvest from the new address. The corrected Endpoint URL is included in
-  the next successful upload.
+- **Update Endpoint URL:** harvest from a new address. See
+  [Updating a portal's Endpoint URL](#updating-a-portals-endpoint-url). (Saved as
+  `moved` in the file.)
 - **Retired:** skip the portal and unpublish its records at the next harvest.
 - **Drop is correct:** unpublish the missing records at the next harvest. If the
   portal then returns far fewer records than were accepted, it is held again.
@@ -280,3 +281,28 @@ so both computers use the same decisions.
 Removing a portal from the harvest list does not unpublish its records. Only
 **Retired** unpublishes a whole portal. A retired portal stays retired, even if it is
 still in the harvest list, until someone chooses **Undo**.
+
+### Updating a portal's Endpoint URL
+
+Use this when a portal has a new address on the same platform. The Endpoint URL is the
+data feed that the harvester reads, not the landing page. The app does not connect to
+GBL Admin, so the new address gets there through the upload file.
+
+| Step | Where the new address is | Status shown on the page |
+| --- | --- | --- |
+| 1. Choose **Update Endpoint URL** and enter the address | `portal_decisions.csv` | Waiting for a harvest |
+| 2. Commit and push `portal_decisions.csv` | On GitHub, for the other computer to pull | Waiting for a harvest |
+| 3. Run the harvest and commit its report | The portal's harvest record in the primary upload CSV | Ready to upload |
+| 4. Upload that CSV | GBL Admin | Ready to upload |
+| 5. Download the harvest records and run **Generate Workflow Inputs** | The harvest list | Already in your harvest list |
+
+If the harvest cannot reach the new address, the page says so and the harvest record is
+left out of the upload. If step 4 is missed, later uploads include the address again.
+
+After step 5 on both computers, choose **Undo** to clear the entry. If you undo it
+sooner, a computer with an older harvest list goes back to the old address.
+
+If the landing page changed too, update the website record in GBL Admin by hand. If the
+portal changed platforms, such as from Socrata to ArcGIS, it needs a harvest record for
+the new platform instead. If its items have new IDs, they arrive as new records and the
+old ones are unpublished, or held if the total drops by 25% or more.
