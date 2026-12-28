@@ -1,3 +1,10 @@
+"""List the fields of the GeoBTAA schema in a CSV.
+
+Needs:   schemas/geobtaa_schema.yaml
+Creates: schemas/schema_fields.csv
+Run:     uv run python scripts/yaml2csv.py
+"""
+
 import yaml
 import pandas as pd
 

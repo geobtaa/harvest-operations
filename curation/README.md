@@ -13,6 +13,62 @@ Staged source workflows:
 - `scripts/mncommons_curation_pipeline.py` inventories and curates selected
   longitudinal series from local Minnesota Geospatial Commons snapshots.
 
+## Find a script
+
+Each script is in `curation/scripts/`. The note at the top of each file says what it
+needs and creates. Several older ones have folder names written in the script, which
+you change before running it.
+
+### Curation pipelines
+
+| Script | What it does |
+| --- | --- |
+| `arcgis_curation_pipeline.py`, `ckan_curation_pipeline.py`, `socrata_curation_pipeline.py` | Collect and package selected datasets. They also run from the dashboard. |
+| `mncommons_curation_pipeline.py` | Curates selected Minnesota Geospatial Commons series |
+
+### GeoPackages, shapefiles, and geodatabases
+
+| Script | What it does |
+| --- | --- |
+| `convert_shapefiles_to_geopackage.py` | Converts a folder of shapefiles to GeoPackages |
+| `export_gdb_feature_classes_to_gpkg.py` | Exports each geodatabase layer to its own GeoPackage |
+| `rename_gpkg.py` | Renames GeoPackages and the layers inside them |
+| `embed_qgis_metadata.py` | Writes metadata into GeoPackages |
+| `zip_geopackages.py` | Zips each GeoPackage |
+| `shapefileInventory.py` | Reports on a folder of shapefiles |
+| `open_gdb.py` | Lists the layers and fields in a geodatabase |
+
+### Metadata and data dictionaries
+
+| Script | What it does |
+| --- | --- |
+| `extract_metadata.py` | Lists projections, extents, and fields for a folder of mixed formats |
+| `extract_gpkg_metadata.py` | A simpler version for GeoPackages only |
+| `extract_gpkg_fields.py` | Starts a data dictionary for each GeoPackage |
+| `extract_rest_service_fields.py` | Starts a data dictionary for each ArcGIS REST service |
+| `extract_attribute_table_fgdc.py` | Extracts field definitions from FGDC XML files |
+| `parse_gdb_metadata_xml.py` | Extracts field definitions from a geodatabase. Try `open_gdb.py` first. |
+| `inventory_geotiffs.py` | Lists the metadata of a folder of GeoTIFFs |
+| `extract_cog_bboxes.py` | Lists the bounding box of each COG |
+| `group_csv_rows.py` | Combines every few CSV rows into one |
+| `merge_csvs.py` | Merges two CSVs and marks the rows without a match |
+
+### Web-ready images, tiles, and thumbnails
+
+A COG is a GeoTIFF arranged to load quickly on the web. PMTiles do the same for vector
+data.
+
+| Task | Use this | Older version |
+| --- | --- | --- |
+| Make PMTiles from GeoPackages | `build_pmtiles_from_gpkg.py` | `create_pm_tiles_from_gpkg.py` |
+| Make PMTiles from shapefiles | `convert_shapefiles_to_geopackage.py`, then `build_pmtiles_from_gpkg.py` | `create_pm_tiles.py` |
+| Make COGs | `create_geotiff_cogs.py` | `create_COG_multiple.py` and `create_COG_multiple.ipynb` |
+| Make COGs from ZIP batches | `process_geotiff_zip_batches.py` | |
+| Fix COGs that viewers cannot show | `rebuild_cogs_for_viewers.py` | |
+| Crop black borders from COGs | `crop_cog_black_collars.py` | |
+| Make thumbnails of COGs | `create_cog_thumbnails.py` | |
+| Make thumbnails of vector files | `get_thumbs.py` | |
+
 ## `mncommons_curation_pipeline`
 
 The MnCommons pipeline treats local GDRS resource packages as read-only source

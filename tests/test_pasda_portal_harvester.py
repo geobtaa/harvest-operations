@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from harvesters.base import BaseHarvester
-from harvesters.pasda_portal import PasdaPortalHarvester
+from harvesters.deprecated.pasda_portal import PasdaPortalHarvester
 
 
 def _config(tmp_path: Path) -> dict:

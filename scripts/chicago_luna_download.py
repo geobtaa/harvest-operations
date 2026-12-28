@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""
-Download a University of Chicago LUNA IIIF collection and its manifests to a local JSON file.
+"""Download the University of Chicago LUNA map collection for the Chicago Luna harvester.
 
-The output bundle is designed to be consumed by harvesters/chicago_luna.py.
+Run this before the harvester (harvesters/chicago_luna.py). It downloads the
+collection and the manifest for each map.
+
+Needs:   config/chicago-luna.yaml, and the login cookie file named in it if there is one
+Creates: the JSON file named by input_json in that config (inputs/chicago_luna.json)
+Run:     uv run python scripts/chicago_luna_download.py
 """
 
 import argparse

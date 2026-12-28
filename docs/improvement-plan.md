@@ -54,6 +54,8 @@ Nothing runs them automatically today.
 
 ### 3. Tidy unused code and document scripts
 
+**Status:** Done on the `housekeeping` branch on 2026-12-28.
+
 - Delete a short list of functions and files that nothing uses.
 - Keep all of the one-off scripts, and document what each one does.
 - Move the ISGS and PASDA Portal harvesters to `harvesters/deprecated/`.

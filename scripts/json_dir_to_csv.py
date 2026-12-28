@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""
-Convert a directory of JSON files into a basic CSV.
+"""Convert a folder of JSON files into a basic CSV.
 
-Each JSON file becomes one CSV row. Top-level JSON keys become columns, and
-list/dict values are preserved as JSON strings instead of being deeply flattened.
+Each JSON file becomes one row, and its top-level keys become columns. Lists and
+nested values are kept as JSON text. The defaults are for the Oregon Digital maps.
+
+Needs:   a folder of .json files
+Creates: one CSV
+Run:     uv run python scripts/json_dir_to_csv.py --input-dir inputs/my-json --output-csv inputs/my-json.csv --drop-empty-columns
 """
 
 import argparse

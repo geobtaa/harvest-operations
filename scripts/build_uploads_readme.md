@@ -86,7 +86,7 @@ The primary upload does not include same-ID records whose only change was in the
 
 ## Command line usage
 
-The script now accepts a source argument and optional outputs directory:
+The script takes a source argument and optional outputs directory:
 
 ```bash
 python3 scripts/build_uploads.py ogmWisc
@@ -96,7 +96,7 @@ python3 scripts/build_uploads.py ogmWisc
 python3 scripts/build_uploads.py ogmWisc --outputs-dir outputs
 ```
 
-If no source is provided, it defaults to `ogmWisc`.
+The source is required. It is the part of the file name between the date and `_primary.csv`.
 
 ## Assumptions
 

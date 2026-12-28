@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""
-Read Ohio manifest URLs from a CSV and append the first image @id from each JSON.
+"""Add the first image ID from each Ohio IIIF manifest to a CSV.
 
-The default input is inputs/ohio-dist.csv. The output preserves every input
-column and appends a first_image_id column.
+Needs:   a CSV with a distribution_url column of manifest links (default
+         inputs/ohio-dist.csv)
+Creates: the same CSV with a first_image_id column added (default
+         inputs/ohio-dist-with-image-ids.csv)
+Run:     uv run python scripts/extract_ohio_image_ids.py --progress
 """
 
 from __future__ import annotations

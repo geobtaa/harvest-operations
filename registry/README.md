@@ -192,9 +192,9 @@ report unchanged.
 
 ### PASDA dashboard workflow
 
-Both `/static/pasda.html` and `/static/pasda-metadata.html` have S3 controls.
-Use the Metadata Directory Harvester page for the XML harvest; the portal
-harvester is a separate workflow. On subsequent runs:
+The S3 controls are on `/static/pasda-metadata.html`.
+Use that page, the Metadata Directory Harvester, for the XML harvest too. On
+subsequent runs:
 
 1. Run the XML harvest and wait for it to finish.
 2. Enter your local AWS profile in the S3 panel. The browser remembers the

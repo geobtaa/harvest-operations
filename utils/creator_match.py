@@ -1,3 +1,5 @@
+"""Match creators to places. Only the deprecated PASDA Portal harvester uses this."""
+
 import pandas as pd
 import re
 

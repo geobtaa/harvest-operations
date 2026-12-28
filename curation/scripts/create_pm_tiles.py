@@ -1,4 +1,13 @@
-"""Create PMTiles from shapefiles using GDAL."""
+"""Create PMTiles from a folder of shapefiles.
+
+An older script. For new work, use convert_shapefiles_to_geopackage.py and then
+build_pmtiles_from_gpkg.py.
+
+Needs:   GDAL's ogr2ogr, and a folder of shapefiles (gpkg, despite the name). Change the
+         folder names in main() at the end of the script.
+Creates: one .pmtiles file per shapefile in the pmtiles folder
+Run:     uv run python curation/scripts/create_pm_tiles.py
+"""
 
 from __future__ import annotations
 

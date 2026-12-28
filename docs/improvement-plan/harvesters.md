@@ -59,6 +59,12 @@ Then the rule is checked automatically, whoever or whatever writes the code.
 
 ## Deprecated harvesters
 
+**Status:** Done on 2026-12-28. See
+[harvesters/deprecated/README.md](../../harvesters/deprecated/README.md). Their pages
+were moved there too, not deleted. One harvest record, `harvest_02a-01` (Illinois
+Geospatial Data Clearinghouse), still uses the `py_isgs` workflow. It stays on the
+task lists, but without a link to a harvester page.
+
 ISGS and PASDA Portal are kept for reference but will no longer run from the
 dashboard. The PASDA metadata directory harvester (`harvesters/pasda.py`) is the
 active one and stays where it is.

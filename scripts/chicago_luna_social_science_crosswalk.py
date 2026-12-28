@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""
-Crosswalk legacy Social Science records to the 2026 Chicago LUNA export.
+"""Match older Social Science map records to the 2026 Chicago LUNA export.
 
-Outputs:
-- a crosswalk CSV describing each legacy-to-new match
-- a copy of the legacy Social Science CSV with the matched new IDs appended
-- a filtered Chicago LUNA CSV with the Social Science rows removed
+The default file names are from the March 2026 harvest.
+
+Needs:   the older records (outputs/socialScience.csv) and the new Chicago LUNA
+         primary CSV
+Creates: a crosswalk CSV describing each match, a copy of the older records with the
+         new IDs added, and a copy of the new CSV without the Social Science rows
+Run:     uv run python scripts/chicago_luna_social_science_crosswalk.py --legacy-csv outputs/socialScience.csv --new-csv outputs/new_primary.csv
 """
 
 from __future__ import annotations

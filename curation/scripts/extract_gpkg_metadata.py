@@ -1,4 +1,12 @@
-"""Extract selected metadata from GeoPackage feature layers."""
+"""List the projection, geometry type, and bounding box of each GeoPackage layer.
+
+For folders with other formats too, use extract_metadata.py.
+
+Needs:   a folder of GeoPackages. Change INPUT_DIR and OUTPUT_CSV at the top of the
+         script.
+Creates: one CSV with a row per layer
+Run:     uv run python curation/scripts/extract_gpkg_metadata.py
+"""
 
 from __future__ import annotations
 

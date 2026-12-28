@@ -9,11 +9,9 @@ from harvesters.arcgis import ArcGISHarvester
 from harvesters.ckan import CkanHarvester
 from harvesters.socrata import SocrataHarvester
 from harvesters.pasda import PasdaHarvester
-from harvesters.pasda_portal import PasdaPortalHarvester
 from harvesters.ogm_aardvark import OgmAardvarkHarvester
 from harvesters.ogmWisc import OgmWiscHarvester
 from harvesters.hdx import HdxHarvester
-from harvesters.isgs import IsgsHarvester
 from harvesters.chicago_luna import ChicagoLunaHarvester
 from harvesters.hyrax import HyraxHarvester
 from harvesters.oai_qdc import OaiQdcHarvester
@@ -26,11 +24,9 @@ HARVESTER_REGISTRY = {
     "ckan": CkanHarvester,
     "socrata": SocrataHarvester,
     "pasda": PasdaHarvester,
-    "pasda-portal": PasdaPortalHarvester,
     "ogm_aardvark": OgmAardvarkHarvester,
     "ogmWisc": OgmWiscHarvester,
     "hdx": HdxHarvester,
-    "isgs": IsgsHarvester,
     "chicago-luna": ChicagoLunaHarvester,
     "hyrax": HyraxHarvester,
     "oai_qdc": OaiQdcHarvester,
@@ -182,8 +178,7 @@ async def run_job(job_id: str, request: Request):
     job_cfg = load_job_config(job_id)
     job_cfg.update(await load_job_overrides(job_id, request))
 
-    # Load schema and instantiate the correct harvester
-    # schema = load_local_schema()
+    # Instantiate the correct harvester
     harvester_type = job_cfg.get("type")
 
     harvester_cls = HARVESTER_REGISTRY.get(harvester_type)

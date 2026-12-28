@@ -113,16 +113,6 @@ def test_static_arcgis_page_links_to_rendered_guide_and_reports() -> None:
     assert "dashboard history entry" in guide_markdown
 
 
-def test_static_pasda_page_runs_portal_stream_endpoint_from_browser() -> None:
-    page_html = (ROOT / "static" / "pasda.html").read_text(encoding="utf-8")
-
-    assert "/static/pasda.html" in DASHBOARD_HTML
-    assert "PASDA Portal Harvester" in DASHBOARD_HTML
-    assert "PASDA Portal Harvester" in page_html
-    assert "/run-pasda-portal-stream" in page_html
-    assert "/run-pasda-stream" not in page_html
-
-
 def test_static_pasda_metadata_page_runs_metadata_directory_stream_endpoint() -> None:
     page_html = (ROOT / "static" / "pasda-metadata.html").read_text(encoding="utf-8")
 
@@ -130,7 +120,6 @@ def test_static_pasda_metadata_page_runs_metadata_directory_stream_endpoint() ->
     assert "PASDA Metadata Directory Harvester" in page_html
     assert "/run-pasda-stream" in page_html
     assert "/run-pasda-portal-stream" not in page_html
-    assert "/static/pasda.html" in page_html
     assert "This can take awhile to run" in page_html
     assert "terminal-style messages" in page_html
     assert "run-status" in page_html

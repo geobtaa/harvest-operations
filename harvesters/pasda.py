@@ -4428,14 +4428,6 @@ def pasda_temporal_coverage_value(
     return start_date or end_date or publication_date or modified_date or metadata_date
 
 
-def pasda_index_year(*date_values: str) -> str:
-    for value in date_values:
-        year = first_year(value)
-        if year:
-            return year
-    return ""
-
-
 def pasda_date_range(*date_values: str) -> str:
     years = [first_year(value) for value in date_values if first_year(value)]
     if not years:

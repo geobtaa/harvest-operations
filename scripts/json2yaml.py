@@ -1,3 +1,11 @@
+"""Convert the GeoBTAA schema from JSON to YAML.
+
+Needs:   geobtaa_schema.json in the folder you run it from. To convert another file,
+         change the names at the top of the script.
+Creates: geobtaa_schema.yaml in the same folder
+Run:     uv run python scripts/json2yaml.py
+"""
+
 import json
 import yaml
 

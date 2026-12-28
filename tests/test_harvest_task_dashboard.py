@@ -1326,7 +1326,7 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
         "harvest-workflow-inputs/py-arcgis-hub.csv"
     )
     assert workflow_queue["workflows"][1]["static_page_url"] == "/static/socrata.html"
-    assert workflow_queue["workflows"][2]["static_page_url"] == "/static/pasda.html"
+    assert workflow_queue["workflows"][2]["static_page_url"] == "/static/pasda-metadata.html"
     assert workflow_queue["workflows"][2]["next_due_date"] == "2026-04-05"
     assert workflow_queue["workflows"][2]["due_now_count"] == 0
     assert workflow_queue["source_downloads"][0]["url"].endswith(

@@ -5,13 +5,11 @@ import os
 from pathlib import Path
 from unittest.mock import Mock
 
-import pytest
 
 from main import create_arcgis_test_input_csv
 
 
-@pytest.mark.parametrize("stream", [False, True])
-def test_arcgis_test_mode_skips_uploads_and_registry_writes(monkeypatch, tmp_path, stream):
+def test_arcgis_test_mode_skips_uploads_and_registry_writes(monkeypatch, tmp_path):
     import harvesters.arcgis
     import main
     import utils.registry_uploads
@@ -40,10 +38,8 @@ def test_arcgis_test_mode_skips_uploads_and_registry_writes(monkeypatch, tmp_pat
     monkeypatch.setattr(harvesters.arcgis, "ArcGISHarvester", make_harvester)
 
     async def run():
-        if stream:
-            response = await main.run_arcgis_stream(test_run=True)
-            return "".join([chunk async for chunk in response.body_iterator])
-        return (await main.run_arcgis_harvester(test_run=True)).body.decode()
+        response = await main.run_arcgis_stream(test_run=True)
+        return "".join([chunk async for chunk in response.body_iterator])
 
     assert "Test run" in asyncio.run(run())
     registry_write.assert_not_called()

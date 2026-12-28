@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Inventory feature classes in a File Geodatabase using OpenFileGDB.
+"""List the layers and fields in a File Geodatabase.
 
-Example:
-  python scripts/open_gdb.py /path/to.gdb
-  python scripts/open_gdb.py /path/to.gdb --json inventory.json
+Also picks up descriptions, rights, and themes when the geodatabase has metadata.
+
+Needs:   GDAL and its Python tools, and a .gdb folder
+Creates: layers.csv, and a fields folder with one CSV per layer. --json also saves
+         everything in one JSON file.
+Run:     uv run --with "gdal==$(gdal-config --version)" python curation/scripts/open_gdb.py my-data.gdb --out-dir my-inventory
 """
 from __future__ import annotations
 

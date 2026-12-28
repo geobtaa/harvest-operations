@@ -1,4 +1,12 @@
-"""Create JPEG thumbnails for Cloud Optimized GeoTIFFs."""
+"""Create JPEG thumbnails for a folder of COGs.
+
+Use this one for COGs and other GeoTIFFs with one or three bands. For shapefiles and
+GeoPackages, use get_thumbs.py.
+
+Needs:   GDAL's command-line tools, and a folder of .tif files
+Creates: one .jpg per file, 300 pixels wide unless --width is given
+Run:     uv run python curation/scripts/create_cog_thumbnails.py --input-dir my-cogs --output-dir my-cogs/thumbs
+"""
 
 from __future__ import annotations
 

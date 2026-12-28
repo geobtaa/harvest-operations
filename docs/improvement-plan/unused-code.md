@@ -2,9 +2,9 @@
 
 Part of the [improvement plan](../improvement-plan.md).
 
-## Safe to delete
+## Deleted
 
-Nothing in the repository uses these.
+**Status:** Done on 2026-12-28. Nothing in the repository used these.
 
 | Item | Location |
 | --- | --- |
@@ -17,18 +17,26 @@ Nothing in the repository uses these.
 | Old set lists | `config/temp-iowa-sets.csv`, `config/oai-sets-discovered.csv` |
 | Unused imports | Several files; `ruff check --fix` removes them |
 
-## Old dashboard routes to retire
+## Old dashboard routes
 
-No dashboard page calls these. Remove them if you do not call them directly.
+**Status:** Removed on 2026-12-28, with the code only they used (`routers/schema.py`,
+`utils/file_io.py`, and two helper functions in `main.py`).
 
-- `/run-arcgis` (replaced by `/run-arcgis-stream`; one test still uses it)
+No dashboard page called these.
+
+- `/run-arcgis` (replaced by `/run-arcgis-stream`)
 - `/run-oai-qdc-stream` and `/oai-qdc-sources` (replaced by the OAI-PMH page)
 - `/schema` and `/distribution-types`
 
 ## One-off scripts to document
 
-All one-off scripts are staying for now. The 28 below need documentation most,
-because no code, test, or document mentions them.
+**Status:** Done on 2026-12-28. Every script is now listed in
+[scripts/readme.md](../../scripts/readme.md) or
+[curation/README.md](../../curation/README.md#find-a-script), and the 28 below have a
+note at the top.
+
+All one-off scripts are staying for now. These 28 needed documentation most, because
+no code, test, or document mentioned them.
 
 For each script:
 

@@ -1,4 +1,9 @@
-"""Extract ArcGIS REST service fields into per-layer CSV data dictionaries."""
+"""Start a data dictionary for each ArcGIS REST service in a list.
+
+Needs:   a CSV with friendlier_id, output_filename, and service_url columns
+Creates: one CSV of field names, types, and aliases per service
+Run:     uv run python curation/scripts/extract_rest_service_fields.py services.csv --output-dir data_dictionaries
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,12 @@
-"""Extract WGS84 bounding boxes from COG GeoTIFFs."""
+"""List the bounding box of every COG in a folder.
+
+Can also fill in the Bounding Box column of a metadata CSV. That changes the CSV
+itself, so make a copy first.
+
+Needs:   GDAL's command-line tools, and a folder of files ending in _cog.tif
+Creates: a CSV of bounding boxes, or an updated metadata CSV with --metadata-csv
+Run:     uv run python curation/scripts/extract_cog_bboxes.py my-cogs --output-csv my-cogs/bboxes.csv
+"""
 
 from __future__ import annotations
 
