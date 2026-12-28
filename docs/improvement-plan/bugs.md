@@ -147,10 +147,15 @@ ArcGIS compares against the shared registry. With two people harvesting, the
 
 ## Failing tests
 
+**Status:** Fixed on 2026-12-28.
+
 | Tests | Cause | Fix |
 | --- | --- | --- |
-| 4 in `tests/test_static_admin_pages.py` | They expect links on the old home page, which now only redirects | Check the task dashboard instead |
-| 2 in `curation/tests/test_embed_qgis_metadata.py` | The sample GeoPackage files were never committed | Create small samples inside the test |
+| 4 in `tests/test_static_admin_pages.py` | They expected links on the old home page, which now only redirects | They check the task dashboard instead, and that every page it links to exists |
+| 2 in `curation/tests/test_embed_qgis_metadata.py` | The sample GeoPackage files were never committed | The tests create small samples. One also expected a License value that the sample keeps in Rights |
+| 3 in `tests/test_run_arcgis_review.py` and 1 in `tests/test_pgc_harvester.py` | They passed only on computers with certain files in `inputs/` | They create small samples |
 
-Then add a GitHub workflow that runs `pytest` and `ruff` on every pull request.
-Ruff currently reports 30 minor issues and can fix 18 of them automatically.
+Each test file now has a category, and 25 low-value tests were removed or merged.
+GitHub runs the main categories and `ruff` on every pull request, the curation tests
+only when related code changes, and the one-off script tests never. The
+[test guide](../tests.md) has the details. The 30 ruff issues are cleared.

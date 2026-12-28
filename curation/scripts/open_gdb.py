@@ -12,7 +12,6 @@ import csv
 import json
 import os
 import re
-import sys
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 # ---- User config (optional) ----

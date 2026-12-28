@@ -359,9 +359,32 @@ def test_pgc_spatial_cleaning_preserves_polar_limits_and_updates_geometry() -> N
     assert result["Geometry"] == "ENVELOPE(-180,180,-60,-90)"
 
 
-def test_distribution_table_contains_landing_and_all_download_variants() -> None:
+def test_distribution_table_contains_landing_and_all_download_variants(tmp_path: Path) -> None:
+    # The real legacy files are in inputs/, which is not synced.
+    legacy_primary = tmp_path / "primary.csv"
+    legacy_distributions = tmp_path / "distributions.csv"
+    pd.DataFrame(
+        columns=[
+            "ID",
+            "Creator",
+            "Creator ID",
+            "Language",
+            "Spatial Coverage",
+            "Keyword",
+            "Tags",
+            "Date Accessioned",
+            "Bounding Box",
+            "Geometry",
+            "Centroid",
+        ]
+    ).to_csv(legacy_primary, index=False)
+    pd.DataFrame(
+        columns=["friendlier_id", "reference_type", "distribution_url", "label"]
+    ).to_csv(legacy_distributions, index=False)
     harvester = PgcHarvester(
         {
+            "legacy_primary_csv": str(legacy_primary),
+            "legacy_distributions_csv": str(legacy_distributions),
             "collections": {"antarctica": "https://example.test/items"},
             "build_uploads": False,
         }

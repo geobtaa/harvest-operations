@@ -28,7 +28,6 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from utils.pgc_raster import (
     TARGET_CRS,
-    WEB_MERCATOR_HALF_WORLD,
     derive_wgs84_bounds,
     format_union_bounds,
     web_mercator_bounds,

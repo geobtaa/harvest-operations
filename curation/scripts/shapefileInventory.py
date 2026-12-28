@@ -134,7 +134,7 @@ def fieldsInfo (dataSource):
                 field_defn = lyr_defn.GetFieldDefn(i)
                 fields.append((field_defn.GetName(), field_defn.GetFieldTypeName(field_defn.GetType())))
         fieldDetails = [str(ogr.GeometryTypeToName(lyr.GetGeomType())), str(lyr.GetFeatureCount()), str(len(fields)), fields]
-    except:
+    except Exception:
         pass
     return fieldDetails
 
@@ -164,7 +164,7 @@ def srsDetails(dataSource):
                 srsInfo = srsInfo + srs.GetAttrValue('geogcs')
             if srs.GetAttrValue("AUTHORITY"):
                 srsInfo = srsInfo + " -- " + srs.GetAttrValue("AUTHORITY",0) + ": " + srs.GetAttrValue("AUTHORITY",1)
-    except:
+    except Exception:
         pass
     return srsInfo
 

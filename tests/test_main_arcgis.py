@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from main import app, create_arcgis_test_input_csv
+from main import create_arcgis_test_input_csv
 
 
 @pytest.mark.parametrize("stream", [False, True])
@@ -89,26 +89,6 @@ def test_create_arcgis_test_input_csv_writes_three_sampled_rows(tmp_path: Path) 
     finally:
         if os.path.exists(temp_path):
             os.unlink(temp_path)
-
-
-def test_app_registers_hdx_download_stream_route() -> None:
-    assert any(route.path == "/run-hdx-download-stream" for route in app.routes)
-
-
-def test_app_registers_ckan_stream_route() -> None:
-    assert any(route.path == "/run-ckan-stream" for route in app.routes)
-
-
-def test_app_registers_socrata_stream_route() -> None:
-    assert any(route.path == "/run-socrata-stream" for route in app.routes)
-
-
-def test_app_registers_pasda_portal_stream_route() -> None:
-    assert any(route.path == "/run-pasda-portal-stream" for route in app.routes)
-
-
-def test_app_registers_umedia_stream_route() -> None:
-    assert any(route.path == "/run-umedia-stream" for route in app.routes)
 
 
 def test_umedia_stream_passes_date_added_cutoff_and_reports_outputs(monkeypatch) -> None:

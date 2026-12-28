@@ -45,6 +45,10 @@ continue between steps.
 
 ### 2. Make the tests trustworthy
 
+**Status:** Done on the `housekeeping` branch on 2026-12-28. GitHub starts running
+the tests once the workflow files are in a pull request. The [test guide](tests.md)
+lists the test categories and what GitHub runs.
+
 Fix the 6 failing tests, then have GitHub run the tests on every pull request.
 Nothing runs them automatically today.
 

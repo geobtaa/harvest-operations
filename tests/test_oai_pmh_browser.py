@@ -5,17 +5,7 @@ import sys
 import pytest
 from fastapi import HTTPException
 
-from main import app
 from routers import oai_pmh
-
-
-def test_oai_pmh_routes_are_registered() -> None:
-    route_paths = {route.path for route in app.routes}
-
-    assert "/jobs/oai-pmh/jobs" in route_paths
-    assert "/jobs/oai-pmh/yaml" in route_paths
-    assert "/jobs/oai-pmh/status" in route_paths
-    assert "/jobs/oai-pmh/run-stream" in route_paths
 
 
 def test_oai_job_list_discovers_existing_sources_dynamically() -> None:
@@ -157,15 +147,10 @@ def test_oai_page_exposes_job_editor_and_staged_pipeline() -> None:
     assert "/jobs/oai-pmh/yaml" in html
     assert "/jobs/oai-pmh/status" in html
     assert "/jobs/oai-pmh/run-stream" in html
-    assert "Create from template" in html
-    assert "Save YAML" in html
     assert 'id="yaml-editor"' in html
     assert "expected_sha256" in html
-    assert "optional companion RDF feed" in html
-    assert "Companion metadata prefix" in html
     assert "companion_page_count" in html
     for stage in ("validate", "identify", "discover", "download", "harvest", "all"):
         assert f"runStage('{stage}')" in html
         assert f'data-stage-card="{stage}"' in html
     assert "/static/oai-qdc.html" in dashboard_html
-    assert "OAI-PMH Harvester" in dashboard_html

@@ -1,8 +1,6 @@
 import pandas as pd
 import re
 
-import pandas as pd
-import re
 
 def creator_match(df, state: str, county_data_path: str = "reference_data/spatial_counties.csv"):
     """

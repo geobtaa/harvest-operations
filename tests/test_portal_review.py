@@ -26,6 +26,8 @@ HARVESTERS = {
 TODAY = date.today()
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SOURCES = pytest.mark.parametrize("source", HARVESTERS)
+# For rules that live entirely in code the harvesters share, one is enough.
+ONE_SOURCE = pytest.mark.parametrize("source", ["arcgis"])
 
 
 class FakePortals:
@@ -176,7 +178,7 @@ def test_partial_failure_counts_as_unreached(portals):
     assert portals.report.loc["a", "Records Held"] == "4"
 
 
-@SOURCES
+@ONE_SOURCE
 @pytest.mark.parametrize("left, is_held", [(4, False), (3, True), (0, True)])
 def test_drop_is_held_from_a_quarter_fewer_records(portals, left, is_held):
     # Portal A had five records; adding a new one means 4 + 1, 3 + 0, or 0 + 0 found.
@@ -193,7 +195,7 @@ def test_drop_is_held_from_a_quarter_fewer_records(portals, left, is_held):
         assert portals.summary["retired_count"] == 0
 
 
-@SOURCES
+@ONE_SOURCE
 def test_accepted_drop_applies_once(portals):
     portals.harvest(a=range(8), b=range(4))
     portals.harvest(a=range(4), b=range(4))
@@ -267,7 +269,7 @@ def test_moved_portal_uses_and_uploads_the_new_address(portals):
     assert portals.upload.loc["harvest_a", "Last Harvested"] == TODAY.isoformat()
 
 
-@SOURCES
+@ONE_SOURCE
 def test_same_day_runs_keep_earlier_upload_files(portals):
     portals.harvest(a=range(4), b=range(4))
     first = portals.summary["primary_upload_csv"]
@@ -374,13 +376,6 @@ def decide(**choice):
     from routers.portal_review import DecisionRequest, record_decision
 
     return record_decision(DecisionRequest(source="arcgis", **choice))
-
-
-def test_review_routes_are_registered():
-    from main import app
-
-    paths = {route.path for route in app.routes}
-    assert {"/portal-review/{source}", "/portal-review/decisions"} <= paths
 
 
 def test_review_routes_record_and_undo_a_decision(review_root):

@@ -1,5 +1,4 @@
 import re
-import pandas as pd
 
 def format_title_with_brackets(alternative_title: str, bracket_value: str = '', place_from_creator: str = None) -> str:
     """

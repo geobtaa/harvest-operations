@@ -1,6 +1,5 @@
 import json
 import yaml
-import os
 
 # Set your input/output paths
 input_json_path = "geobtaa_schema.json"

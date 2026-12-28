@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from utils.file_io import load_local_schema
 
 router = APIRouter()

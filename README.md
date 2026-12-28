@@ -174,7 +174,7 @@ Because `start-fastapi.command` sources `.secrets.local` before launching FastAP
 
 ## Development Notes
 
-- Run tests with `pytest`.
+- Run tests with `uv run pytest`. See the [test guide](docs/tests.md) for the categories and how to run just one.
 - Add new harvesters under `harvesters/` and define their job configuration in `config/`.
 - If a task does not fit the reusable harvester model, it may belong in `scripts/` instead.
 - See [`curation/README.md`](curation/README.md) for workflows that combine
