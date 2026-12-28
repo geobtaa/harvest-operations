@@ -13,17 +13,21 @@ from utils.portal_review import (
     ACCEPT_DROP,
     LARGE_DROP,
     MOVED,
+    RETIRED,
     delete_portal_decision,
     load_portal_decisions,
     portal_code,
     save_portal_decision,
     summarize_portals,
 )
+from utils.registry_uploads import build_retired_portal_upload
 
 
 router = APIRouter(prefix="/portal-review")
 REPO_ROOT = Path(__file__).resolve().parents[1]
 Source = Literal["arcgis", "ckan", "socrata"]
+# Used only for records with no Resource Class, as in each harvester.
+RETIRED_RESOURCE_CLASS = {"arcgis": "Web services", "ckan": "Datasets", "socrata": "Web services"}
 
 
 class DecisionRequest(BaseModel):
@@ -39,6 +43,11 @@ def load_source_config(source: str) -> dict:
         return yaml.safe_load(handle)
 
 
+def registry_path(source: str, config: dict, kind: str) -> Path:
+    default = f"registry/{source}_{kind}_registry.csv"
+    return REPO_ROOT / config.get(f"{kind}_registry_csv", default)
+
+
 def load_portals(source: str) -> list[dict]:
     config = load_source_config(source)
     endpoints = {
@@ -49,11 +58,10 @@ def load_portals(source: str) -> list[dict]:
         portal_code(row): str(row.get("Identifier") or "").strip()
         for row in read_csv_rows(str(REPO_ROOT / config["hub_metadata_csv"]))
     }
-    registry = config.get("primary_registry_csv", f"registry/{source}_primary_registry.csv")
     portals = summarize_portals(
         source,
         (REPO_ROOT / config["output_report_csv"]).parent,
-        str(REPO_ROOT / registry),
+        str(registry_path(source, config, "primary")),
         load_portal_decisions(str(REPO_ROOT / config["portal_decisions_csv"]), source),
         endpoints,
     )
@@ -130,3 +138,22 @@ def undo_decision(source: Source, code: str):
     if not delete_portal_decision(str(path), source, code):
         raise HTTPException(status_code=404, detail="No decision is recorded for that portal.")
     return {"status": "removed"}
+
+
+@router.post("/{source}/retired-upload")
+def build_retired_upload(source: Source):
+    config = load_source_config(source)
+    decisions = load_portal_decisions(str(REPO_ROOT / config["portal_decisions_csv"]), source)
+    result = build_retired_portal_upload(
+        {code for code, decision in decisions.items() if decision["Decision"] == RETIRED},
+        source=source,
+        primary_registry_path=registry_path(source, config, "primary"),
+        distributions_registry_path=registry_path(source, config, "distributions"),
+        upload_dir=(REPO_ROOT / config["output_primary_csv"]).parent / "to_upload",
+        retired_resource_class=RETIRED_RESOURCE_CLASS[source],
+    )
+    if result is None:
+        raise HTTPException(
+            status_code=409, detail="The retired portals have no records left to unpublish."
+        )
+    return {**result, "upload_csv": str(result["upload_csv"].relative_to(REPO_ROOT))}

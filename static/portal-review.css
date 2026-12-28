@@ -24,6 +24,8 @@
 .portal-date { min-width: 6rem; }
 .portal-choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 #portal-review-message[data-state="error"] { color: #b25b4b; }
+.portal-notice { margin-top: 0.75rem; padding: 0.6rem 0.8rem; background: #fdf3e7; }
+.portal-notice p { margin: 0 0 0.5rem; }
 .portal-address-url { overflow-wrap: anywhere; font-size: 0.85rem; }
 .portal-address-error { color: #b25b4b; }
 .portal-address-error:empty { display: none; }

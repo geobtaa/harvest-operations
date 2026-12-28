@@ -8,6 +8,7 @@ from scripts.build_uploads import (
     load_distribution_csv_norm,
     load_primary_csv_norm,
 )
+from utils.field_order import PRIMARY_FIELD_ORDER
 from utils.harvester_helpers import first_non_empty
 from utils.output_naming import infer_upload_source_prefix
 
@@ -171,11 +172,54 @@ def build_uploads_from_registry(
     }
 
 
+def build_retired_portal_upload(
+    codes: set[str],
+    *,
+    source: str,
+    primary_registry_path: Path,
+    distributions_registry_path: Path,
+    upload_dir: Path,
+    retired_resource_class: str,
+) -> dict | None:
+    """Unpublish every record from retired portals without running a harvest.
+
+    Returns None when those portals have no records left in the registry.
+    """
+    registry_df = load_primary_registry(primary_registry_path)
+    items = active_registry_rows(item_rows_for_registry(registry_df))
+    retired_items = items[items["Code"].isin(codes)]
+    if retired_items.empty:
+        return None
+
+    today = date.today().isoformat()
+    upload_df = build_retired_upload_rows(retired_items, today, retired_resource_class)
+    upload_df = upload_df[[name for name in PRIMARY_FIELD_ORDER if name in upload_df.columns]]
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    _, (upload_path,) = next_upload_paths(upload_dir, today, source, ("retired_upload",))
+    # Write the upload first, so records never leave the registry without one.
+    upload_df.to_csv(upload_path, index=False, encoding="utf-8")
+
+    retired_ids = set(retired_items["ID"])
+    write_registry(primary_registry_path, registry_df[~registry_df["ID"].isin(retired_ids)])
+    if distributions_registry_path.exists():
+        distributions_df = load_distribution_registry(distributions_registry_path)
+        write_registry(
+            distributions_registry_path,
+            distributions_df[~distributions_df["friendlier_id"].isin(retired_ids)],
+        )
+    return {
+        "upload_csv": upload_path,
+        "retired_count": len(retired_ids),
+        "portal_count": retired_items["Code"].nunique(),
+    }
+
+
 def next_upload_paths(
     upload_dir: Path,
     today: str,
     source: str,
-) -> tuple[int, tuple[Path, Path, Path]]:
+    kinds: tuple[str, ...] = ("primary_upload", "distributions_new", "distributions_delete"),
+) -> tuple[int, tuple[Path, ...]]:
     """Choose upload filenames that do not replace an earlier run from the same day.
 
     Each run's files contain only what changed since the run before it, so an
@@ -186,7 +230,7 @@ def next_upload_paths(
         suffix = "" if run_number == 1 else f"_run{run_number}"
         paths = tuple(
             upload_dir / f"{today}_{source}_{kind}{suffix}.csv"
-            for kind in ("primary_upload", "distributions_new", "distributions_delete")
+            for kind in kinds
         )
         if not any(path.exists() for path in paths):
             return run_number, paths

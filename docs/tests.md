@@ -1,13 +1,13 @@
 # Test guide
 
 The tests check that harvests, uploads, and pages still work after a change. There
-are 748, and all of them together take well under a minute.
+are 752, and all of them together take well under a minute.
 
 ## Categories
 
 | Category | What it covers | Tests | Importance | On GitHub |
 | --- | --- | --- | --- | --- |
-| `harvests` | Regular harvests, held records, and upload files | 110 | Vital | Every pull request |
+| `harvests` | Regular harvests, held records, and upload files | 114 | Vital | Every pull request |
 | `pasda` | PASDA records and its S3 files | 172 | Vital | Every pull request |
 | `metadata` | Shared cleanup of dates, places, subjects, and creators | 104 | Vital | Every pull request |
 | `dashboard` | Task dashboard reports and GitHub issue syncing | 40 | Useful | Every pull request |

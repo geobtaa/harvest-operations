@@ -16,6 +16,7 @@ from utils.portal_review import (
     save_portal_decision,
     summarize_portals,
 )
+from utils.registry_uploads import build_retired_portal_upload
 
 
 HARVESTERS = {
@@ -229,6 +230,39 @@ def test_retired_portal_is_skipped_and_unpublished(portals):
 
 
 @SOURCES
+def test_retired_portal_upload_needs_no_harvest(portals):
+    portals.harvest(a=range(4), b=range(4))
+    portals.decide("a", "retired")
+    portals.requested.clear()
+
+    def build(codes):
+        return build_retired_portal_upload(
+            codes,
+            source=portals.source,
+            primary_registry_path=portals.primary_registry,
+            distributions_registry_path=portals.root / "registry/distributions.csv",
+            upload_dir=portals.root / "outputs/to_upload",
+            retired_resource_class="Web services",
+        )
+
+    result = build({"a"})
+    upload = read(result["upload_csv"]).set_index("ID")
+    assert not portals.requested
+    assert (set(upload.index), result["retired_count"]) == (ids("a", 4), 4)
+    assert set(upload["Publication State"]) == {"unpublished"}
+    assert set(upload.columns) <= set(portals.upload.columns)
+    assert portals.registry_ids == ids("b", 4)
+    kept = set(read("registry/distributions.csv")["friendlier_id"])
+    assert kept & ids("a", 4) == set() and kept >= ids("b", 4)
+    assert build({"a"}) is None
+
+    # The next harvest has nothing left to unpublish and does not bring them back.
+    portals.harvest(a=range(4), b=range(4))
+    assert portals.summary["retired_count"] == 0
+    assert portals.registry_ids == ids("b", 4)
+
+
+@SOURCES
 def test_unlisted_portal_is_held_until_retired(portals):
     portals.harvest(a=range(4), b=range(4))
     lines = (portals.root / "input.csv").read_text().splitlines(keepends=True)
@@ -378,6 +412,7 @@ def review_root(tmp_path, monkeypatch):
     for source in HARVESTERS:
         (tmp_path / f"config/{source}.yaml").write_text(
             f"input_csv: inputs/{source}.csv\nhub_metadata_csv: websites.csv\n"
+            f"output_primary_csv: outputs/{source}_primary.csv\n"
             f"output_report_csv: reports/{source}/{source}_report.csv\n"
             "portal_decisions_csv: registry/portal_decisions.csv\n"
         )
@@ -413,6 +448,22 @@ def test_review_routes_record_and_undo_a_decision(review_root):
     with pytest.raises(HTTPException) as error:
         undo_decision("arcgis", "a")
     assert error.value.status_code == 404
+
+
+def test_retired_upload_route_uses_only_retired_portals(review_root):
+    from routers.portal_review import build_retired_upload
+
+    with pytest.raises(HTTPException) as error:
+        build_retired_upload("arcgis")
+    assert error.value.status_code == 409
+
+    with (review_root / "registry/arcgis_primary_registry.csv").open("a") as registry:
+        registry.write("b0,b,Web services\n")
+    decide(code="a", decision="retired")
+    result = build_retired_upload("arcgis")
+    assert (result["retired_count"], result["portal_count"]) == (10, 1)
+    assert set(read(review_root / result["upload_csv"])["ID"]) == ids("a", 10)
+    assert set(read(review_root / "registry/arcgis_primary_registry.csv")["ID"]) == {"b0"}
 
 
 def test_review_list_shows_only_that_harvester(review_root):

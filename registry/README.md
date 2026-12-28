@@ -274,13 +274,30 @@ so both computers use the same decisions.
 - **Update Endpoint URL:** harvest from a new address. See
   [Updating a portal's Endpoint URL](#updating-a-portals-endpoint-url). (Saved as
   `moved` in the file.)
-- **Retired:** skip the portal and unpublish its records at the next harvest.
+- **Retired:** skip the portal and unpublish its records. Choose **Build upload for
+  retired portals** to do this right away, or it happens at the next harvest.
 - **Drop is correct:** unpublish the missing records at the next harvest. If the
   portal then returns far fewer records than were accepted, it is held again.
 
 Removing a portal from the harvest list does not unpublish its records. Only
 **Retired** unpublishes a whole portal. A retired portal stays retired, even if it is
 still in the harvest list, until someone chooses **Undo**.
+
+### Unpublishing retired portals without a harvest
+
+1. Run the harvester, then review its portals and mark any as **Retired**.
+2. Choose **Build upload for retired portals**. It appears when a retired portal still
+   has records in the registry. No portals are contacted.
+3. Upload `outputs/to_upload/YYYY-MM-DD_<source>_retired_upload.csv` to GBL Admin, after
+   any earlier upload files from the same harvester.
+4. Commit `portal_decisions.csv` and that harvester's two registry files.
+
+Pull the latest changes first, and do not build the file while a harvest is running.
+The records leave the registry as soon as the file is created, so later harvests will
+not include them again. If the file is lost before it is uploaded, restore the two
+registry files with Git and build it again.
+
+If another portal also publishes one of the records, the next harvest adds it back.
 
 ### Updating a portal's Endpoint URL
 

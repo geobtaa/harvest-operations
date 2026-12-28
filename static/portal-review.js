@@ -15,6 +15,10 @@
     <h2>Portals needing review</h2>
     <p class="portal-muted">These portals stopped responding, returned far fewer records than before, or are missing from the harvest list. Their missing records stay published until you decide.</p>
     <p id="portal-review-message" role="status" aria-live="polite">Loading portals…</p>
+    <div id="portal-retired" class="portal-notice" hidden>
+      <p id="portal-retired-summary"></p>
+      <button type="button" id="portal-retired-upload">Build upload for retired portals</button>
+    </div>
     <details id="portal-needs-review">
       <summary id="portal-needs-review-summary">Needs a decision</summary>
       <div id="portal-review-list"></div>
@@ -60,6 +64,7 @@
     }
   });
 
+  document.getElementById("portal-retired-upload").addEventListener("click", buildRetiredUpload);
   const addressDialog = document.getElementById("portal-address");
   document.getElementById("portal-address-cancel").addEventListener("click", () => addressDialog.close());
   addressDialog.querySelector("form").addEventListener("submit", (event) => {
@@ -108,6 +113,11 @@
       document.getElementById("portal-waiting").hidden = !waiting.length;
       document.getElementById("portal-decided").hidden = !decided.length;
 
+      const retired = retiredWithRecords();
+      document.getElementById("portal-retired").hidden = !retired.length;
+      document.getElementById("portal-retired-summary").textContent =
+        `Retired, but still published: ${retired.map((portal) => `${portalName(portal)} (${portal.records} records)`).join(", ")}.`;
+
       const picker = document.getElementById("portal-picker");
       picker.replaceChildren(new Option("Choose a portal", ""));
       reviewPortals.forEach((portal, index) => {
@@ -118,6 +128,10 @@
       status.dataset.state = "error";
       status.textContent = error.message;
     }
+  }
+
+  function retiredWithRecords() {
+    return reviewPortals.filter((portal) => portal.decision === "retired" && portal.records);
   }
 
   function portalName(portal) {
@@ -187,17 +201,25 @@
       return;
     }
     if (decision === "retired") {
-      if (!window.confirm(`Unpublish all ${portal.records} records from ${name} at the next harvest?`)) return;
+      const effect = portal.records
+        ? `Its ${portal.records} records stay published until you build and upload the file for retired portals, or until the next harvest and upload.`
+        : "It has no records to unpublish.";
+      if (!window.confirm(`Retire ${name}? The harvester will skip it. ${effect}`)) return;
     } else if (decision === "accept_drop") {
       const missing = portal.records - portal.found;
       if (!window.confirm(`Unpublish the ${missing} missing records from ${name} at the next harvest?`)) return;
     }
+    const messages = {
+      temporary: "hidden from review for 30 days. Its records stay published.",
+      retired: portal.records
+        ? "retired. Build the upload for retired portals when you have finished deciding."
+        : "retired. It has no records to unpublish.",
+      accept_drop: "drop accepted. The missing records are unpublished at the next harvest.",
+    };
     await sendPortalRequest(
       "/portal-review/decisions",
       decisionRequest(portal, decision),
-      decision === "temporary"
-        ? `${name}: hidden from review for 30 days. Its records stay published.`
-        : `${name}: ${decisionLabels[decision]}. This applies at the next harvest.`
+      `${name}: ${messages[decision]}`
     );
   }
 
@@ -212,6 +234,23 @@
         new_endpoint_url: newUrl,
       }),
     };
+  }
+
+  async function buildRetiredUpload(event) {
+    const button = event.currentTarget;
+    const portals = retiredWithRecords();
+    const total = portals.reduce((sum, portal) => sum + portal.records, 0);
+    if (!window.confirm(
+      `Build an upload file that unpublishes ${total} records from ${portals.map(portalName).join(", ")}? ` +
+      "This also removes them from the registry. Do not do this while a harvest is running."
+    )) return;
+    button.disabled = true;
+    await sendPortalRequest(
+      `/portal-review/${source}/retired-upload`,
+      { method: "POST" },
+      (result) => `Created ${result.upload_csv} with ${result.retired_count} records. Upload it to GBL Admin after this harvester's earlier upload files, then commit the registry.`
+    );
+    button.disabled = false;
   }
 
   function openAddressForm(portal) {
@@ -255,7 +294,7 @@
       if (!response.ok) {
         throw new Error(typeof data.detail === "string" ? data.detail : "The decision was not saved.");
       }
-      await loadPortalReview(successMessage);
+      await loadPortalReview(typeof successMessage === "function" ? successMessage(data) : successMessage);
       return true;
     } catch (error) {
       status.dataset.state = "error";
