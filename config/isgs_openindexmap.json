@@ -1,0 +1,50 @@
+{
+  "service_url": "https://maps.isgs.illinois.edu/arcgis/rest/services/ILHAP/ILHAP/MapServer/0",
+  "output": "outputs/isgs-1927-mississippi-river.geojson",
+  "batch_size": 200,
+  "id_field": "OBJECTID",
+  "scan_field": "IMAGE_SCAN",
+  "online_values": [
+    "YES"
+  ],
+  "offline_values": [
+    "NO"
+  ],
+  "field_crosswalk": {
+    "label": "EXPOSURE",
+    "labelAlt": "FILE_NAME",
+    "fileName": "FILE_NAME",
+    "sheetId": "FILE_NAME",
+    "date": "DATE_FLOWN",
+    "location": "POOL",
+    "scale": "SCALE",
+    "note": "NOTES",
+    "digHold": "JPG_URL",
+    "download": "TIF_URL",
+    "thumbUrl": "JPG_URL"
+  },
+  "date_properties": [
+    "date"
+  ],
+  "url_properties": [
+    "digHold",
+    "download",
+    "thumbUrl"
+  ],
+  "download_fields": [
+    "JPG_URL",
+    "TIF_URL",
+    "MrSID_URL"
+  ],
+  "constant_properties": {
+    "color": "Black and white",
+    "photomos": false,
+    "rectificn": "Not georeferenced",
+    "inst": "Illinois State Geological Survey"
+  },
+  "location_name": "Mississippi River",
+  "pool_template": "Pool {value}",
+  "elevation_field": "FLT_ELEV",
+  "physical_source_field": "IMAGE_SRC",
+  "confirmed_physical_sources": {}
+}

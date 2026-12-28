@@ -86,6 +86,12 @@ Add `temporal_year` when the source title does not identify the dataset year:
 Record IDs and filenames must be unique. A filename cannot include a directory
 path. If `basic_theme` is omitted, the pipeline falls back to the DCAT title.
 
+For DCAT records, use the identifier's `id` and `sublayer` query parameters:
+`item.html?id=<item-id>&sublayer=1` becomes `<item-id>_1`. Some feeds supply an
+ArcGIS GeoService URL ending at `/FeatureServer` or `/MapServer`; the pipeline
+appends the explicit `sublayer` from the identifier. It does not assume layer
+`0` when no sublayer is provided.
+
 ## Layers in a downloadable GeoPackage
 
 For an ArcGIS item containing a GeoPackage, select an internal layer by its

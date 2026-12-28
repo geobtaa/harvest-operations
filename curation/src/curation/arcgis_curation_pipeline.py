@@ -39,6 +39,7 @@ from harvesters.arcgis import (  # noqa: E402
     arcgis_extract_distributions,
     arcgis_harvest_identifier_and_id,
     arcgis_map_to_schema,
+    arcgis_restore_service_layer,
 )
 from harvesters.base import BaseHarvester  # noqa: E402
 from utils.field_order import PRIMARY_FIELD_ORDER  # noqa: E402
@@ -858,7 +859,7 @@ def resolve_selected_records(
 
 
 def arcgis_service_url(resource: dict[str, Any]) -> str:
-    """Extract the FeatureServer/MapServer/ImageServer URL from DCAT distributions."""
+    """Extract a vector layer URL, restoring an explicit DCAT sublayer if needed."""
     for distribution in resource.get("distribution", []) or []:
         if not isinstance(distribution, dict):
             continue
@@ -866,7 +867,10 @@ def arcgis_service_url(resource: dict[str, Any]) -> str:
             continue
         url = str(distribution.get("accessURL", "")).strip()
         if url:
-            if "/FeatureServer/" not in url and "/MapServer/" not in url:
+            url = arcgis_restore_service_layer(
+                url, str(resource.get("identifier", ""))
+            )
+            if not ARCGIS_LAYER_URL_RE.search(urlsplit(url).path):
                 raise RuntimeError(
                     "The initial curation pipeline supports vector FeatureServer/MapServer "
                     f"layers only, not {url}"
