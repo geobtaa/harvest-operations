@@ -1,0 +1,691 @@
+{
+  "version": 1,
+  "job_id": "philadelphia-2026",
+  "config_path": "curation/jobs/philadelphia-2026.yaml",
+  "work_directory": "curation/work/philadelphia-2026",
+  "metadata_path": "metadata/metadata.csv",
+  "config_sha256": "87442a0313487a9f033426d73b30c9162d1ff144ba9dbbe0d3d91a853f710018",
+  "created_at": "2026-12-24T16:57:50+00:00",
+  "updated_at": "2026-12-24T23:55:56+00:00",
+  "manual_review": {
+    "status": "confirmed",
+    "confirmed_at": "2026-12-24T17:00:58+00:00",
+    "metadata_sha256": "81ec5542881c3c1001eba5820d232a1d8f8c4ec34ad323bc4e40a7cacb7e302c",
+    "pipeline_updated_at": "2026-12-24T23:50:08+00:00"
+  },
+  "stages": {
+    "validate": {
+      "status": "completed",
+      "completed_at": "2026-12-24T16:57:50+00:00"
+    },
+    "metadata": {
+      "status": "completed",
+      "completed_at": "2026-12-24T16:57:50+00:00"
+    },
+    "download": {
+      "status": "completed",
+      "completed_at": "2026-12-24T18:07:52+00:00",
+      "failed_count": 0,
+      "outputs": [
+        {
+          "status": "skipped_existing",
+          "output": "phl_schools_2026/phl_schools_2026.gpkg"
+        },
+        {
+          "status": "skipped_existing",
+          "output": "phl_buildings_2026/phl_buildings_2026.gpkg"
+        },
+        {
+          "status": "skipped_existing",
+          "output": "phl_parks_2026/phl_parks_2026.gpkg"
+        },
+        {
+          "status": "skipped_existing",
+          "output": "phl_streets_2026/phl_streets_2026.gpkg"
+        },
+        {
+          "status": "skipped_existing",
+          "output": "phl_trees_2025/phl_trees_2025.gpkg"
+        },
+        {
+          "status": "skipped_existing",
+          "output": "phl_trees_2026/phl_trees_2026.gpkg"
+        },
+        {
+          "status": "skipped_existing",
+          "output": "phl_zoning_2026/phl_zoning_2026.gpkg"
+        },
+        {
+          "feature_count": 608310,
+          "geometry_type": "esriGeometryPolygon",
+          "output": "phl_landuse_2026/phl_landuse_2026.gpkg",
+          "status": "downloaded"
+        },
+        {
+          "feature_count": 7979,
+          "geometry_type": "esriGeometryPolygon",
+          "output": "phl_hydro_2026/phl_hydro_2026.gpkg",
+          "status": "downloaded"
+        }
+      ]
+    },
+    "enrich": {
+      "status": "completed",
+      "completed_at": "2026-12-24T23:50:08+00:00",
+      "records": [
+        {
+          "filename": "phl_schools_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 490,
+          "resource_type": "Polygon data",
+          "bounding_box": "-75.2708,39.9001,-74.9685,40.1359"
+        },
+        {
+          "filename": "phl_buildings_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 546241,
+          "resource_type": "Polygon data",
+          "bounding_box": "-75.2831,39.8658,-74.9556,40.1436"
+        },
+        {
+          "filename": "phl_parks_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 507,
+          "resource_type": "Polygon data",
+          "bounding_box": "-75.2874,39.8653,-74.9573,40.1383"
+        },
+        {
+          "filename": "phl_streets_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 41252,
+          "resource_type": "Line data",
+          "bounding_box": "-75.2853,39.8512,-74.9557,40.1443"
+        },
+        {
+          "filename": "phl_trees_2025.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 151726,
+          "resource_type": "Point data",
+          "bounding_box": "-75.2864,39.8693,-74.9569,40.1434"
+        },
+        {
+          "filename": "phl_trees_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 152413,
+          "resource_type": "Point data",
+          "bounding_box": "-75.2864,39.8693,-74.9569,40.1434"
+        },
+        {
+          "filename": "phl_zoning_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 29220,
+          "resource_type": "Polygon data",
+          "bounding_box": "-75.2840,39.8650,-74.9541,40.1437"
+        },
+        {
+          "filename": "phl_landuse_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 608310,
+          "resource_type": "Polygon data",
+          "bounding_box": "-75.2842,39.8617,-74.9540,40.1438"
+        },
+        {
+          "filename": "phl_hydro_2026.gpkg",
+          "metadata_source": "geopackage",
+          "feature_count": 7979,
+          "resource_type": "Polygon data",
+          "bounding_box": "-76.2206,38.7611,-74.6964,40.6712"
+        }
+      ]
+    },
+    "dictionaries": {
+      "status": "completed",
+      "completed_at": "2026-12-24T23:51:11+00:00",
+      "fallback_count": 0,
+      "outputs": [
+        "phl_schools_2026/phl_schools_2026.csv",
+        "phl_buildings_2026/phl_buildings_2026.csv",
+        "phl_parks_2026/phl_parks_2026.csv",
+        "phl_streets_2026/phl_streets_2026.csv",
+        "phl_trees_2025/phl_trees_2025.csv",
+        "phl_trees_2026/phl_trees_2026.csv",
+        "phl_zoning_2026/phl_zoning_2026.csv",
+        "phl_landuse_2026/phl_landuse_2026.csv",
+        "phl_hydro_2026/phl_hydro_2026.csv"
+      ],
+      "records": [
+        {
+          "filename": "phl_schools_2026.gpkg",
+          "output": "phl_schools_2026/phl_schools_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "phl_buildings_2026.gpkg",
+          "output": "phl_buildings_2026/phl_buildings_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "phl_parks_2026.gpkg",
+          "output": "phl_parks_2026/phl_parks_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "phl_streets_2026.gpkg",
+          "output": "phl_streets_2026/phl_streets_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "phl_trees_2025.gpkg",
+          "output": "phl_trees_2025/phl_trees_2025.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "phl_trees_2026.gpkg",
+          "output": "phl_trees_2026/phl_trees_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "phl_zoning_2026.gpkg",
+          "output": "phl_zoning_2026/phl_zoning_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "phl_landuse_2026.gpkg",
+          "output": "phl_landuse_2026/phl_landuse_2026.csv",
+          "metadata_source": "arcgis_rest"
+        },
+        {
+          "filename": "phl_hydro_2026.gpkg",
+          "output": "phl_hydro_2026/phl_hydro_2026.csv",
+          "metadata_source": "arcgis_rest"
+        }
+      ]
+    },
+    "embed": {
+      "status": "completed",
+      "completed_at": "2026-12-24T23:51:15+00:00",
+      "outputs": [
+        "phl_schools_2026/phl_schools_2026.gpkg",
+        "phl_buildings_2026/phl_buildings_2026.gpkg",
+        "phl_parks_2026/phl_parks_2026.gpkg",
+        "phl_streets_2026/phl_streets_2026.gpkg",
+        "phl_trees_2025/phl_trees_2025.gpkg",
+        "phl_trees_2026/phl_trees_2026.gpkg",
+        "phl_zoning_2026/phl_zoning_2026.gpkg",
+        "phl_landuse_2026/phl_landuse_2026.gpkg",
+        "phl_hydro_2026/phl_hydro_2026.gpkg"
+      ]
+    },
+    "thumbnails": {
+      "status": "completed",
+      "completed_at": "2026-12-24T23:52:05+00:00",
+      "outputs": [
+        "phl_schools_2026/phl_schools_2026.png",
+        "phl_buildings_2026/phl_buildings_2026.png",
+        "phl_parks_2026/phl_parks_2026.png",
+        "phl_streets_2026/phl_streets_2026.png",
+        "phl_trees_2025/phl_trees_2025.png",
+        "phl_trees_2026/phl_trees_2026.png",
+        "phl_zoning_2026/phl_zoning_2026.png",
+        "phl_landuse_2026/phl_landuse_2026.png",
+        "phl_hydro_2026/phl_hydro_2026.png"
+      ]
+    },
+    "derivatives": {
+      "status": "completed",
+      "completed_at": "2026-12-24T23:55:01+00:00",
+      "report": "reports/pmtiles_build_report.csv"
+    },
+    "zip": {
+      "status": "completed",
+      "completed_at": "2026-12-24T23:55:56+00:00",
+      "outputs": [
+        "phl_schools_2026/phl_schools_2026.gpkg.zip",
+        "phl_buildings_2026/phl_buildings_2026.gpkg.zip",
+        "phl_parks_2026/phl_parks_2026.gpkg.zip",
+        "phl_streets_2026/phl_streets_2026.gpkg.zip",
+        "phl_trees_2025/phl_trees_2025.gpkg.zip",
+        "phl_trees_2026/phl_trees_2026.gpkg.zip",
+        "phl_zoning_2026/phl_zoning_2026.gpkg.zip",
+        "phl_landuse_2026/phl_landuse_2026.gpkg.zip",
+        "phl_hydro_2026/phl_hydro_2026.gpkg.zip"
+      ]
+    },
+    "snapshot": {
+      "status": "completed",
+      "completed_at": "2026-12-24T23:55:59+00:00"
+    }
+  },
+  "records": [
+    {
+      "source_id": "78f03f799a8948a3a305f5886dc25d8a_0",
+      "curated_id": "b1g_U9awM66oSJ42",
+      "filename": "phl_schools_2026.gpkg",
+      "landing_page": "https://data-phl.opendata.arcgis.com/datasets/78f03f799a8948a3a305f5886dc25d8a_0",
+      "service_url": "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/Schools_Parcels/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "83fd50fdc0704488b58ea76e706ec0d7_0",
+      "curated_id": "b1g_t0I9X5ZEXl6k",
+      "filename": "phl_buildings_2026.gpkg",
+      "landing_page": "https://data-phl.opendata.arcgis.com/datasets/83fd50fdc0704488b58ea76e706ec0d7_0",
+      "service_url": "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/building_footprints/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "d52445160ab14380a673e5849203eb64_0",
+      "curated_id": "b1g_R9sWCfop56wF",
+      "filename": "phl_parks_2026.gpkg",
+      "landing_page": "https://data-phl.opendata.arcgis.com/datasets/d52445160ab14380a673e5849203eb64_0",
+      "service_url": "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/PPR_Properties/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "c36d828494cd44b5bd8b038be696c839_0",
+      "curated_id": "b1g_8ql6PXPtuDW1",
+      "filename": "phl_streets_2026.gpkg",
+      "landing_page": "https://data-phl.opendata.arcgis.com/datasets/c36d828494cd44b5bd8b038be696c839_0",
+      "service_url": "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/Street_Centerline/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "dc6826e1319c4b35a7b662bc6be68104_0",
+      "curated_id": "b1g_JF6YBMeOK2E3",
+      "filename": "phl_trees_2025.gpkg",
+      "landing_page": "https://data-phl.opendata.arcgis.com/datasets/dc6826e1319c4b35a7b662bc6be68104_0",
+      "service_url": "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/ppr_tree_inventory_2025/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "0aecf3a1af9040468f25de00cc21d754_0",
+      "curated_id": "b1g_UWa9tmVaJ7sf",
+      "filename": "phl_trees_2026.gpkg",
+      "landing_page": "https://data-phl.opendata.arcgis.com/datasets/0aecf3a1af9040468f25de00cc21d754_0",
+      "service_url": "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/ppr_tree_inventory_2026/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "0bdb0b5f13774c03abf8dc2f1aa01693_0",
+      "curated_id": "b1g_KGvA5Ga7BKzA",
+      "filename": "phl_zoning_2026.gpkg",
+      "landing_page": "https://data-phl.opendata.arcgis.com/datasets/0bdb0b5f13774c03abf8dc2f1aa01693_0",
+      "service_url": "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/Zoning_BaseDistricts/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "e433504739bd41049de5d8f4a22d34ba_0",
+      "curated_id": "b1g_S7gLkEhlWXFS",
+      "filename": "phl_landuse_2026.gpkg",
+      "landing_page": "https://data-phl.opendata.arcgis.com/datasets/e433504739bd41049de5d8f4a22d34ba_0",
+      "service_url": "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/Land_Use/FeatureServer/0",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    },
+    {
+      "source_id": "2b10034796f34c81a0eb44c676d86729_1",
+      "curated_id": "b1g_YP8zD59W80ly",
+      "filename": "phl_hydro_2026.gpkg",
+      "landing_page": "https://data-phl.opendata.arcgis.com/datasets/2b10034796f34c81a0eb44c676d86729_1",
+      "service_url": "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/Hydrographic_Features_Poly/FeatureServer/1",
+      "source_type": "dcat",
+      "metadata_source": "dcat"
+    }
+  ],
+  "run_record": {
+    "run_id": "20261224T235559Z",
+    "saved_at": "2026-12-24T23:55:59+00:00",
+    "record_path": "curation/run_records/philadelphia-2026/20261224T235559Z",
+    "metadata_csv": "metadata.csv",
+    "job_config": "job.yaml",
+    "git": {
+      "revision": "93158259b2fb53512c361c588da1946150f75d16",
+      "dirty": true
+    }
+  },
+  "artifacts": [
+    {
+      "role": "data_dictionary",
+      "path": "phl_schools_2026/phl_schools_2026.csv",
+      "size_bytes": 2709,
+      "sha256": "6574e62481b9fc75ebe3683c297f5b942d5edf6334f44c63fb6fc200827afe0e"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "phl_schools_2026/phl_schools_2026.fgb",
+      "size_bytes": 345504,
+      "sha256": "26a17b42cb538093df9531e07c4dd519e0432c5a23429c1f27e1ca43fe17a2e9"
+    },
+    {
+      "role": "geopackage",
+      "path": "phl_schools_2026/phl_schools_2026.gpkg",
+      "size_bytes": 454656,
+      "sha256": "dad78506eeabfd3ddabe1c619e368f89be63160a372d87a64cd3319f613316c2"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "phl_schools_2026/phl_schools_2026.gpkg.zip",
+      "size_bytes": 195550,
+      "sha256": "af0369a3552def4a831bd3faae557aaef17b3296b67b9cf7683546165ef94af3"
+    },
+    {
+      "role": "pmtiles",
+      "path": "phl_schools_2026/phl_schools_2026.pmtiles",
+      "size_bytes": 319670,
+      "sha256": "3a6df3268d936fe1205949f79721f3d0e5e25a3c15c1fbe95e47f79a7f04ac52"
+    },
+    {
+      "role": "thumbnail",
+      "path": "phl_schools_2026/phl_schools_2026.png",
+      "size_bytes": 43413,
+      "sha256": "05537d128ded15a1baf4e9e6e2516c374c1b559e04b5e17e423fd0728e2b7e30"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "phl_buildings_2026/phl_buildings_2026.csv",
+      "size_bytes": 2453,
+      "sha256": "9442befc9cd60d4c6c9cfabc2609f5a16b905bc7a4480167730d9dbcf79945ac"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "phl_buildings_2026/phl_buildings_2026.fgb",
+      "size_bytes": 240911944,
+      "sha256": "df19ddf120bd033b3ec80c1d0016fb3c353e8aeed18d9247dd5c4257e00d2911"
+    },
+    {
+      "role": "geopackage",
+      "path": "phl_buildings_2026/phl_buildings_2026.gpkg",
+      "size_bytes": 228773888,
+      "sha256": "31062c30eef663edb95e393901cf90ac5702d598c9728f2108854eaf6e5c8c7f"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "phl_buildings_2026/phl_buildings_2026.gpkg.zip",
+      "size_bytes": 129796971,
+      "sha256": "467a272bfc4fbcfbdf29cc248b7b61b0ce3dbdaa1cdfdecdda8403a5927095fb"
+    },
+    {
+      "role": "pmtiles",
+      "path": "phl_buildings_2026/phl_buildings_2026.pmtiles",
+      "size_bytes": 66317441,
+      "sha256": "e23dd91163bd9157c10edf30b7f9957b6403c0e2fd1dc27b57f43bd1d1974b5f"
+    },
+    {
+      "role": "thumbnail",
+      "path": "phl_buildings_2026/phl_buildings_2026.png",
+      "size_bytes": 109491,
+      "sha256": "2a986650d8187d1ceb6dad056f129d015ae172b3f565423844cc55f377f5a97b"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "phl_parks_2026/phl_parks_2026.csv",
+      "size_bytes": 4210,
+      "sha256": "d73beb4855f12941cb73b3934887f1f422443c12792692e6a7ed1f7e0a9a3e9b"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "phl_parks_2026/phl_parks_2026.fgb",
+      "size_bytes": 1078824,
+      "sha256": "2ab7ccd0e59815f86b5ea19d21cd926879151669eddd66bbc02074aa604f0ddf"
+    },
+    {
+      "role": "geopackage",
+      "path": "phl_parks_2026/phl_parks_2026.gpkg",
+      "size_bytes": 1290240,
+      "sha256": "9cdb3048653717840f98e1b3034dc1648df22662abb1067f7931f6797f36dad1"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "phl_parks_2026/phl_parks_2026.gpkg.zip",
+      "size_bytes": 749607,
+      "sha256": "5416a173512a7940497f86dc514a667df4880190278dddae2495f613ece53507"
+    },
+    {
+      "role": "pmtiles",
+      "path": "phl_parks_2026/phl_parks_2026.pmtiles",
+      "size_bytes": 642169,
+      "sha256": "4169c66b7c86c4df312ba16f97cb9e6ed5ed7ef65086580c4096adf8acc2d5bd"
+    },
+    {
+      "role": "thumbnail",
+      "path": "phl_parks_2026/phl_parks_2026.png",
+      "size_bytes": 87353,
+      "sha256": "c84a2bfc38f541e733705b604e18f5756c1c9020ace648701a4461faa4be581a"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "phl_streets_2026/phl_streets_2026.csv",
+      "size_bytes": 5071,
+      "sha256": "b721770c750cb21388c8b856ac5fad09a657d5eebdfc3bb3322e31b2763ef127"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "phl_streets_2026/phl_streets_2026.fgb",
+      "size_bytes": 14279600,
+      "sha256": "84c5a268e61ab4c0fe99071c8c68bc089fdddaea4d6ccf82a6b1574fffe7a949"
+    },
+    {
+      "role": "geopackage",
+      "path": "phl_streets_2026/phl_streets_2026.gpkg",
+      "size_bytes": 12406784,
+      "sha256": "d7b5eb565ad167adbcd5b9bfa30644a00904bb61c3405470e89f300e653798ad"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "phl_streets_2026/phl_streets_2026.gpkg.zip",
+      "size_bytes": 5351069,
+      "sha256": "6124ac1c2423407793d4e194e5b9d2f9da130990e2a5fd0f76d27bff83e83ea4"
+    },
+    {
+      "role": "pmtiles",
+      "path": "phl_streets_2026/phl_streets_2026.pmtiles",
+      "size_bytes": 9390054,
+      "sha256": "b9b5e471bc9b691c6c848837b4191fd91ea7f8e424e5365fc001104ceaffa20a"
+    },
+    {
+      "role": "thumbnail",
+      "path": "phl_streets_2026/phl_streets_2026.png",
+      "size_bytes": 190668,
+      "sha256": "0a094dfea63f10e6a188d7a4d00d0fe2d149394aa6ad90c145f6efb5a8504287"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "phl_trees_2025/phl_trees_2025.csv",
+      "size_bytes": 1075,
+      "sha256": "ae1bea9adcf5b0e6d36721ecc75bd983482acdc2369aa29a46d386006b2113a6"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "phl_trees_2025/phl_trees_2025.fgb",
+      "size_bytes": 30021496,
+      "sha256": "9f432612b38855e454d76a529d585c922f164854092ca3e5a53119330fb1abc3"
+    },
+    {
+      "role": "geopackage",
+      "path": "phl_trees_2025/phl_trees_2025.gpkg",
+      "size_bytes": 30470144,
+      "sha256": "ba9c969a92e209b76bc9f31bedc122f3c553c46e49c671435ea53e21b4d4d493"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "phl_trees_2025/phl_trees_2025.gpkg.zip",
+      "size_bytes": 10355651,
+      "sha256": "5e7aea1b1f7a79b155038c64eb904493845a0c21ec35fa4fe65c7b533226dea0"
+    },
+    {
+      "role": "pmtiles",
+      "path": "phl_trees_2025/phl_trees_2025.pmtiles",
+      "size_bytes": 12511394,
+      "sha256": "908805ee8a0eabafb4a69b1ece4606119e41adbba08c4db4edb2d68f6153e317"
+    },
+    {
+      "role": "thumbnail",
+      "path": "phl_trees_2025/phl_trees_2025.png",
+      "size_bytes": 160748,
+      "sha256": "8e26e881cef7ee515f6f512cbed22226f6a1cd1c8cc44074a41e0783c2dba171"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "phl_trees_2026/phl_trees_2026.csv",
+      "size_bytes": 1075,
+      "sha256": "57f0accbdba205bc52c3c0fed79358d3e96fb5f970a8a4007320a5625be59818"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "phl_trees_2026/phl_trees_2026.fgb",
+      "size_bytes": 30170736,
+      "sha256": "42d7dc3890bbdaa69a9f47c246421abad67e3e9fc4579549400d116ff5d149e7"
+    },
+    {
+      "role": "geopackage",
+      "path": "phl_trees_2026/phl_trees_2026.gpkg",
+      "size_bytes": 30568448,
+      "sha256": "57f2575291ac1a2db4757b74e4f43c67a15344a974724ff9feb6ba9dfe979728"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "phl_trees_2026/phl_trees_2026.gpkg.zip",
+      "size_bytes": 10756837,
+      "sha256": "05285f04a8d95a6411df14d3c12c65f29887b04792f96bbb9017435864f531a7"
+    },
+    {
+      "role": "pmtiles",
+      "path": "phl_trees_2026/phl_trees_2026.pmtiles",
+      "size_bytes": 12554351,
+      "sha256": "a5258a3fb9b49d393b6ec5181a77948c39068a7ecfa3b70acb35473254cb27c0"
+    },
+    {
+      "role": "thumbnail",
+      "path": "phl_trees_2026/phl_trees_2026.png",
+      "size_bytes": 161265,
+      "sha256": "2db140d537f3b5dd05f56f76afe3f23ee1906a9e90b5bce5c850e8b9a3e8b352"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "phl_zoning_2026/phl_zoning_2026.csv",
+      "size_bytes": 2473,
+      "sha256": "f46f5a39526ec3cccd92adef3a062adf8a2d5e72d104a642907799ef22794c03"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "phl_zoning_2026/phl_zoning_2026.fgb",
+      "size_bytes": 28007176,
+      "sha256": "8f29e8ecd5c242ca87909a4d6e3e189fd3876a8092bb7d56add0601566d31402"
+    },
+    {
+      "role": "geopackage",
+      "path": "phl_zoning_2026/phl_zoning_2026.gpkg",
+      "size_bytes": 30679040,
+      "sha256": "d39149f244a1a94b17ee86c31fd99662314ca29377035cf939c78f800b2a65de"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "phl_zoning_2026/phl_zoning_2026.gpkg.zip",
+      "size_bytes": 17742239,
+      "sha256": "d2af6bf44fb9f969aaf714f3a1bd24518a96846649ac20dc18db435331dfaa54"
+    },
+    {
+      "role": "pmtiles",
+      "path": "phl_zoning_2026/phl_zoning_2026.pmtiles",
+      "size_bytes": 4170152,
+      "sha256": "1139ab778d9009b08ae3c90134508e688282574252bad293d3d4283313b5d920"
+    },
+    {
+      "role": "thumbnail",
+      "path": "phl_zoning_2026/phl_zoning_2026.png",
+      "size_bytes": 177395,
+      "sha256": "5e0418106f71828db94fce76ccb5087f4758727c7d7f6fa71161b27c1287bf8e"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "phl_landuse_2026/phl_landuse_2026.csv",
+      "size_bytes": 2227,
+      "sha256": "cf099e8edbb121faca51ab48187526a7b93e9d0fc8949ff29ae9b96ac1b52b61"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "phl_landuse_2026/phl_landuse_2026.fgb",
+      "size_bytes": 246485784,
+      "sha256": "14c6c7fb97cc4d59439b734a30aca2089621dca76522fb77bc6542e4db4908ff"
+    },
+    {
+      "role": "geopackage",
+      "path": "phl_landuse_2026/phl_landuse_2026.gpkg",
+      "size_bytes": 229261312,
+      "sha256": "4511dcdaacc20db978de6d15bd785dd75c82c8169dd3f7bbec27c3e2dec5954a"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "phl_landuse_2026/phl_landuse_2026.gpkg.zip",
+      "size_bytes": 119507429,
+      "sha256": "6a22e13e4a856f55b9c96f14c6d710721cee812c1cb98ac225a6df827e0370ae"
+    },
+    {
+      "role": "pmtiles",
+      "path": "phl_landuse_2026/phl_landuse_2026.pmtiles",
+      "size_bytes": 52609126,
+      "sha256": "16d20e21ffdf1567bb1a6b82b899ed7f1c3a90af744e14f7f7cea30d38670bf7"
+    },
+    {
+      "role": "thumbnail",
+      "path": "phl_landuse_2026/phl_landuse_2026.png",
+      "size_bytes": 158434,
+      "sha256": "7cbd1b49f1e120760ae0e2884c8996bcd78c0a4ae59d9c5bd54b16d756b10748"
+    },
+    {
+      "role": "data_dictionary",
+      "path": "phl_hydro_2026/phl_hydro_2026.csv",
+      "size_bytes": 5127,
+      "sha256": "f12088c255af3277f6ed295cf9b3211c90c516651b6d77cdb49ae75b8b9f48ad"
+    },
+    {
+      "role": "flatgeobuf",
+      "path": "phl_hydro_2026/phl_hydro_2026.fgb",
+      "size_bytes": 10624680,
+      "sha256": "af51cdda4918ecfe89a666546c8ec5e0e56ea3742843e8343cb1b2148c4e0dc4"
+    },
+    {
+      "role": "geopackage",
+      "path": "phl_hydro_2026/phl_hydro_2026.gpkg",
+      "size_bytes": 11964416,
+      "sha256": "32de507ee53fc01d903f904ca20f8985c675468a850d3fd8117f147059fb0f2f"
+    },
+    {
+      "role": "geopackage_archive",
+      "path": "phl_hydro_2026/phl_hydro_2026.gpkg.zip",
+      "size_bytes": 6752439,
+      "sha256": "b39cef0fe4e029f813483d7b91adc8518567d0d4bcf5bf711387eafd7151c188"
+    },
+    {
+      "role": "pmtiles",
+      "path": "phl_hydro_2026/phl_hydro_2026.pmtiles",
+      "size_bytes": 3772040,
+      "sha256": "415efc0f10ffce87b11cb5afa13c1afa09681e071a772a83653ac7c1654adc91"
+    },
+    {
+      "role": "thumbnail",
+      "path": "phl_hydro_2026/phl_hydro_2026.png",
+      "size_bytes": 56613,
+      "sha256": "6c803aaf672f3b8a16232aa2ea80b9215b772b9dfbace833491626a79b0d17b4"
+    },
+    {
+      "role": "report",
+      "path": "reports/pmtiles_build_report.csv",
+      "size_bytes": 852454,
+      "sha256": "1ad43626fa3575602e203d03977e0ccd49c4168646c4d505e12f843083a4df25"
+    },
+    {
+      "role": "report",
+      "path": "reports/pmtiles_build_report_fields.csv",
+      "size_bytes": 28177,
+      "sha256": "a29be0deca82e26fd4192f4ec2fabe3f37fa14d67ac7de849edfbc9f8671f2b0"
+    }
+  ]
+}

@@ -365,6 +365,44 @@ def test_metadata_stage_reuses_arcgis_rules_and_applies_archive_exceptions(
     assert manifest["records"][0]["service_url"] == SERVICE_URL
 
 
+@pytest.mark.parametrize("server", ["FeatureServer", "MapServer"])
+@pytest.mark.parametrize("layer_id", [0, 6])
+def test_metadata_stage_restores_dcat_service_root_layer(
+    tmp_path: Path, server: str, layer_id: int,
+) -> None:
+    source_id = SOURCE_ID.rsplit("_", 1)[0] + f"_{layer_id}"
+    job = load_job_config(write_config(tmp_path, records=[
+        {"id": source_id, "filename": "stp_zoning_2026"},
+    ]))
+    catalog = catalog_fixture()
+    resource = catalog["dataset"][0]
+    resource["identifier"] = resource["identifier"].replace(
+        "sublayer=6", f"sublayer={layer_id}"
+    )
+    root_url = SERVICE_URL.rsplit("/", 1)[0].replace("FeatureServer", server)
+    resource["distribution"][0]["accessURL"] = root_url
+
+    output_path = run_metadata_stage(job, catalog=catalog)
+
+    layer_url = f"{root_url}/{layer_id}"
+    dataframe = pd.read_csv(output_path, dtype=str, keep_default_na=False)
+    assert layer_url in dataframe.iloc[0]["Provenance"]
+    manifest = json.loads(job.manifest_path.read_text(encoding="utf-8"))
+    assert manifest["records"][0]["service_url"] == layer_url
+
+
+@pytest.mark.parametrize("service_path", [
+    "FeatureServer", "MapServer", "ImageServer", "FeatureServer/layers",
+])
+def test_service_url_rejects_non_layer_distributions(service_path: str) -> None:
+    resource = catalog_fixture()["dataset"][0]
+    resource["identifier"] = resource["identifier"].split("&sublayer=")[0]
+    resource["distribution"][0]["accessURL"] = f"https://example.org/{service_path}"
+
+    with pytest.raises(RuntimeError, match="vector FeatureServer/MapServer layers only"):
+        pipeline.arcgis_service_url(resource)
+
+
 def test_metadata_stage_supports_mixed_dcat_and_direct_rest_records(
     tmp_path: Path,
 ) -> None:

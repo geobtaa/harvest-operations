@@ -1,0 +1,89 @@
+# ArcGIS curation job template. Setup notes and optional fields:
+# arcgis_curation_pipeline_reference.md
+version: 1
+
+job:
+  id: "philadelphia-2026"
+  work_directory: "../work/philadelphia-2026"
+
+provider: BTAA-GIN
+
+hub:
+  name: "Open Data PHLmaps"
+  landing_page: "https://data-phl.opendata.arcgis.com/"
+  dcat_api: "https://data-phl.opendata.arcgis.com/api/feed/dcat-us/1.1.json"
+  website_reference_id: "08c-01-2"
+  websites_csv: ../../reference_data/websites.csv
+
+coordinate_reference_system:
+  authority: "EPSG:2272"
+  uri: "https://spatialreference.org/ref/epsg/2272/"
+
+metadata:
+  code: "b1g_42_60000"
+  member_of: b1g_urbanBaseLayers
+  export_date: "2026-12-24"
+
+selection_criteria:
+  allowed_resource_types:
+    - Polygon data
+    - Line data
+    - Point data
+
+manual_review:
+  required_fields:
+    - filename
+    - ID
+    - Title
+    - Description
+    - Creator
+    - Publisher
+    - Provider
+    - Resource Class
+    - Access Rights
+
+derivatives:
+  pmtiles_config: ../pmtiles_config.sample.json
+
+# Fill the layers the Hub provides and delete unused rows.
+records:
+  - id: "78f03f799a8948a3a305f5886dc25d8a_0"
+    filename: "phl_schools_2026"
+    basic_theme: Schools
+
+  - id: "83fd50fdc0704488b58ea76e706ec0d7_0"
+    filename: "phl_buildings_2026"
+    basic_theme: Building footprints
+
+  - id: "d52445160ab14380a673e5849203eb64_0"
+    filename: "phl_parks_2026"
+    basic_theme: Parks
+
+  - id: "c36d828494cd44b5bd8b038be696c839_0"
+    filename: "phl_streets_2026"
+    basic_theme: Streets
+    
+  - id: "dc6826e1319c4b35a7b662bc6be68104_0"
+    filename: "phl_trees_2025"
+    basic_theme: Trees
+
+  - id: "0aecf3a1af9040468f25de00cc21d754_0"
+    filename: "phl_trees_2026"
+    basic_theme: Trees
+
+  - id: "0bdb0b5f13774c03abf8dc2f1aa01693_0"
+    filename: "phl_zoning_2026"
+    basic_theme: Zoning
+
+  - id: "e433504739bd41049de5d8f4a22d34ba_0"
+    filename: "phl_landuse_2026"
+    basic_theme: Land use
+
+  - id: "2b10034796f34c81a0eb44c676d86729_1"
+    filename: "phl_hydro_2026"
+    basic_theme: Hydrography
+
+
+
+
+
