@@ -84,20 +84,17 @@ built from them.
 
 ## Leftover Git data
 
-`.git` holds about 130 GB of loose data. The actual project history is about
-16 MB when packed.
+**Status:** Cleared on 2026-12-28. This affected one computer, not GitHub.
 
-The review checked the 741 largest leftover files. No branch, stash, or recent
-history entry refers to them. Nearly all are TIFF and ZIP files, and most date
-from August 21 and October 10, 2026.
+`.git` held about 130 GB of files that were staged but never committed. Nearly all
+were images from the University of Maryland maps (04d-02). Git tried to compress them
+after a commit, which used most of the computer's memory.
 
-To clear them:
+Only the 04d-02 images were removed. The final images are on S3, and the 04d-02 work
+is on an external drive. About 1.9 GB of smaller leftovers remains.
 
-1. Confirm the original imagery exists somewhere else. This step cannot be undone.
-2. In the repository folder, run `git gc`.
-3. Run `git count-objects -vH` to check the new size.
+Git's automatic tidying is turned off for this project on that computer. To turn it
+back on, run `git config --unset maintenance.auto` and `git config --unset gc.auto`.
 
-Your branches, everything committed to them, and your two stashes are not affected.
-
-To prevent this, keep large imagery in ignored folders such as `inputs/`,
-`outputs/`, or `curation/work/`, and check the file list before staging.
+To prevent this, Git now ignores TIFF and ZIP files anywhere in `curation/`. Keep other
+large files in ignored folders such as `inputs/`, `outputs/`, or `curation/work/`.

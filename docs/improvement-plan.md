@@ -105,12 +105,8 @@ work, so leave them until the steps above are done.
   deprecated folder. See
   [the steps](improvement-plan/harvesters.md#deprecated-harvesters).
 
-## Separate housekeeping: 130 GB of leftover Git data
+## Separate housekeeping: leftover Git data
 
-The hidden `.git` folder on this computer is 132 GB, but the project history needs
-only a tiny part of that. The rest is mostly TIFF and ZIP files that were staged
-at some point and never committed. This affects only this computer, not GitHub.
-
-It can be cleared with `git gc`. That is permanent, so first confirm the original
-imagery is stored somewhere else. See
+**Status:** Done on 2026-12-28. The hidden `.git` folder on one computer had grown to
+132 GB and is now 1.9 GB. See
 [the details](improvement-plan/unused-code.md#leftover-git-data).
