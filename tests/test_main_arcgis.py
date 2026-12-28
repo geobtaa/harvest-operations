@@ -14,13 +14,14 @@ from main import app, create_arcgis_test_input_csv
 def test_arcgis_test_mode_skips_uploads_and_registry_writes(monkeypatch, tmp_path, stream):
     import harvesters.arcgis
     import main
+    import utils.registry_uploads
 
     source = tmp_path / "sample.csv"
     source.touch()
     monkeypatch.setattr(main, "create_arcgis_test_input_csv", lambda _: (str(source), 3))
     original = harvesters.arcgis.ArcGISHarvester
     registry_write = Mock(side_effect=AssertionError("Test mode reached the shared registries"))
-    monkeypatch.setattr(harvesters.arcgis, "write_arcgis_registry", registry_write)
+    monkeypatch.setattr(utils.registry_uploads, "write_registry", registry_write)
 
     def make_harvester(config):
         harvester = Mock()
@@ -30,6 +31,10 @@ def test_arcgis_test_mode_skips_uploads_and_registry_writes(monkeypatch, tmp_pat
         }
         harvester.build_uploads.side_effect = original(config).build_uploads
         assert config["build_uploads"] is False
+        # Test files must not share a name with the day's real outputs or report.
+        assert config["output_primary_csv"] == "outputs/test_arcgis_primary.csv"
+        assert config["output_distributions_csv"] == "outputs/test_arcgis_distributions.csv"
+        assert config["output_report_csv"] == "outputs/test_arcgis_report.csv"
         return harvester
 
     monkeypatch.setattr(harvesters.arcgis, "ArcGISHarvester", make_harvester)

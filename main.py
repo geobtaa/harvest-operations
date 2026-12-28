@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import csv
 from datetime import date
+from html import escape
 import os
 from pathlib import Path
 import random
@@ -26,9 +27,11 @@ from routers import ckan_curation as ckan_curation_router
 from routers import jobs as jobs_router
 from routers import oai_pmh as oai_pmh_router
 from routers import pasda_s3 as pasda_s3_router
+from routers import portal_review as portal_review_router
 from routers import schema as schema_router
 from routers import socrata_curation as socrata_curation_router
 from utils.oai_pmh import load_configured_sets
+from utils.registry_uploads import upload_notes
 
 # Initialize app
 app = FastAPI()
@@ -114,6 +117,18 @@ def create_arcgis_test_input_csv(source_csv: str, sample_size: int = 3) -> tuple
     return temp_handle.name, len(selected_rows)
 
 
+def arcgis_test_run_config(config: dict, temp_input_path: str) -> dict:
+    """Keep a test run's files apart from the day's real outputs, report, and registry."""
+    return {
+        **config,
+        "input_csv": temp_input_path,
+        "build_uploads": False,
+        "output_primary_csv": "outputs/test_arcgis_primary.csv",
+        "output_distributions_csv": "outputs/test_arcgis_distributions.csv",
+        "output_report_csv": "outputs/test_arcgis_report.csv",
+    }
+
+
 def load_sets_from_csv(
     csv_path: str,
     set_column: str = "set",
@@ -168,6 +183,7 @@ app.include_router(ckan_curation_router.router)
 app.include_router(socrata_curation_router.router)
 app.include_router(oai_pmh_router.router)
 app.include_router(pasda_s3_router.router)
+app.include_router(portal_review_router.router)
 
 # Mount static files at /static
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -217,7 +233,7 @@ async def run_arcgis_harvester(test_run: bool = Query(default=False)):
     upload_message = ""
     if test_run:
         temp_input_path, selected_count = create_arcgis_test_input_csv(config["input_csv"])
-        config = {**config, "input_csv": temp_input_path, "build_uploads": False}
+        config = arcgis_test_run_config(config, temp_input_path)
         test_run_message = f"<p>Test run used {selected_count} randomly selected hubs.</p>"
 
     try:
@@ -243,6 +259,9 @@ async def run_arcgis_harvester(test_run: bool = Query(default=False)):
                     f"{upload_summary['primary_upload_csv']}, "
                     f"{upload_summary['distributions_new_csv']}, "
                     f"{upload_summary['distributions_delete_csv']}.</p>"
+                )
+                upload_message += "".join(
+                    f"<p>{escape(note)}</p>" for note in upload_notes(upload_summary)
                 )
             else:
                 upload_message = (
@@ -279,7 +298,7 @@ async def run_arcgis_stream(test_run: bool = Query(default=False)):
         temp_input_path = None
         if test_run:
             temp_input_path, selected_count = create_arcgis_test_input_csv(config["input_csv"])
-            config = {**config, "input_csv": temp_input_path, "build_uploads": False}
+            config = arcgis_test_run_config(config, temp_input_path)
             yield (
                 f"data: Test run enabled. Using {selected_count} randomly selected hubs "
                 f"from py-arcgis-hub.csv.\n\n"
@@ -321,6 +340,8 @@ async def run_arcgis_stream(test_run: bool = Query(default=False)):
                         f"{upload_summary['distributions_new_csv']}, "
                         f"{upload_summary['distributions_delete_csv']}.\n\n"
                     )
+                    for note in upload_notes(upload_summary):
+                        yield format_sse_message(note)
                 else:
                     yield (
                         "data: Upload files not built: "
@@ -438,6 +459,8 @@ async def run_socrata_stream():
                         f"{upload_summary['primary_registry_csv']}\n"
                         f"{upload_summary['distributions_registry_csv']}"
                     )
+                    for note in upload_notes(upload_summary):
+                        yield format_sse_message(note)
                 else:
                     yield format_sse_message(
                         "Upload files not built: "
@@ -503,6 +526,8 @@ async def run_ckan_stream():
                     f"{upload_summary['distributions_new_csv']}, "
                     f"{upload_summary['distributions_delete_csv']}."
                 )
+                for note in upload_notes(upload_summary):
+                    yield format_sse_message(note)
             else:
                 yield format_sse_message(
                     "Upload files not built: "

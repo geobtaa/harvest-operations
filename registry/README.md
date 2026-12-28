@@ -247,3 +247,34 @@ The Socrata registries are initialized from the 2026-07-05 primary and
 distribution outputs. Subsequent runs produce new and retired primary records
 and added/deleted distribution rows before updating the snapshots while
 preserving `Date Accessioned`.
+
+## When a portal's records go missing
+
+ArcGIS, CKAN, and Socrata harvests follow the same rules:
+
+| Situation | What happens |
+| --- | --- |
+| A portal cannot be reached, or fails partway through | Its records stay published and stay in the registry. `Last Harvested` is not updated. |
+| It fails 3 harvests in a row, and the first failure was at least 30 days ago | The same, and it is listed under **Portals needing review** on that harvester's page. |
+| It responds with at least 25% fewer records than the registry has | New records are added. The missing ones stay published, and it is listed for review. |
+| It has records in the registry but is not in the harvest list | Its records stay published, and it is listed for review. |
+
+A successful harvest resets the failure count. The count comes from the dated
+reports in `reports/<source>/`, so commit those reports. Several runs on one day
+count once, because they share one report.
+
+The ArcGIS, Socrata, and CKAN pages each list their own portals. All three save their
+choices in `portal_decisions.csv`, where the `Source` column names the harvester.
+The Standalone Websites check is a separate process and does not use this file. Commit that file
+so both computers use the same decisions.
+
+- **Still temporary:** keep the records and hide the portal from review for 30 days.
+- **Moved:** harvest from the new address. The corrected Endpoint URL is included in
+  the next successful upload.
+- **Retired:** skip the portal and unpublish its records at the next harvest.
+- **Drop is correct:** unpublish the missing records at the next harvest. If the
+  portal then returns far fewer records than were accepted, it is held again.
+
+Removing a portal from the harvest list does not unpublish its records. Only
+**Retired** unpublishes a whole portal. A retired portal stays retired, even if it is
+still in the harvest list, until someone chooses **Undo**.

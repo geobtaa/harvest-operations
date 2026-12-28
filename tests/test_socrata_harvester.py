@@ -7,10 +7,10 @@ import pandas as pd
 
 from harvesters.socrata import SocrataHarvester
 from harvesters.socrata import (
-    build_socrata_harvest_report_dataframe,
     filter_valid_socrata_geojson_distributions,
     keep_socrata_harvest_records_in_primary_upload,
 )
+from utils.harvest_reports import build_harvest_report_dataframe
 
 
 class FakeResponse:
@@ -404,16 +404,16 @@ def test_socrata_write_outputs_writes_cleaned_distributions(tmp_path: Path, monk
 
 
 def test_socrata_harvest_report_counts_new_and_unpublished_records(tmp_path: Path) -> None:
-    previous_primary = tmp_path / "2026-04-01_socrata_primary.csv"
+    primary_registry = tmp_path / "socrata_primary_registry.csv"
     current_primary = tmp_path / "2026-05-01_socrata_primary.csv"
 
     pd.DataFrame(
         [
-            {"ID": "shared", "Is Part Of": "site-1", "Resource Class": "Web services"},
-            {"ID": "retired", "Is Part Of": "site-1", "Resource Class": "Web services"},
+            {"ID": "shared", "Code": "site-1", "Resource Class": "Web services"},
+            {"ID": "retired", "Code": "site-1", "Resource Class": "Web services"},
             {"ID": "harvest_site-1", "Is Part Of": "", "Resource Class": "Series"},
         ]
-    ).to_csv(previous_primary, index=False)
+    ).to_csv(primary_registry, index=False)
     pd.DataFrame(
         [
             {"ID": "shared", "Is Part Of": "site-1", "Resource Class": "Web services"},
@@ -422,7 +422,7 @@ def test_socrata_harvest_report_counts_new_and_unpublished_records(tmp_path: Pat
         ]
     ).to_csv(current_primary, index=False)
 
-    report_df = build_socrata_harvest_report_dataframe(
+    report_df = build_harvest_report_dataframe(
         [
             {
                 "Code": "site-1",
@@ -434,7 +434,7 @@ def test_socrata_harvest_report_counts_new_and_unpublished_records(tmp_path: Pat
             }
         ],
         current_primary,
-        "outputs/socrata_primary.csv",
+        primary_registry,
     )
 
     site_row = report_df.loc[report_df["Code"] == "site-1"].iloc[0]

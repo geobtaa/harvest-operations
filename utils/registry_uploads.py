@@ -41,8 +41,13 @@ def build_uploads_from_registry(
     source_label: str,
     default_source: str,
     retired_resource_class: str,
+    hold_plan=None,
 ) -> dict | None:
-    """Compare current outputs with compact registry snapshots and update them."""
+    """Compare current outputs with compact registry snapshots and update them.
+
+    Records in ``hold_plan`` (see ``utils.portal_review``) are missing from this
+    harvest but stay published, and their registry rows are kept.
+    """
     if not config.get("build_uploads"):
         return None
 
@@ -90,8 +95,9 @@ def build_uploads_from_registry(
 
     refresh_rows = harvest_record_rows_for_upload(current_primary_df)
     new_primary_rows = current_item_df[current_item_df["ID"].isin(new_ids)].copy()
+    held_ids = (hold_plan.held_ids if hold_plan else set()) - current_ids
     retired_registry_rows = active_registry_df[
-        ~active_registry_df["ID"].isin(current_ids)
+        ~active_registry_df["ID"].isin(current_ids | held_ids)
     ].copy()
     retired_primary_rows = build_retired_upload_rows(
         retired_registry_rows,
@@ -114,9 +120,9 @@ def build_uploads_from_registry(
         )
     )
 
-    primary_upload_path = upload_dir / f"{today}_{source}_primary_upload.csv"
-    dist_new_path = upload_dir / f"{today}_{source}_distributions_new.csv"
-    dist_delete_path = upload_dir / f"{today}_{source}_distributions_delete.csv"
+    run_number, (primary_upload_path, dist_new_path, dist_delete_path) = next_upload_paths(
+        upload_dir, today, source
+    )
 
     primary_upload_df.to_csv(primary_upload_path, index=False, encoding="utf-8")
     dist_new_df.to_csv(dist_new_path, index=False, encoding="utf-8")
@@ -126,16 +132,32 @@ def build_uploads_from_registry(
         current_item_df,
         registry_item_df,
         today,
+        held_ids,
     )
     updated_distribution_registry = build_updated_distribution_registry(
-        current_distribution_df
+        pd.concat(
+            [
+                current_distribution_df,
+                registry_distribution_df[
+                    registry_distribution_df["friendlier_id"].isin(held_ids)
+                ],
+            ],
+            ignore_index=True,
+        )
     )
     write_registry(primary_registry_path, updated_primary_registry)
     write_registry(distributions_registry_path, updated_distribution_registry)
+    if hold_plan:
+        hold_plan.finish()
 
     return {
         "status": "created",
         "source": source,
+        "run_number": run_number,
+        "held_portals": {
+            code: {"reason": hold["reason"], "count": len(hold["ids"])}
+            for code, hold in (hold_plan.holds if hold_plan else {}).items()
+        },
         "primary_upload_csv": str(primary_upload_path),
         "distributions_new_csv": str(dist_new_path),
         "distributions_delete_csv": str(dist_delete_path),
@@ -147,6 +169,50 @@ def build_uploads_from_registry(
         "distribution_delete_count": len(dist_delete_df),
         "changed_distribution_ids": sorted(changed_distribution_ids),
     }
+
+
+def next_upload_paths(
+    upload_dir: Path,
+    today: str,
+    source: str,
+) -> tuple[int, tuple[Path, Path, Path]]:
+    """Choose upload filenames that do not replace an earlier run from the same day.
+
+    Each run's files contain only what changed since the run before it, so an
+    earlier set must survive until it has been uploaded.
+    """
+    run_number = 1
+    while True:
+        suffix = "" if run_number == 1 else f"_run{run_number}"
+        paths = tuple(
+            upload_dir / f"{today}_{source}_{kind}{suffix}.csv"
+            for kind in ("primary_upload", "distributions_new", "distributions_delete")
+        )
+        if not any(path.exists() for path in paths):
+            return run_number, paths
+        run_number += 1
+
+
+def upload_notes(summary: dict) -> list[str]:
+    """Explain anything in an upload summary that a person needs to act on."""
+    notes = []
+    run_number = summary.get("run_number", 1)
+    if run_number > 1:
+        notes.append(
+            f"This is run {run_number} today. It contains only changes since the earlier "
+            "run, so upload the earlier files first, then these."
+        )
+    held = summary.get("held_portals", {})
+    if held:
+        total = sum(hold["count"] for hold in held.values())
+        listed = ", ".join(
+            f"{code} ({hold['reason']}, {hold['count']})" for code, hold in held.items()
+        )
+        notes.append(
+            f"Kept {total} missing records published for {len(held)} portals: {listed}. "
+            "See Portals needing review on this harvester's page."
+        )
+    return notes
 
 
 def load_primary_registry(path: Path) -> pd.DataFrame:
@@ -273,6 +339,7 @@ def build_updated_primary_registry(
     current_item_df: pd.DataFrame,
     existing_registry_df: pd.DataFrame,
     run_date: str,
+    held_ids: set[str] = frozenset(),
 ) -> pd.DataFrame:
     existing_by_id = {
         str(row.get("ID", "")).strip(): row
@@ -297,6 +364,7 @@ def build_updated_primary_registry(
         )
         rows.append(registry_row)
 
+    rows.extend(row for row_id, row in existing_by_id.items() if row_id in held_ids)
     return pd.DataFrame(rows, columns=PRIMARY_REGISTRY_FIELDS)
 
 

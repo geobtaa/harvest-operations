@@ -668,9 +668,35 @@
         }
 
         renderFrequentHarvesters(data);
+        loadReviewCounts();
       } catch (error) {
         harvesters.textContent = error.message;
       }
+    }
+
+    // These harvesters have a "Portals needing review" list on their own page.
+    const reviewSources = {
+      py_arcgis_hub: "arcgis",
+      py_socrata: "socrata",
+      py_ckan: "ckan",
+    };
+
+    function loadReviewCounts() {
+      document.querySelectorAll("[data-review-workflow]").forEach(async (slot) => {
+        const source = reviewSources[slot.dataset.reviewWorkflow];
+        if (!source) return;
+        try {
+          const response = await fetch(`/portal-review/${source}`);
+          if (!response.ok) throw new Error();
+          const { portals } = await response.json();
+          const count = portals.filter((portal) => portal.needs_review).length;
+          slot.innerHTML = count
+            ? `<a class="status-pill status-pill--waiting" href="${escapeAttribute(slot.dataset.reviewPage)}#portal-review" target="_blank" rel="noreferrer">${count} ${count === 1 ? "needs" : "need"} a decision</a>`
+            : "";
+        } catch (error) {
+          slot.innerHTML = '<span class="status-pill status-pill--other">Review count unavailable</span>';
+        }
+      });
     }
 
     function renderFrequentHarvesters(data) {
@@ -687,6 +713,7 @@
         return `
           <li>
             ${pageLink}
+            <span data-review-workflow="${escapeAttribute(harvester.workflow)}" data-review-page="${escapeAttribute(harvester.static_page_url)}"></span>
             <span class="last-run">Last run: ${escapeHtml(harvester.last_run)}</span>
             ${recordLink}
           </li>

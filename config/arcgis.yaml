@@ -15,3 +15,4 @@ hub_metadata_csv: reference_data/websites.csv
 output_primary_csv: outputs/arcgis_primary.csv
 output_distributions_csv: outputs/arcgis_distributions.csv
 output_report_csv: reports/arcgis/arcgis_report.csv
+portal_decisions_csv: registry/portal_decisions.csv

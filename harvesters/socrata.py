@@ -9,12 +9,8 @@ import requests
 import pandas as pd
 
 from harvesters.base import BaseHarvester
-from scripts.build_uploads import (
-    build_filename_regex,
-    discover_dated_files,
-    most_recent_file_before,
-)
 from utils.distribution_writer import generate_secondary_table
+from utils.harvest_reports import build_harvest_report_run_row, write_harvest_report
 from utils.harvester_helpers import (
     build_updated_harvest_record_rows,
     first_non_empty,
@@ -22,7 +18,13 @@ from utils.harvester_helpers import (
     match_metadata_defaults,
     required_config_path,
 )
-from utils.output_naming import infer_upload_source_prefix
+from utils.portal_review import (
+    apply_moved_endpoints,
+    is_retired_portal,
+    load_portal_decisions,
+    plan_portal_holds,
+    reached_harvest_records,
+)
 from utils.registry_uploads import build_uploads_from_registry
 from utils.resource_type_match import match_resource_type
 from utils.temporal_fields import infer_temporal_coverage_from_title, create_date_range
@@ -46,6 +48,10 @@ class SocrataHarvester(BaseHarvester):
         self.report_output_path = required_config_path(self.config, "output_report_csv", "Socrata")
         self._hub_metadata_lookup = None
         self._harvest_report_rows = []
+        self._portal_decisions = load_portal_decisions(
+            self.config.get("portal_decisions_csv", ""), "socrata"
+        )
+        self._hold_plan = None
 
     def load_reference_data(self):
         super().load_reference_data()
@@ -61,7 +67,18 @@ class SocrataHarvester(BaseHarvester):
 
         with open(self.workflow_input_path, newline='', encoding='utf-8-sig') as f:
             reader = csv.DictReader(f)
-            for harvest_record in reader:
+            for harvest_record in apply_moved_endpoints(list(reader), self._portal_decisions):
+                if is_retired_portal(harvest_record, self._portal_decisions):
+                    message = (
+                        f"[Socrata] Skipped {harvest_record.get('Title', '')}: marked as retired. "
+                        "Its records will be unpublished."
+                    )
+                    self._harvest_report_rows.append(
+                        build_harvest_report_run_row(harvest_record, "retired", message, 0)
+                    )
+                    yield message
+                    continue
+
                 hub_defaults = match_metadata_defaults(harvest_record, self._hub_metadata_lookup)
                 website_id = first_non_empty(
                     hub_defaults.get("ID", ""),
@@ -85,7 +102,7 @@ class SocrataHarvester(BaseHarvester):
                     json_api = resp.json()
                 except Exception as e:
                     self._harvest_report_rows.append(
-                        build_socrata_harvest_report_run_row(
+                        build_harvest_report_run_row(
                             harvest_record,
                             "error",
                             f"[Socrata] Error fetching {website_id}: {e}",
@@ -99,7 +116,7 @@ class SocrataHarvester(BaseHarvester):
                 total_found = len(datasets) if isinstance(datasets, list) else 0
                 message = f"[Socrata] Fetched {website_id} — {hub_title or 'No Title'}"
                 self._harvest_report_rows.append(
-                    build_socrata_harvest_report_run_row(
+                    build_harvest_report_run_row(
                         harvest_record,
                         "success",
                         message,
@@ -190,7 +207,11 @@ class SocrataHarvester(BaseHarvester):
             axis=1,
         )
 
-        harvest_record_df = build_updated_harvest_record_rows(self.workflow_input_path, today)
+        harvest_record_df = reached_harvest_records(
+            build_updated_harvest_record_rows(self.workflow_input_path, today),
+            self._harvest_report_rows,
+            self._portal_decisions,
+        )
         if not harvest_record_df.empty:
             df = pd.concat([df, harvest_record_df], ignore_index=True)
 
@@ -214,18 +235,34 @@ class SocrataHarvester(BaseHarvester):
             distributions_df = generate_secondary_table(primary_df.copy(), self.distribution_types)
         distributions_df = filter_valid_socrata_geojson_distributions(distributions_df)
         results = super().write_outputs(primary_df, distributions_df)
-        report_path = write_socrata_harvest_report(
+        self._hold_plan = plan_portal_holds(
             self._harvest_report_rows,
             results["primary_csv"],
-            self.config["output_primary_csv"],
-            self.report_output_path,
+            self.config["primary_registry_csv"],
+            self._portal_decisions,
+            self.config.get("portal_decisions_csv", ""),
+            check_unlisted=bool(self.config.get("build_uploads")),
         )
-        results["report_csv"] = report_path
+        results["report_csv"] = write_harvest_report(
+            self._harvest_report_rows,
+            results["primary_csv"],
+            self.config["primary_registry_csv"],
+            self.report_output_path,
+            source_label="Socrata",
+            hold_plan=self._hold_plan,
+        )
         return results
 
     def build_uploads(self, results: dict) -> dict | None:
         if self.config.get("use_registry", True):
-            return build_socrata_uploads_from_registry(results, self.config)
+            return build_uploads_from_registry(
+                results,
+                self.config,
+                source_label="Socrata",
+                default_source="socrata",
+                retired_resource_class="Web services",
+                hold_plan=self._hold_plan,
+            )
 
         upload_summary = super().build_uploads(results)
         if upload_summary is None or upload_summary.get("status") != "created":
@@ -241,16 +278,6 @@ class SocrataHarvester(BaseHarvester):
 # Custom functions for this harvester
 
 
-def build_socrata_uploads_from_registry(results: dict, config: dict) -> dict | None:
-    return build_uploads_from_registry(
-        results,
-        config,
-        source_label="Socrata",
-        default_source="socrata",
-        retired_resource_class="Web services",
-    )
-
-
 def socrata_filter_rows(df):
     def is_valid(row):
         resource = row['resource']
@@ -264,22 +291,6 @@ def socrata_filter_rows(df):
         return 'gis' in keywords or 'gis/maps' in themes
 
     return df[df.apply(is_valid, axis=1)].reset_index(drop=True)
-
-
-def build_socrata_harvest_report_run_row(
-    harvest_record: dict,
-    status: str,
-    message: str,
-    total_found: int,
-) -> dict:
-    return {
-        "Code": first_non_empty(harvest_record.get("Code", ""), harvest_record.get("ID", "")),
-        "Title": harvest_record.get("Title", ""),
-        "Identifier": harvest_record.get("Identifier", ""),
-        "Harvest Run": status,
-        "Harvest Message": message,
-        "Total Records Found": total_found,
-    }
 
 
 def keep_socrata_harvest_records_in_primary_upload(primary_upload_csv: str) -> int:
@@ -301,139 +312,6 @@ def keep_socrata_harvest_records_in_primary_upload(primary_upload_csv: str) -> i
         f"{upload_path}"
     )
     return len(harvest_record_df)
-
-
-def write_socrata_harvest_report(
-    report_rows: list[dict],
-    current_primary_csv: str,
-    configured_primary_csv: str,
-    configured_report_csv: str,
-) -> str:
-    today = time.strftime("%Y-%m-%d")
-    configured_report_path = Path(configured_report_csv)
-    report_dir = (
-        configured_report_path.parent
-        if configured_report_path.parent != Path(".")
-        else Path("reports/socrata")
-    )
-    report_path = report_dir / f"{today}_{configured_report_path.name}"
-    report_df = build_socrata_harvest_report_dataframe(
-        report_rows,
-        Path(current_primary_csv),
-        configured_primary_csv,
-    )
-    os.makedirs(report_path.parent, exist_ok=True)
-    report_df.to_csv(report_path, index=False, encoding="utf-8")
-    print(f"[Socrata] Wrote harvest report: {report_path}")
-    return str(report_path)
-
-
-def build_socrata_harvest_report_dataframe(
-    report_rows: list[dict],
-    current_primary_path: Path,
-    configured_primary_csv: str,
-) -> pd.DataFrame:
-    current_df = load_socrata_report_primary(current_primary_path)
-    previous_df = load_previous_socrata_primary_for_report(current_primary_path, configured_primary_csv)
-    counts_by_code = build_socrata_report_counts_by_code(current_df, previous_df)
-
-    rows = []
-    for report_row in report_rows:
-        code = str(report_row.get("Code", "")).strip()
-        counts = counts_by_code.get(code, {})
-        rows.append(
-            {
-                **report_row,
-                "Total Records Found": int(report_row.get("Total Records Found", 0)),
-                "New Records": int(counts.get("new", 0)),
-                "Unpublished Records": int(counts.get("unpublished", 0)),
-            }
-        )
-
-    report_df = pd.DataFrame(
-        rows,
-        columns=[
-            "Code",
-            "Title",
-            "Identifier",
-            "Harvest Run",
-            "Harvest Message",
-            "Total Records Found",
-            "New Records",
-            "Unpublished Records",
-        ],
-    )
-
-    total_row = {
-        "Code": "TOTAL",
-        "Title": "",
-        "Identifier": "",
-        "Harvest Run": build_socrata_harvest_run_tally(report_df),
-        "Harvest Message": "",
-        "Total Records Found": int(report_df["Total Records Found"].sum()) if not report_df.empty else 0,
-        "New Records": int(report_df["New Records"].sum()) if not report_df.empty else 0,
-        "Unpublished Records": int(report_df["Unpublished Records"].sum()) if not report_df.empty else 0,
-    }
-    return pd.concat([report_df, pd.DataFrame([total_row])], ignore_index=True)
-
-
-def load_socrata_report_primary(path: Path) -> pd.DataFrame:
-    if not path.exists():
-        return pd.DataFrame()
-    return pd.read_csv(path, dtype=str, keep_default_na=False).fillna("")
-
-
-def load_previous_socrata_primary_for_report(
-    current_primary_path: Path,
-    configured_primary_csv: str,
-) -> pd.DataFrame:
-    outputs_dir = current_primary_path.resolve().parent
-    source = infer_upload_source_prefix(configured_primary_csv)
-    candidates = discover_dated_files(outputs_dir, build_filename_regex(source, "primary"))
-    previous = most_recent_file_before(candidates, current_primary_path)
-    if previous is None:
-        return pd.DataFrame()
-    return load_socrata_report_primary(previous[1])
-
-
-def build_socrata_report_counts_by_code(current_df: pd.DataFrame, previous_df: pd.DataFrame) -> dict[str, dict[str, int]]:
-    current_records = socrata_report_dataset_rows(current_df)
-    previous_records = socrata_report_dataset_rows(previous_df)
-    counts: dict[str, dict[str, int]] = {}
-
-    current_ids = set(current_records["ID"]) if "ID" in current_records.columns else set()
-    previous_ids = set(previous_records["ID"]) if "ID" in previous_records.columns else set()
-
-    new_records = current_records[current_records["ID"].isin(current_ids - previous_ids)]
-    unpublished_records = previous_records[previous_records["ID"].isin(previous_ids - current_ids)]
-
-    for code, count in new_records.groupby("Is Part Of").size().items():
-        counts.setdefault(str(code), {})["new"] = int(count)
-    for code, count in unpublished_records.groupby("Is Part Of").size().items():
-        counts.setdefault(str(code), {})["unpublished"] = int(count)
-    return counts
-
-
-def socrata_report_dataset_rows(df: pd.DataFrame) -> pd.DataFrame:
-    if df.empty or "ID" not in df.columns:
-        return pd.DataFrame(columns=["ID", "Is Part Of"])
-    work = df.copy()
-    for column in ["ID", "Is Part Of", "Resource Class"]:
-        if column not in work.columns:
-            work[column] = ""
-        work[column] = work[column].astype(str).str.strip()
-    return work[
-        work["ID"].ne("")
-        & work["Is Part Of"].ne("")
-        & work["Resource Class"].str.lower().ne("websites")
-    ].copy()
-
-
-def build_socrata_harvest_run_tally(report_df: pd.DataFrame) -> str:
-    if report_df.empty or "Harvest Run" not in report_df.columns:
-        return "success: 0; error: 0"
-    counts = report_df["Harvest Run"].value_counts()
-    return f"success: {int(counts.get('success', 0))}; error: {int(counts.get('error', 0))}"
 
 
 def socrata_map_to_schema(df: pd.DataFrame) -> pd.DataFrame:
@@ -520,7 +398,7 @@ def socrata_map_resource_fields(resources: pd.Series) -> pd.DataFrame:
             'Alternative Title': resources.apply(lambda d: (d.get('title') or '').strip()),
             'Description':       resources.apply(lambda d: d.get('description', '')),
             'Creator':           resources.apply(get_creator),
-            'Keyword':           resources.apply(lambda d: '|'.join(k.strip() for k in d.get('keyword', []) if isinstance(k, str)).replace(' ', '')),
+            'Keyword':           resources.apply(lambda d: '|'.join(k.strip() for k in d.get('keyword', []) if isinstance(k, str))),
             'Subject':           resources.apply(lambda d: '|'.join(d.get('theme', [])) if isinstance(d.get('theme'), list) else d.get('theme')),
             'Date Issued':       resources.apply(lambda d: (d.get('issued', '') or '').split('T')[0]),
             'Date Modified':     resources.apply(lambda d: (d.get('modified', '') or '').split('T')[0]),

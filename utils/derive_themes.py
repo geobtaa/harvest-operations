@@ -5,7 +5,8 @@ import re
 def derive_themes_from_keywords(df: pd.DataFrame, theme_map: dict) -> pd.DataFrame:
     """
     Derives a 'Theme' by matching keywords from a provided map against
-    the DataFrame's 'Title', 'Keyword', and 'Subject' fields.
+    the DataFrame's 'Title', 'Keyword', and 'Subject' fields. When a row has no
+    'Title' yet, its 'Alternative Title' is used.
 
     Args:
         df (pd.DataFrame): The DataFrame to process.
@@ -39,7 +40,11 @@ def derive_themes_from_keywords(df: pd.DataFrame, theme_map: dict) -> pd.DataFra
 
     def _find_themes_for_row(row):
         # Combine text from Title, Keyword, and Subject for a comprehensive search
-        title_text = str(row.get('Title', ''))
+        # Several harvesters build Title after this step, so use the source title.
+        title = row.get('Title')
+        if pd.isna(title) or not str(title).strip():
+            title = row.get('Alternative Title', '')
+        title_text = str(title)
         keyword_text = str(row.get('Keyword', ''))
         subject_text = str(row.get('Subject', ''))
         search_text = " ".join([title_text, keyword_text, subject_text]).casefold()

@@ -1,0 +1,95 @@
+# Aligning the harvesters
+
+Part of the [improvement plan](../improvement-plan.md).
+
+## Current status
+
+`AGENTS.md` says harvester classes should contain only the template methods. Other
+functions belong in `utils/` or at the end of the file.
+
+| Harvester | Follows the template? | What to change |
+| --- | --- | --- |
+| ArcGIS | Yes | Replace copied functions with the shared versions |
+| CKAN | Yes | Share the report code |
+| Socrata | Yes | Share the report code |
+| uMedia | Yes | Add to the harvester list |
+| PGC | Yes | Add to the harvester list; add a page |
+| OGM Wisconsin | Mostly | Default values are set in the wrong step |
+| PASDA | Partly | Most template steps are empty; the work happens in `write_outputs` |
+| Standalone websites | Partly | A link checker, not a harvester; document it as an exception |
+| HDX | No | Move 7 extra methods; remove its copy of the theme loader |
+| OGM Aardvark | No | Move 12 extra methods; remove its copy of the theme loader |
+| Hyrax | No | Move 20 extra methods; add a page if still used |
+| Chicago Luna | No | Move 23 extra methods; its page still calls it a "skeleton" |
+| OAI | No | Move 59 extra methods; do this one last |
+
+ISGS and PASDA Portal are not listed because they are being
+[deprecated](#deprecated-harvesters).
+
+## Work to do
+
+### 1. Share the copied code
+
+- **Registry and uploads.** 19 ArcGIS functions are copies, or near copies, of
+  functions in `utils/registry_uploads.py` and `utils/harvester_helpers.py`.
+  Switch ArcGIS to the shared versions. Do this before fixing the upload bugs, so
+  each fix is made once.
+- **Harvest reports.** ArcGIS, CKAN, and Socrata each have their own copy of the
+  report code. Combine them in a new `utils/harvest_reports.py`.
+
+### 2. Use one path to run a harvest
+
+`main.py` repeats the pipeline steps for each harvester instead of calling
+`harvest_pipeline()`. A change to the pipeline has to be made in every copy.
+
+Add progress messages to `harvest_pipeline()`, then replace the separate routes
+with one, such as `/jobs/{job_id}/stream`. Each source's special options, such as
+the ArcGIS test run and the uMedia date, become settings passed to that route.
+
+### 3. Move the extra methods
+
+Move them out of the class, one harvester per pull request, from smallest to
+largest: HDX, OGM Aardvark, Hyrax, Chicago Luna, OAI. Compare the output
+files before and after each move; they should match.
+
+### 4. Keep them aligned
+
+Add one test that fails if a harvester class has a method outside the template.
+Then the rule is checked automatically, whoever or whatever writes the code.
+
+## Deprecated harvesters
+
+ISGS and PASDA Portal are kept for reference but will no longer run from the
+dashboard. The PASDA metadata directory harvester (`harvesters/pasda.py`) is the
+active one and stays where it is.
+
+1. Move `isgs.py` and `pasda_portal.py` to `harvesters/deprecated/`, with a short
+   README saying when and why each was retired and how to bring it back.
+2. Move their settings, `config/isgs.yaml` and `config/pasda-portal.yaml`, to
+   `config/deprecated/`. Leave `config/isgs_openindexmap.json` in place; the
+   OpenIndexMaps script uses it.
+3. Remove their pages, their routes in `main.py`, and their entries in
+   `routers/jobs.py`.
+4. Point the dashboard's PASDA link to `pasda-metadata.html`. It currently opens
+   the portal page. The S3 controls are already on both pages, so none are lost.
+5. Remove the dashboard's ISGS link, and check whether any harvest record still
+   uses the `py_isgs` workflow.
+6. Change the default source in `scripts/build_uploads.py`, which is `isgs`.
+7. Update the tests. Keep the PASDA Portal parsing test, pointed at the new folder.
+
+`utils/creator_match.py` and `utils/title_formatter.py` are used only by PASDA
+Portal. Keep them, with a note saying so.
+
+## Later: the largest files
+
+| File | Lines | Suggested split |
+| --- | --- | --- |
+| `dashboard/harvest_task_dashboard.py` | 5,251 | Data, page building, and GitHub issues |
+| `harvesters/pasda.py` | 4,640 | XML parsing, file matching, and registry |
+| `curation/src/curation/mncommons_curation_pipeline.py` | 2,456 | Shared curation steps |
+| `curation/src/curation/arcgis_curation_pipeline.py` | 2,259 | Shared curation steps |
+| `harvesters/oai_qdc.py` | 1,864 | Crosswalk, spatial, and distributions |
+
+The CKAN and Socrata curation pipelines already import shared steps from the
+ArcGIS one. Moving those steps into a neutral file, such as
+`curation/src/curation/common.py`, would make that clearer.

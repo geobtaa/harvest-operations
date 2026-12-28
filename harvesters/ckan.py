@@ -1,7 +1,5 @@
-import os
 import re
 import time
-from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin, urlparse, urlunparse
 
@@ -9,12 +7,8 @@ import pandas as pd
 import requests
 
 from harvesters.base import BaseHarvester
-from scripts.build_uploads import (
-    build_filename_regex,
-    discover_dated_files,
-    most_recent_file_before,
-)
 from utils.distribution_writer import generate_secondary_table
+from utils.harvest_reports import build_harvest_report_run_row, write_harvest_report
 from utils.harvester_helpers import (
     build_updated_harvest_record_rows,
     first_non_empty,
@@ -22,7 +16,13 @@ from utils.harvester_helpers import (
     match_metadata_defaults,
     required_config_path,
 )
-from utils.output_naming import infer_upload_source_prefix
+from utils.portal_review import (
+    apply_moved_endpoints,
+    is_retired_portal,
+    load_portal_decisions,
+    plan_portal_holds,
+    reached_harvest_records,
+)
 from utils.registry_uploads import build_uploads_from_registry
 from utils.temporal_fields import create_date_range, infer_temporal_coverage_from_title
 
@@ -44,6 +44,10 @@ class CkanHarvester(BaseHarvester):
         self.report_output_path = self.config["output_report_csv"]
         self._hub_metadata_lookup = None
         self._harvest_report_rows = []
+        self._portal_decisions = load_portal_decisions(
+            self.config.get("portal_decisions_csv", ""), "ckan"
+        )
+        self._hold_plan = None
         if self.workflow_input_path:
             required_config_path(self.config, "input_csv", "CKAN")
             self.base_url = str(self.config.get("base_url", "")).rstrip("/")
@@ -73,7 +77,21 @@ class CkanHarvester(BaseHarvester):
                 self._hub_metadata_lookup = load_metadata_lookup(self.hub_metadata_path)
 
             workflow_df = pd.read_csv(self.workflow_input_path, dtype=str).fillna("")
-            for harvest_record in workflow_df.to_dict(orient="records"):
+            harvest_records = apply_moved_endpoints(
+                workflow_df.to_dict(orient="records"), self._portal_decisions
+            )
+            for harvest_record in harvest_records:
+                if is_retired_portal(harvest_record, self._portal_decisions):
+                    message = (
+                        f"[CKAN] Skipped {harvest_record.get('Title', '')}: marked as retired. "
+                        "Its records will be unpublished."
+                    )
+                    self._harvest_report_rows.append(
+                        build_harvest_report_run_row(harvest_record, "retired", message, 0)
+                    )
+                    yield message
+                    continue
+
                 hub_defaults = match_metadata_defaults(
                     harvest_record,
                     self._hub_metadata_lookup or {},
@@ -116,7 +134,7 @@ class CkanHarvester(BaseHarvester):
                         f"{site_code or site_title}."
                     )
                     self._harvest_report_rows.append(
-                        build_ckan_harvest_report_run_row(
+                        build_harvest_report_run_row(
                             harvest_record,
                             "success",
                             message,
@@ -124,9 +142,11 @@ class CkanHarvester(BaseHarvester):
                         )
                     )
                 except Exception as exc:
+                    # Records from earlier pages are incomplete, so flatten() drops them.
+                    source["failed"] = True
                     message = f"[CKAN] Error fetching {site_code or site_title}: {exc}"
                     self._harvest_report_rows.append(
-                        build_ckan_harvest_report_run_row(
+                        build_harvest_report_run_row(
                             harvest_record,
                             "error",
                             message,
@@ -171,7 +191,13 @@ class CkanHarvester(BaseHarvester):
                 break
 
     def flatten(self, harvested_records):
-        return [record for record in harvested_records if isinstance(record, dict)]
+        # Fetching must finish first: a later page can mark the whole portal as failed.
+        records = [record for record in harvested_records if isinstance(record, dict)]
+        return [
+            record
+            for record in records
+            if not (record.get("_ckan_source") or {}).get("failed")
+        ]
 
     def build_dataframe(self, flattened_items):
         df = pd.DataFrame(flattened_items)
@@ -255,7 +281,11 @@ class CkanHarvester(BaseHarvester):
         )
 
         if self.workflow_input_path:
-            harvest_record_df = build_updated_harvest_record_rows(self.workflow_input_path, today)
+            harvest_record_df = reached_harvest_records(
+                build_updated_harvest_record_rows(self.workflow_input_path, today),
+                self._harvest_report_rows,
+                self._portal_decisions,
+            )
             if not harvest_record_df.empty:
                 df = pd.concat([df, harvest_record_df], ignore_index=True)
 
@@ -270,32 +300,38 @@ class CkanHarvester(BaseHarvester):
     def write_outputs(self, primary_df, distributions_df=None):
         distributions_df = generate_secondary_table(primary_df.copy(), self.distribution_types)
         results = super().write_outputs(primary_df, distributions_df)
-        report_path = write_ckan_harvest_report(
+        self._hold_plan = plan_portal_holds(
             self._harvest_report_rows,
             results["primary_csv"],
-            self.config["output_primary_csv"],
-            self.report_output_path,
+            self.config["primary_registry_csv"],
+            self._portal_decisions,
+            self.config.get("portal_decisions_csv", ""),
+            check_unlisted=bool(self.config.get("build_uploads")),
         )
-        results["report_csv"] = report_path
+        results["report_csv"] = write_harvest_report(
+            self._harvest_report_rows,
+            results["primary_csv"],
+            self.config["primary_registry_csv"],
+            self.report_output_path,
+            source_label="CKAN",
+            hold_plan=self._hold_plan,
+        )
         return results
 
     def build_uploads(self, results: dict) -> dict | None:
         if self.config.get("use_registry", True):
-            return build_ckan_uploads_from_registry(results, self.config)
+            return build_uploads_from_registry(
+                results,
+                self.config,
+                source_label="CKAN",
+                default_source="ckan",
+                retired_resource_class="Datasets",
+                hold_plan=self._hold_plan,
+            )
         return super().build_uploads(results)
 
 
 # Custom functions for this harvester
-
-
-def build_ckan_uploads_from_registry(results: dict, config: dict) -> dict | None:
-    return build_uploads_from_registry(
-        results,
-        config,
-        source_label="CKAN",
-        default_source="ckan",
-        retired_resource_class="Datasets",
-    )
 
 
 def ckan_map_to_schema(df: pd.DataFrame, config: dict, base_url: str) -> pd.DataFrame:
@@ -700,156 +736,3 @@ def ckan_source_site_title(row: pd.Series, fallback: str = "") -> str:
     return first_non_empty(source.get("site_title", ""), ckan_source_value(row, "Title", ""), fallback)
 
 
-def build_ckan_harvest_report_run_row(
-    harvest_record: dict,
-    status: str,
-    message: str,
-    total_found: int,
-) -> dict:
-    return {
-        "Code": first_non_empty(harvest_record.get("Code", ""), harvest_record.get("ID", "")),
-        "Title": harvest_record.get("Title", ""),
-        "Identifier": harvest_record.get("Identifier", ""),
-        "Harvest Run": status,
-        "Harvest Message": message,
-        "Total Records Found": total_found,
-    }
-
-
-def write_ckan_harvest_report(
-    report_rows: list[dict],
-    current_primary_csv: str,
-    configured_primary_csv: str,
-    configured_report_csv: str,
-) -> str:
-    today = time.strftime("%Y-%m-%d")
-    configured_report_path = Path(configured_report_csv)
-    report_dir = (
-        configured_report_path.parent
-        if configured_report_path.parent != Path(".")
-        else Path("reports/ckan")
-    )
-    report_path = report_dir / f"{today}_{configured_report_path.name}"
-    report_df = build_ckan_harvest_report_dataframe(
-        report_rows,
-        Path(current_primary_csv),
-        configured_primary_csv,
-    )
-    os.makedirs(report_path.parent, exist_ok=True)
-    report_df.to_csv(report_path, index=False, encoding="utf-8")
-    print(f"[CKAN] Wrote harvest report: {report_path}")
-    return str(report_path)
-
-
-def build_ckan_harvest_report_dataframe(
-    report_rows: list[dict],
-    current_primary_path: Path,
-    configured_primary_csv: str,
-) -> pd.DataFrame:
-    current_df = load_ckan_report_primary(current_primary_path)
-    previous_df = load_previous_ckan_primary_for_report(current_primary_path, configured_primary_csv)
-    counts_by_code = build_ckan_report_counts_by_code(current_df, previous_df)
-
-    rows = []
-    for report_row in report_rows:
-        code = str(report_row.get("Code", "")).strip()
-        counts = counts_by_code.get(code, {})
-        rows.append(
-            {
-                **report_row,
-                "Total Records Found": int(report_row.get("Total Records Found", 0)),
-                "New Records": int(counts.get("new", 0)),
-                "Unpublished Records": int(counts.get("unpublished", 0)),
-            }
-        )
-
-    report_df = pd.DataFrame(
-        rows,
-        columns=[
-            "Code",
-            "Title",
-            "Identifier",
-            "Harvest Run",
-            "Harvest Message",
-            "Total Records Found",
-            "New Records",
-            "Unpublished Records",
-        ],
-    )
-
-    total_row = {
-        "Code": "TOTAL",
-        "Title": "",
-        "Identifier": "",
-        "Harvest Run": build_ckan_harvest_run_tally(report_df),
-        "Harvest Message": "",
-        "Total Records Found": int(report_df["Total Records Found"].sum()) if not report_df.empty else 0,
-        "New Records": int(report_df["New Records"].sum()) if not report_df.empty else 0,
-        "Unpublished Records": int(report_df["Unpublished Records"].sum()) if not report_df.empty else 0,
-    }
-    return pd.concat([report_df, pd.DataFrame([total_row])], ignore_index=True)
-
-
-def load_ckan_report_primary(path: Path) -> pd.DataFrame:
-    if not path.exists():
-        return pd.DataFrame()
-    return pd.read_csv(path, dtype=str, keep_default_na=False).fillna("")
-
-
-def load_previous_ckan_primary_for_report(
-    current_primary_path: Path,
-    configured_primary_csv: str,
-) -> pd.DataFrame:
-    outputs_dir = current_primary_path.resolve().parent
-    source = infer_upload_source_prefix(configured_primary_csv)
-    candidates = discover_dated_files(outputs_dir, build_filename_regex(source, "primary"))
-    previous = most_recent_file_before(candidates, current_primary_path)
-    if previous is None:
-        return pd.DataFrame()
-    return load_ckan_report_primary(previous[1])
-
-
-def build_ckan_report_counts_by_code(
-    current_df: pd.DataFrame,
-    previous_df: pd.DataFrame,
-) -> dict[str, dict[str, int]]:
-    current_records = ckan_report_dataset_rows(current_df)
-    previous_records = ckan_report_dataset_rows(previous_df)
-    counts: dict[str, dict[str, int]] = {}
-
-    current_ids = set(current_records["ID"]) if "ID" in current_records.columns else set()
-    previous_ids = set(previous_records["ID"]) if "ID" in previous_records.columns else set()
-
-    new_records = current_records[current_records["ID"].isin(current_ids - previous_ids)]
-    unpublished_records = previous_records[previous_records["ID"].isin(previous_ids - current_ids)]
-
-    for code, count in new_records.groupby("__parent_code").size().items():
-        counts.setdefault(str(code), {})["new"] = int(count)
-    for code, count in unpublished_records.groupby("__parent_code").size().items():
-        counts.setdefault(str(code), {})["unpublished"] = int(count)
-    return counts
-
-
-def ckan_report_dataset_rows(df: pd.DataFrame) -> pd.DataFrame:
-    if df.empty or "ID" not in df.columns:
-        return pd.DataFrame(columns=["ID", "__parent_code"])
-    work = df.copy()
-    for column in ["ID", "Code", "Is Part Of", "Resource Class"]:
-        if column not in work.columns:
-            work[column] = ""
-        work[column] = work[column].astype(str).str.strip()
-    work["__parent_code"] = work["Code"].where(work["Code"].ne(""), work["Is Part Of"])
-    return work[
-        work["ID"].ne("")
-        & ~work["ID"].str.startswith("harvest_")
-        & work["__parent_code"].ne("")
-        & work["Resource Class"].str.lower().ne("websites")
-        & work["Resource Class"].str.lower().ne("series")
-    ].copy()
-
-
-def build_ckan_harvest_run_tally(report_df: pd.DataFrame) -> str:
-    if report_df.empty or "Harvest Run" not in report_df.columns:
-        return "success: 0; error: 0"
-    counts = report_df["Harvest Run"].value_counts()
-    return f"success: {int(counts.get('success', 0))}; error: {int(counts.get('error', 0))}"
