@@ -42,7 +42,7 @@
 
   let reviewPortals = [];
   const decisionLabels = {
-    temporary: "Still temporary",
+    temporary: "Remind me in 30 days",
     moved: "Moved",
     retired: "Retired",
     accept_drop: "Drop is correct",
@@ -163,7 +163,9 @@
           new_endpoint_url: newUrl,
         }),
       },
-      `${name}: ${decisionLabels[decision]}. This applies at the next harvest.`
+      decision === "temporary"
+        ? `${name}: hidden from review for 30 days. Its records stay published.`
+        : `${name}: ${decisionLabels[decision]}. This applies at the next harvest.`
     );
   }
 

@@ -268,7 +268,9 @@ choices in `portal_decisions.csv`, where the `Source` column names the harvester
 The Standalone Websites check is a separate process and does not use this file. Commit that file
 so both computers use the same decisions.
 
-- **Still temporary:** keep the records and hide the portal from review for 30 days.
+- **Remind me in 30 days:** keep the records published and hide the portal from the
+  review list for 30 days. Each harvest still tries it. If the problem is still there
+  after 30 days, it is listed again. (Saved as `temporary` in the file.)
 - **Moved:** harvest from the new address. The corrected Endpoint URL is included in
   the next successful upload.
 - **Retired:** skip the portal and unpublish its records at the next harvest.
