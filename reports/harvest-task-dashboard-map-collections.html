@@ -1,360 +1,685 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Map Collections</title>
   <style>
-    :root {
-      color-scheme: light;
-      --ink: #17324d;
-      --muted: #5b6b7d;
-      --line: #d7e1ec;
-      --panel: #ffffff;
-      --panel-soft: #f6f9fc;
-      --bg: #eef3f8;
-      --accent: #1f6fb2;
-      --reviews: #0f766e;
-      --reviews-soft: #d8f3ee;
-      --due: #b42318;
-      --due-soft: #fee4e2;
-      --scheduled: #b76e00;
-      --scheduled-soft: #fff1d6;
-      --no-schedule: #667085;
-      --no-schedule-soft: #edf1f5;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 1.5rem auto; max-width: 1100px; padding: 0 1rem 2.5rem; font-family: "Segoe UI", sans-serif; line-height: 1.35; color: var(--ink); }
-    h1, h2, p { margin-top: 0; }
-    a { color: var(--accent); }
-    .restricted-login-glyph { display: inline-block; margin-left: 0.25rem; font-size: 0.86em; vertical-align: text-top; }
-    .muted { color: var(--muted); }
-    code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }
-    .source-box, .periodicity-section { border: 1px solid var(--line); border-radius: 16px; }
-    .source-box { padding: 1rem; margin: 1rem 0 1.4rem; }
-    .source-box ul { margin: 0.5rem 0 0; padding-left: 1.15rem; }
-    .periodicity-section { overflow: hidden; margin-top: 1rem; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--line); }
-    .section-meta { color: var(--muted); font-size: 0.82rem; }
-    .toc-box { padding: 1rem; margin: 1rem 0 1.4rem; border: 1px solid var(--line); border-radius: 16px; }
-    .toc-box ul { columns: 2; column-gap: 2rem; margin: 0.75rem 0 0; padding-left: 1.15rem; }
-    .toc-box li { break-inside: avoid; margin-bottom: 0.35rem; }
-    .header-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin: 1rem 0 1.2rem; }
-    .record-list { display: grid; gap: 0; }
-    .record-item { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr); gap: 1rem; padding: 0.85rem 1rem; border-top: 1px solid var(--line); }
-    .record-item:first-child { border-top: none; }
-    .task-name { font-weight: 700; margin-bottom: 0.2rem; }
-    .task-meta, .timing-meta { color: var(--muted); font-size: 0.82rem; margin-top: 0.18rem; }
-    .task-meta code, .timing-meta code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }
-    .record-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
-    .action-link { display: inline-flex; align-items: center; padding: 0.34rem 0.62rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: var(--accent); font-size: 0.84rem; font-weight: 600; }
-    .action-link:hover { border-color: var(--accent); }
-    .date-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; font-weight: 700; }
-    .status-pill { display: inline-flex; align-items: center; padding: 0.18rem 0.55rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-    .status-pill--reviews { color: var(--reviews); }
-    .status-pill--due { color: var(--due); }
-    .status-pill--scheduled { color: var(--scheduled); }
-    .status-pill--no-schedule { color: var(--no-schedule); }
-    @media (max-width: 760px) { body { padding: 0 0.7rem 2rem; } .toc-box ul { columns: 1; } .record-item { grid-template-columns: 1fr; gap: 0.45rem; } .section-header { align-items: flex-start; flex-direction: column; } }
+/* Shared styles for the harvester pages. */
+:root {
+  color-scheme: light;
+  --ink: #17324d;
+  --muted: #5f6f82;
+  --link: #3d6d8d;
+  --line: #d7e1ec;
+  --success: #4c6f56;
+  --danger: #a34434;
+  --border-green: #abc7ae;
+  --border-orange: #e0b08b;
+}
+* { box-sizing: border-box; }
+body {
+  max-width: 1140px;
+  margin: 1rem auto;
+  padding: 0 1rem 2rem;
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+}
+a { color: var(--link); }
+h1 { margin: 0.6rem 0 0.3rem; }
+h2 { margin: 0 0 0.6rem; font-size: 1.2rem; }
+code { overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+
+.lede { margin: 0; color: var(--muted); font-size: 1.05rem; }
+.page-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.6rem 0 0; }
+.panel { margin-top: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--line); }
+.panel--run { border: 4px solid var(--border-green); }
+.panel ul, .panel ol { margin: 0; padding-left: 1.3rem; }
+.panel li { margin: 0.3rem 0; }
+.panel summary { cursor: pointer; font-weight: 700; }
+
+button {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--success);
+  border-radius: 999px;
+  background: #dff0df;
+  color: #1d1d1d;
+  cursor: pointer;
+  font: inherit;
+}
+button:hover { border-color: var(--ink); }
+button:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.run-status {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f7f9fb;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.run-status[data-state="running"] { border-color: var(--border-orange); background: #fff7e8; color: #7a4a20; }
+.run-status[data-state="success"] { border-color: var(--border-green); background: #edf7ef; color: #315f3e; }
+.run-status[data-state="error"] { border-color: var(--danger); background: #fff0ed; color: #8b3d31; }
+.run-log {
+  height: 20rem;
+  margin: 1rem 0 0;
+  padding: 0.8rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: #f7f9fb;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-log .log-error { color: #8b3d31; font-weight: 700; }
+.run-results { margin-top: 1rem; }
+.run-results h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+.result-counts { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 0.8rem; }
+.result-counts div { padding: 0.4rem 0.8rem; border: 1px solid var(--line); }
+.result-counts dt { color: var(--muted); font-size: 0.85rem; }
+.result-counts dd { margin: 0; font-size: 1.3rem; font-weight: 700; }
+
+fieldset { margin: 0 0 1rem; padding: 0.8rem 1rem; border: 1px solid var(--line); }
+legend { font-weight: 700; }
+.option-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
+fieldset .option-grid { margin: 0.6rem 0 0; }
+.run-form label, .fields label { display: block; }
+.run-form input:not([type="checkbox"]), .run-form select, .fields input, .fields select {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  margin-top: 0.2rem;
+  padding: 0.45rem;
+  border: 1px solid #a9b8c7;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.run-form .check-option { margin: 0 0 1rem; }
+
+/* The settings editor on the OAI-PMH page */
+.library-choices { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+.library-choices select { max-width: none; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 1rem; margin: 0 0 1rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.warning { padding: 0.5rem 0.8rem; border-left: 6px solid #d9b44a; background: #fdf6e0; }
+.panel details { margin-top: 1rem; }
+.panel summary + * { margin-top: 0.8rem; }
+.panel .steps { padding: 0; }
+.panel .steps > li { margin: 0; padding: 0.7rem 0 0.7rem 2.6rem; }
+.steps .run-log { height: auto; max-height: 20rem; }
+.fields label + button { margin-top: 0.6rem; }
+.steps h3 { margin: 0; font-size: 1rem; }
+.steps p { margin: 0 0 0.5rem; }
+.yaml-editor {
+  display: block;
+  width: 100%;
+  min-height: 26rem;
+  margin: 0.6rem 0;
+  padding: 0.7rem;
+  border: 1px solid #a9b8c7;
+  font: 0.88rem/1.4 ui-monospace, Menlo, monospace;
+  resize: vertical;
+  tab-size: 2;
+}
+
+/* Home page, and the harvester list that it opens */
+.home p { margin: 0 0 0.5rem; }
+.muted { color: var(--muted); }
+.home-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+.home-header h1 { margin: 0; font-size: 1.7rem; }
+.priorities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.2rem;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.9rem;
+  border-left: 6px solid #d9b44a;
+  background: #fdf6e0;
+  font-size: 0.92rem;
+}
+.priorities > a { font-weight: 700; }
+.home-columns { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(18rem, 1fr); gap: 0 1rem; align-items: start; }
+
+.card { --edge: var(--line); --tint: #f7f9fb; margin-top: 0.9rem; padding: 0 1rem 0.7rem; border: 2px solid var(--edge); }
+.card--green { --edge: #8fb996; --tint: #e3f1e5; }
+.card--blue { --edge: #8db4cc; --tint: #e1eef6; }
+.card--orange { --edge: #e0a878; --tint: #fdeee0; }
+.card--purple { --edge: #b99fc9; --tint: #f1e8f6; }
+.card h2 { margin: 0 -1rem 0.7rem; padding: 0.4rem 1rem; background: var(--tint); font-size: 1.1rem; }
+.card-button {
+  display: block;
+  margin-bottom: 0.7rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.card-button:hover { border-color: var(--ink); }
+.card h3 { margin: 0 0 0.2rem; font-size: 1rem; }
+.card ul { margin: 0 0 0.5rem; padding-left: 1.2rem; }
+.card .page-links { margin: 0.4rem 0 0; }
+main.card { padding-top: 0.8rem; }
+
+.task { margin-bottom: 0.4rem; }
+.task button { padding: 0.35rem 1rem; }
+.task-error { margin: 0.4rem 0 0; color: var(--danger); font-weight: 700; }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps > li {
+  position: relative;
+  padding: 0.55rem 0 0.3rem 2.6rem;
+  border-top: 1px solid var(--line);
+  counter-increment: step;
+}
+.steps > li:first-child { padding-top: 0; border-top: 0; }
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--success);
+  color: #fff;
+  font-weight: 700;
+}
+.card .harvester-links { padding: 0; list-style: none; }
+.harvester-links li { display: flex; flex-wrap: wrap; gap: 0 0.6rem; padding: 0.1rem 0; }
+.harvester-links .muted { margin-left: auto; font-size: 0.88rem; }
+.harvester-links .pill { align-self: center; font-size: 0.78rem; }
+.pill {
+  display: inline-block;
+  padding: 0.05rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: #f7f9fb;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.pill--success, .pill--complete { background: #edf7ef; color: #315f3e; }
+.pill--warning, .pill--waiting { background: #fff7e8; color: #7a4a20; }
+.pill--active, .pill--planned { background: #e6eff8; color: #24557c; }
+.harvesters { width: 100%; border-collapse: collapse; }
+.harvesters th, .harvesters td { padding: 0.45rem 0.6rem; border-top: 1px solid var(--line); text-align: left; }
+.harvesters thead th { border-top: 0; color: var(--muted); font-size: 0.85rem; }
+.harvesters tbody th { background: #f7f9fb; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.8rem 1.2rem; }
+.columns .page-links { gap: 0.2rem 0.9rem; }
+@media (max-width: 760px) {
+  .home-columns, .library-choices { grid-template-columns: minmax(0, 1fr); }
+  .harvesters thead { display: none; }
+  .harvesters tr, .harvesters td, .harvesters th { display: block; }
+  .harvesters tr { padding: 0.4rem 0; border-top: 1px solid var(--line); }
+  .harvesters td { border: 0; padding: 0.1rem 0.6rem; }
+}
+
+/* Extra styles for the pages saved in reports/, which carry a copy of this and dashboard.css. */
+.detail { color: var(--muted); font-size: 0.88rem; }
+.jump-links {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.jump-links a {
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.jump-links a:hover { border-color: var(--ink); }
+.jump-links .jump-group { background: #e1eef6; font-weight: 700; }
+.institution-index { margin: 1rem 0; }
+.institution-index h2 { margin: 0.9rem 0 0.2rem; font-size: 1rem; }
+.institution-index ul { columns: 3 17rem; column-gap: 2rem; margin: 0; padding: 0; list-style: none; }
+.institution-index li { break-inside: avoid; padding: 0.15rem 0; }
+[id^="triage-"] { scroll-margin-top: 4rem; }
+section[id^="triage-"] > section { margin-bottom: 1.4rem; }
+
+.records { table-layout: fixed; line-height: 1.35; }
+.records th, .records td { vertical-align: top; }
+.records thead th:nth-child(1) { width: 34%; }
+.records thead th:nth-child(2) { width: 25%; }
+.records thead th:nth-child(4) { width: 9.5rem; }
+.records--todo thead th:nth-child(1) { width: 28%; }
+.records--todo thead th:nth-child(2) { width: auto; }
+.records--todo thead th:nth-child(3) { width: 11rem; }
+.records--todo thead th:nth-child(4) { width: 13rem; }
+.records--list thead th:nth-child(1) { width: auto; }
+.records--list thead th:nth-child(n+2) { width: 9.5rem; }
+.records--list tbody { scroll-margin-top: 1rem; }
+.records--actions thead th:nth-child(1) { width: 7rem; }
+.records--actions thead th:nth-child(2) { width: 7.5rem; }
+.records--actions thead th:nth-child(3) { width: auto; }
+.records--actions thead th:nth-child(4) { width: 27%; }
+.action { padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.85rem; font-weight: 700; text-transform: capitalize; }
+.action--harvest { background: #fdeee0; color: #7a4a20; }
+.action--review { background: #e3f1e5; color: #315f3e; }
+.action--ingest { background: #e1eef6; color: #24557c; }
+.action--other { background: #f1e8f6; color: #63427a; }
+.month-index { width: 100%; margin: 1rem 0; border-collapse: collapse; table-layout: fixed; font-size: 0.92rem; text-align: center; }
+.month-index th, .month-index td { padding: 0; border: 1px solid var(--line); }
+.month-index abbr { text-decoration: none; }
+.month-index a { display: block; background: #f1e8f6; }
+.records--report thead th:nth-child(1) { width: auto; }
+.records--report thead th:nth-child(n+2), .records--reports thead th:nth-child(n) { width: 7.5rem; }
+.records--reports thead th:last-child { width: auto; }
+.records .number { text-align: right; }
+.error-message { margin-top: 0.2rem; color: var(--danger); font-size: 0.88rem; }
+.report-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.6rem; margin: 1rem 0; }
+.report-totals div { padding: 0.5rem 0.8rem; background: #e1eef6; }
+.report-totals .report-totals--errors { background: #f9e4e0; }
+.report-totals dt { color: var(--muted); font-size: 0.88rem; }
+.report-totals dd { margin: 0; font-size: 1.3rem; font-weight: 700; }
+.issue-links a { display: block; margin-bottom: 0.4rem; }
+.records td { overflow-wrap: anywhere; }
+.records .note { white-space: pre-wrap; }
+.timing { font-weight: 700; }
+.timing--due { color: var(--danger); }
+.timing--upcoming { color: #7a4a20; }
+.record-button {
+  display: inline-block;
+  padding: 0.2rem 0.9rem;
+  border: 1px solid var(--success);
+  border-radius: 999px;
+  background: #dff0df;
+  color: #1d1d1d;
+  text-decoration: none;
+}
+.record-button:hover { border-color: var(--ink); }
+
+.triage-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0 1rem; align-items: start; }
+.workload { display: flex; font-weight: 700; text-align: center; }
+.workload div { min-width: 2rem; padding: 0.4rem 0; }
+.workload--due { background: var(--danger); color: #fff; }
+.workload--soon { background: #e0a878; color: var(--ink); }
+.workload--next { background: #fdeee0; color: var(--ink); }
+.workload--current { background: var(--success); color: #fff; }
+.card .workload-key { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 1rem; margin-top: 0.7rem; padding: 0; list-style: none; }
+.workload-key span { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; border: 1px solid var(--line); }
+.tag-help { --edge: #d9b44a; --tint: #fdf6e0; }
+.tag-help dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.9rem; margin: 0; font-size: 0.92rem; }
+.tag-help dd { margin: 0; }
+@media (max-width: 760px) {
+  .triage-top, .tag-help dl { grid-template-columns: minmax(0, 1fr); }
+  .tag-help dd { margin-bottom: 0.4rem; }
+  .jump-links { position: static; }
+  .month-index { font-size: 0.7rem; }
+  .month-index td a { padding: 0.25rem 0; }
+  .records .note:empty { display: none; }
+  .records .number { text-align: left; }
+  .records td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+}
+
   </style>
 </head>
-<body>
-  <h1>Map Collections</h1>
-  <p class="muted">This view lists harvest records whose Subject includes Maps, grouped by institution code prefix, with unmatched codes collected under Other. Geoportal item counts are loaded from the development metadata API facet.</p>
-  <nav class="toc-box" aria-labelledby="institution-toc-heading">
-    <h2 id="institution-toc-heading">Table of Contents</h2>
-    <p class="muted">Jump directly to an institution section.</p>
-    <ul>
-      <li><a href="#indiana-university">Indiana University</a></li>
-      <li><a href="#university-of-illinois-urbana-campaign">University of Illinois Urbana-Campaign</a></li>
-      <li><a href="#university-of-iowa">University of Iowa</a></li>
-      <li><a href="#university-of-maryland">University of Maryland</a></li>
-      <li><a href="#university-of-minnesota">University of Minnesota</a></li>
-      <li><a href="#michigan-state-university">Michigan State University</a></li>
-      <li><a href="#university-of-michigan">University of Michigan</a></li>
-      <li><a href="#pennsylvania-state-university">Pennsylvania State University</a></li>
-      <li><a href="#purdue-university">Purdue University</a></li>
-      <li><a href="#university-of-wisconsin-madison">University of Wisconsin-Madison</a></li>
-      <li><a href="#the-ohio-state-university">The Ohio State University</a></li>
-      <li><a href="#university-of-chicago">University of Chicago</a></li>
-      <li><a href="#university-of-nebraska-lincoln">University of Nebraska-Lincoln</a></li>
-      <li><a href="#rutgers-university">Rutgers University</a></li>
-      <li><a href="#northwestern-university">Northwestern University</a></li>
-      <li><a href="#university-of-washington">University of Washington</a></li>
-      <li><a href="#university-of-oregon">University of Oregon</a></li>
-      <li><a href="#licensed-database">Licensed database</a></li>
-    </ul>
-  </nav>
-  <section class="periodicity-section" id="indiana-university">
-    <div class="section-header">
-      <h2>Indiana University</h2>
-      <div class="section-meta">2 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Indiana University Digital Collections</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_01d-00/edit" target="_blank" rel="noreferrer"><code>harvest_01d-00</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/01d-00" target="_blank" rel="noreferrer"><code>01d-00</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=01d-00" target="_blank" rel="noreferrer"><code>01d-00</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 5371</div><div class="timing-meta">Last harvested: 2025-08-06</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Indiana Sanborn Maps</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_01d-05/edit" target="_blank" rel="noreferrer"><code>harvest_01d-05</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/01d-05" target="_blank" rel="noreferrer"><code>01d-05</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=01d-05" target="_blank" rel="noreferrer"><code>01d-05</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 10086</div><div class="timing-meta">Last harvested: 2026-11-05</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-illinois-urbana-campaign">
-    <div class="section-header">
-      <h2>University of Illinois Urbana-Campaign</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Digital Collections at the University of Illinois at Urbana-Champaign Library</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_02d-01/edit" target="_blank" rel="noreferrer"><code>harvest_02d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/02d-01" target="_blank" rel="noreferrer"><code>02d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=02d-01" target="_blank" rel="noreferrer"><code>02d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 710</div><div class="timing-meta">Last harvested: 2026-07-15</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-iowa">
-    <div class="section-header">
-      <h2>University of Iowa</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">University of Iowa Digital Library: Atlases and Maps</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_03d-01/edit" target="_blank" rel="noreferrer"><code>harvest_03d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/03d-01" target="_blank" rel="noreferrer"><code>03d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=03d-01" target="_blank" rel="noreferrer"><code>03d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 3467</div><div class="timing-meta">Last harvested: 2026-04-15</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-maryland">
-    <div class="section-header">
-      <h2>University of Maryland</h2>
-      <div class="section-meta">2 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">University of Maryland Digital Collections</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_04d-01/edit" target="_blank" rel="noreferrer"><code>harvest_04d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/04d-01" target="_blank" rel="noreferrer"><code>04d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04d-01" target="_blank" rel="noreferrer"><code>04d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 60</div><div class="timing-meta">Last harvested: 2026-10-17</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">University of Maryland: U.S. Government Information, Maps, &amp; GIS Services</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_04d-02/edit" target="_blank" rel="noreferrer"><code>harvest_04d-02</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/04d-02" target="_blank" rel="noreferrer"><code>04d-02</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04d-02" target="_blank" rel="noreferrer"><code>04d-02</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 233</div><div class="timing-meta">Last harvested: 2026-06-25</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-minnesota">
-    <div class="section-header">
-      <h2>University of Minnesota</h2>
-      <div class="section-meta">5 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">General Land Office Township Plats: Minnesota</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_05a-03/edit" target="_blank" rel="noreferrer"><code>harvest_05a-03</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/05a-03" target="_blank" rel="noreferrer"><code>05a-03</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05a-03" target="_blank" rel="noreferrer"><code>05a-03</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 3407</div><div class="timing-meta">Last harvested: 2026-04-25</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">UMedia: University of Minnesota CSVs</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_05d-01_csv/edit" target="_blank" rel="noreferrer"><code>harvest_05d-01_csv</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/05d-01" target="_blank" rel="noreferrer"><code>05d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05d-01" target="_blank" rel="noreferrer"><code>05d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 5237</div><div class="timing-meta">Last harvested: 2026-03-15</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">UMedia: University of Minnesota python harvest</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_05d-01_py/edit" target="_blank" rel="noreferrer"><code>harvest_05d-01_py</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/05d-01" target="_blank" rel="noreferrer"><code>05d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05d-01" target="_blank" rel="noreferrer"><code>05d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 5237</div><div class="timing-meta">Last harvested: 2026-11-11</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Minnesota Geological Survey County Atlas Series</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_05d-04/edit" target="_blank" rel="noreferrer"><code>harvest_05d-04</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/05d-04" target="_blank" rel="noreferrer"><code>05d-04</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05d-04" target="_blank" rel="noreferrer"><code>05d-04</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 62</div><div class="timing-meta">Last harvested: 2026-10-17</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">MN Digital Library CSV submissions</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_05d-13_csv/edit" target="_blank" rel="noreferrer"><code>harvest_05d-13_csv</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/05d-13" target="_blank" rel="noreferrer"><code>05d-13</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05d-13" target="_blank" rel="noreferrer"><code>05d-13</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 1352</div><div class="timing-meta">Last harvested: 2026-11-09</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="michigan-state-university">
-    <div class="section-header">
-      <h2>Michigan State University</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Michigan State University Libraries Maps</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_06d-01/edit" target="_blank" rel="noreferrer"><code>harvest_06d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/06d-01" target="_blank" rel="noreferrer"><code>06d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=06d-01" target="_blank" rel="noreferrer"><code>06d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 1166</div><div class="timing-meta">Last harvested: 2026-06-15</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-michigan">
-    <div class="section-header">
-      <h2>University of Michigan</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Clark Library Scanned Maps</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_07d-01/edit" target="_blank" rel="noreferrer"><code>harvest_07d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/07d-01" target="_blank" rel="noreferrer"><code>07d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=07d-01" target="_blank" rel="noreferrer"><code>07d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 1333</div><div class="timing-meta">Last harvested: 2026-09-07</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="pennsylvania-state-university">
-    <div class="section-header">
-      <h2>Pennsylvania State University</h2>
-      <div class="section-meta">3 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Donald W. Hamer Center for Maps and Geospatial Information Digital Map Drawer of Penn State Rare Maps</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_08d-01/edit" target="_blank" rel="noreferrer"><code>harvest_08d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/08d-01" target="_blank" rel="noreferrer"><code>08d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=08d-01" target="_blank" rel="noreferrer"><code>08d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 390</div><div class="timing-meta">Last harvested: 2021-04-27</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Sanborn Maps: Pennsylvania, 1884-1938</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_08d-02/edit" target="_blank" rel="noreferrer"><code>harvest_08d-02</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/08d-02" target="_blank" rel="noreferrer"><code>08d-02</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=08d-02" target="_blank" rel="noreferrer"><code>08d-02</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 2082</div><div class="timing-meta">Last harvested: 2026-08-16</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Bituminous coal mine maps of Pennsylvania</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_08d-03/edit" target="_blank" rel="noreferrer"><code>harvest_08d-03</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/08d-03" target="_blank" rel="noreferrer"><code>08d-03</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=08d-03" target="_blank" rel="noreferrer"><code>08d-03</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 1165</div><div class="timing-meta">Last harvested: 2023-09-01</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="purdue-university">
-    <div class="section-header">
-      <h2>Purdue University</h2>
-      <div class="section-meta">2 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Wabash River Historical Maps and Imagery</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_09d-01/edit" target="_blank" rel="noreferrer"><code>harvest_09d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/09d-01" target="_blank" rel="noreferrer"><code>09d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=09d-01" target="_blank" rel="noreferrer"><code>09d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 51</div><div class="timing-meta">Last harvested: 2026-06-14</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Purdue Campus Maps: West Lafayette, Indiana, 1890-2014</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_09d-02/edit" target="_blank" rel="noreferrer"><code>harvest_09d-02</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/09d-02" target="_blank" rel="noreferrer"><code>09d-02</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=09d-02" target="_blank" rel="noreferrer"><code>09d-02</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 65</div><div class="timing-meta">Last harvested: 2026-06-14</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-wisconsin-madison">
-    <div class="section-header">
-      <h2>University of Wisconsin-Madison</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Wisconsin Public Land Survey Records</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_10d-07/edit" target="_blank" rel="noreferrer"><code>harvest_10d-07</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/10d-07" target="_blank" rel="noreferrer"><code>10d-07</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=10d-07" target="_blank" rel="noreferrer"><code>10d-07</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 2518</div><div class="timing-meta">Last harvested: 2026-08-13</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="the-ohio-state-university">
-    <div class="section-header">
-      <h2>The Ohio State University</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Geology Library and Map Room: The Ohio State University</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_11d-02/edit" target="_blank" rel="noreferrer"><code>harvest_11d-02</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/11d-02" target="_blank" rel="noreferrer"><code>11d-02</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=11d-02" target="_blank" rel="noreferrer"><code>11d-02</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 256</div><div class="timing-meta">Last harvested: 2026-07-30</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-chicago">
-    <div class="section-header">
-      <h2>University of Chicago</h2>
-      <div class="section-meta">3 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Social Scientists Map Chicago Collection</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12d-01/edit" target="_blank" rel="noreferrer"><code>harvest_12d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/12d-01" target="_blank" rel="noreferrer"><code>12d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12d-01" target="_blank" rel="noreferrer"><code>12d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 46</div><div class="timing-meta">Last harvested: 2026-08-05</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Early Modern Maps of the Americas</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12d-02/edit" target="_blank" rel="noreferrer"><code>harvest_12d-02</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <code>None</code></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12d-02" target="_blank" rel="noreferrer"><code>12d-02</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 22</div><div class="timing-meta">Last harvested: 2026-08-05</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Center for Ancient Middle Eastern Landscapes, Institute for the Study of Ancient Cultures, University of Chicago</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12d-04/edit" target="_blank" rel="noreferrer"><code>harvest_12d-04</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/12d-04" target="_blank" rel="noreferrer"><code>12d-04</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12d-04" target="_blank" rel="noreferrer"><code>12d-04</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 8793</div><div class="timing-meta">Last harvested: 2024-01-01</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-nebraska-lincoln">
-    <div class="section-header">
-      <h2>University of Nebraska-Lincoln</h2>
-      <div class="section-meta">2 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">DigitalCommons@University of Nebraska-Lincoln</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_13d-01/edit" target="_blank" rel="noreferrer"><code>harvest_13d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/13d-01" target="_blank" rel="noreferrer"><code>13d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=13d-01" target="_blank" rel="noreferrer"><code>13d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 21</div><div class="timing-meta">Last harvested: 2025-09-19</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Image and Multimedia Collections at the University of Nebraska-Lincoln</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_13d-02/edit" target="_blank" rel="noreferrer"><code>harvest_13d-02</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/13d-02" target="_blank" rel="noreferrer"><code>13d-02</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=13d-02" target="_blank" rel="noreferrer"><code>13d-02</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 410</div><div class="timing-meta">Last harvested: 2021-05-25</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="rutgers-university">
-    <div class="section-header">
-      <h2>Rutgers University</h2>
-      <div class="section-meta">2 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">New Jersey Farmland Preservation Program Maps</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_14a-03/edit" target="_blank" rel="noreferrer"><code>harvest_14a-03</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/14a-03" target="_blank" rel="noreferrer"><code>14a-03</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=14a-03" target="_blank" rel="noreferrer"><code>14a-03</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 23</div><div class="timing-meta">Last harvested: 2026-11-05</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Maps of New Jersey</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_14d-01/edit" target="_blank" rel="noreferrer"><code>harvest_14d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/14d-01" target="_blank" rel="noreferrer"><code>14d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=14d-01" target="_blank" rel="noreferrer"><code>14d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 4576</div><div class="timing-meta">Last harvested: 2026-07-15</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="northwestern-university">
-    <div class="section-header">
-      <h2>Northwestern University</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Northwestern University Digital Collections</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_15d-01/edit" target="_blank" rel="noreferrer"><code>harvest_15d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/15d-01" target="_blank" rel="noreferrer"><code>15d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=15d-01" target="_blank" rel="noreferrer"><code>15d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 252</div><div class="timing-meta">Last harvested: 2024-02-28</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-washington">
-    <div class="section-header">
-      <h2>University of Washington</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">16d-01 UW Digital Collections Skinner Maps</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_16d-01/edit" target="_blank" rel="noreferrer"><code>harvest_16d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/16d-01" target="_blank" rel="noreferrer"><code>16d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=16d-01" target="_blank" rel="noreferrer"><code>16d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 640</div><div class="timing-meta">Last harvested: 2026-03-30</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-oregon">
-    <div class="section-header">
-      <h2>University of Oregon</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">17d-01 Oregon Digital Oregon Maps</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_17d-01/edit" target="_blank" rel="noreferrer"><code>harvest_17d-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/17d-01" target="_blank" rel="noreferrer"><code>17d-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=17d-01" target="_blank" rel="noreferrer"><code>17d-01</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 214</div><div class="timing-meta">Last harvested: 2026-03-30</div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="licensed-database">
-    <div class="section-header">
-      <h2>Licensed database</h2>
-      <div class="section-meta">2 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Fire Insurance Maps Online (FIMo) [All States]</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_999-0010/edit" target="_blank" rel="noreferrer"><code>harvest_999-0010</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/999-0010" target="_blank" rel="noreferrer"><code>999-0010</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=999-0010" target="_blank" rel="noreferrer"><code>999-0010</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 53</div><div class="timing-meta">Last harvested: 2026-08-23</div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Digital Sanborn Maps (Black &amp; White) [All States] {1867-1970}</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_999-0011/edit" target="_blank" rel="noreferrer"><code>harvest_999-0011</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/999-0011" target="_blank" rel="noreferrer"><code>999-0011</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=999-0011" target="_blank" rel="noreferrer"><code>999-0011</code></a></div></div>
-        <div><div class="timing-meta">Geoportal items: 51</div><div class="timing-meta">Last harvested: 2026-08-05</div></div>
-      </article>
-    </div>
-  </section>
+<body class="home">
+  <header>
+    <a href="../../">← Harvest Task Dashboard</a>
+    <h1>Map Collections</h1>
+    <p class="lede">Harvest records with Maps as a Subject, grouped by the institution in their code. Codes that do not match an institution are under Other. Item counts come from the Geoportal&#39;s development metadata API.</p>
+  </header>
+<nav class="institution-index" aria-label="Institutions">
+  <h2>BTAA universities</h2>
+  <ul>
+    <li><a href="#indiana-university">Indiana University</a> <span class="muted">(2)</span></li>
+    <li><a href="#michigan-state-university">Michigan State University</a> <span class="muted">(1)</span></li>
+    <li><a href="#northwestern-university">Northwestern University</a> <span class="muted">(1)</span></li>
+    <li><a href="#the-ohio-state-university">The Ohio State University</a> <span class="muted">(1)</span></li>
+    <li><a href="#pennsylvania-state-university">Pennsylvania State University</a> <span class="muted">(3)</span></li>
+    <li><a href="#purdue-university">Purdue University</a> <span class="muted">(2)</span></li>
+    <li><a href="#rutgers-university">Rutgers University</a> <span class="muted">(2)</span></li>
+    <li><a href="#university-of-chicago">University of Chicago</a> <span class="muted">(3)</span></li>
+    <li><a href="#university-of-illinois-urbana-campaign">University of Illinois Urbana-Campaign</a> <span class="muted">(1)</span></li>
+    <li><a href="#university-of-iowa">University of Iowa</a> <span class="muted">(1)</span></li>
+    <li><a href="#university-of-maryland">University of Maryland</a> <span class="muted">(2)</span></li>
+    <li><a href="#university-of-michigan">University of Michigan</a> <span class="muted">(1)</span></li>
+    <li><a href="#university-of-minnesota">University of Minnesota</a> <span class="muted">(5)</span></li>
+    <li><a href="#university-of-nebraska-lincoln">University of Nebraska-Lincoln</a> <span class="muted">(2)</span></li>
+    <li><a href="#university-of-oregon">University of Oregon</a> <span class="muted">(1)</span></li>
+    <li><a href="#university-of-washington">University of Washington</a> <span class="muted">(1)</span></li>
+    <li><a href="#university-of-wisconsin-madison">University of Wisconsin-Madison</a> <span class="muted">(1)</span></li>
+  </ul>
+  <h2>Other sources</h2>
+  <ul>
+    <li><a href="#licensed-database">Licensed database</a> <span class="muted">(2)</span></li>
+  </ul>
+</nav>
+<main class="card card--blue">
+  <table class="harvesters records records--list">
+    <thead><tr><th>Record</th><th>Geoportal items</th><th>Last harvested</th></tr></thead>
+    <tbody id="indiana-university">
+      <tr><th colspan="3" scope="rowgroup">Indiana University <span class="muted">(2)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Indiana University Digital Collections</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_01d-00/edit" target="_blank" rel="noreferrer">harvest_01d-00</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/01d-00" target="_blank" rel="noreferrer">01d-00</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=01d-00" target="_blank" rel="noreferrer">01d-00</a></div>
+        </td>
+        <td data-label="Geoportal items">5,371</td>
+        <td data-label="Last harvested">2025-08-06</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Indiana Sanborn Maps</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_01d-05/edit" target="_blank" rel="noreferrer">harvest_01d-05</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/01d-05" target="_blank" rel="noreferrer">01d-05</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=01d-05" target="_blank" rel="noreferrer">01d-05</a></div>
+        </td>
+        <td data-label="Geoportal items">10,086</td>
+        <td data-label="Last harvested">2026-11-05</td>
+      </tr>
+    </tbody>
+    <tbody id="michigan-state-university">
+      <tr><th colspan="3" scope="rowgroup">Michigan State University <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Michigan State University Libraries Maps</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_06d-01/edit" target="_blank" rel="noreferrer">harvest_06d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/06d-01" target="_blank" rel="noreferrer">06d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=06d-01" target="_blank" rel="noreferrer">06d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">1,166</td>
+        <td data-label="Last harvested">2026-06-15</td>
+      </tr>
+    </tbody>
+    <tbody id="northwestern-university">
+      <tr><th colspan="3" scope="rowgroup">Northwestern University <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Northwestern University Digital Collections</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_15d-01/edit" target="_blank" rel="noreferrer">harvest_15d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/15d-01" target="_blank" rel="noreferrer">15d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=15d-01" target="_blank" rel="noreferrer">15d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">252</td>
+        <td data-label="Last harvested">2024-02-28</td>
+      </tr>
+    </tbody>
+    <tbody id="the-ohio-state-university">
+      <tr><th colspan="3" scope="rowgroup">The Ohio State University <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Geology Library and Map Room: The Ohio State University</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_11d-02/edit" target="_blank" rel="noreferrer">harvest_11d-02</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/11d-02" target="_blank" rel="noreferrer">11d-02</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=11d-02" target="_blank" rel="noreferrer">11d-02</a></div>
+        </td>
+        <td data-label="Geoportal items">256</td>
+        <td data-label="Last harvested">2026-07-30</td>
+      </tr>
+    </tbody>
+    <tbody id="pennsylvania-state-university">
+      <tr><th colspan="3" scope="rowgroup">Pennsylvania State University <span class="muted">(3)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Donald W. Hamer Center for Maps and Geospatial Information Digital Map Drawer of Penn State Rare Maps</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_08d-01/edit" target="_blank" rel="noreferrer">harvest_08d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/08d-01" target="_blank" rel="noreferrer">08d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=08d-01" target="_blank" rel="noreferrer">08d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">390</td>
+        <td data-label="Last harvested">2021-04-27</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Sanborn Maps: Pennsylvania, 1884-1938</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_08d-02/edit" target="_blank" rel="noreferrer">harvest_08d-02</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/08d-02" target="_blank" rel="noreferrer">08d-02</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=08d-02" target="_blank" rel="noreferrer">08d-02</a></div>
+        </td>
+        <td data-label="Geoportal items">2,082</td>
+        <td data-label="Last harvested">2026-08-16</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Bituminous coal mine maps of Pennsylvania</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_08d-03/edit" target="_blank" rel="noreferrer">harvest_08d-03</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/08d-03" target="_blank" rel="noreferrer">08d-03</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=08d-03" target="_blank" rel="noreferrer">08d-03</a></div>
+        </td>
+        <td data-label="Geoportal items">1,165</td>
+        <td data-label="Last harvested">2023-09-01</td>
+      </tr>
+    </tbody>
+    <tbody id="purdue-university">
+      <tr><th colspan="3" scope="rowgroup">Purdue University <span class="muted">(2)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Wabash River Historical Maps and Imagery</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_09d-01/edit" target="_blank" rel="noreferrer">harvest_09d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/09d-01" target="_blank" rel="noreferrer">09d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=09d-01" target="_blank" rel="noreferrer">09d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">51</td>
+        <td data-label="Last harvested">2026-06-14</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Purdue Campus Maps: West Lafayette, Indiana, 1890-2014</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_09d-02/edit" target="_blank" rel="noreferrer">harvest_09d-02</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/09d-02" target="_blank" rel="noreferrer">09d-02</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=09d-02" target="_blank" rel="noreferrer">09d-02</a></div>
+        </td>
+        <td data-label="Geoportal items">65</td>
+        <td data-label="Last harvested">2026-06-14</td>
+      </tr>
+    </tbody>
+    <tbody id="rutgers-university">
+      <tr><th colspan="3" scope="rowgroup">Rutgers University <span class="muted">(2)</span></th></tr>
+      <tr>
+        <td>
+          <strong>New Jersey Farmland Preservation Program Maps</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_14a-03/edit" target="_blank" rel="noreferrer">harvest_14a-03</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/14a-03" target="_blank" rel="noreferrer">14a-03</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=14a-03" target="_blank" rel="noreferrer">14a-03</a></div>
+        </td>
+        <td data-label="Geoportal items">23</td>
+        <td data-label="Last harvested">2026-11-05</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Maps of New Jersey</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_14d-01/edit" target="_blank" rel="noreferrer">harvest_14d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/14d-01" target="_blank" rel="noreferrer">14d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=14d-01" target="_blank" rel="noreferrer">14d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">4,576</td>
+        <td data-label="Last harvested">2026-07-15</td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-chicago">
+      <tr><th colspan="3" scope="rowgroup">University of Chicago <span class="muted">(3)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Social Scientists Map Chicago Collection</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12d-01/edit" target="_blank" rel="noreferrer">harvest_12d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/12d-01" target="_blank" rel="noreferrer">12d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12d-01" target="_blank" rel="noreferrer">12d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">46</td>
+        <td data-label="Last harvested">2026-08-05</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Early Modern Maps of the Americas</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12d-02/edit" target="_blank" rel="noreferrer">harvest_12d-02</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12d-02" target="_blank" rel="noreferrer">12d-02</a></div>
+        </td>
+        <td data-label="Geoportal items">22</td>
+        <td data-label="Last harvested">2026-08-05</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Center for Ancient Middle Eastern Landscapes, Institute for the Study of Ancient Cultures, University of Chicago</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12d-04/edit" target="_blank" rel="noreferrer">harvest_12d-04</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/12d-04" target="_blank" rel="noreferrer">12d-04</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12d-04" target="_blank" rel="noreferrer">12d-04</a></div>
+        </td>
+        <td data-label="Geoportal items">8,793</td>
+        <td data-label="Last harvested">2024-01-01</td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-illinois-urbana-campaign">
+      <tr><th colspan="3" scope="rowgroup">University of Illinois Urbana-Campaign <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Digital Collections at the University of Illinois at Urbana-Champaign Library</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_02d-01/edit" target="_blank" rel="noreferrer">harvest_02d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/02d-01" target="_blank" rel="noreferrer">02d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=02d-01" target="_blank" rel="noreferrer">02d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">710</td>
+        <td data-label="Last harvested">2026-07-15</td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-iowa">
+      <tr><th colspan="3" scope="rowgroup">University of Iowa <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>University of Iowa Digital Library: Atlases and Maps</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_03d-01/edit" target="_blank" rel="noreferrer">harvest_03d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/03d-01" target="_blank" rel="noreferrer">03d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=03d-01" target="_blank" rel="noreferrer">03d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">3,467</td>
+        <td data-label="Last harvested">2026-04-15</td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-maryland">
+      <tr><th colspan="3" scope="rowgroup">University of Maryland <span class="muted">(2)</span></th></tr>
+      <tr>
+        <td>
+          <strong>University of Maryland Digital Collections</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_04d-01/edit" target="_blank" rel="noreferrer">harvest_04d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/04d-01" target="_blank" rel="noreferrer">04d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04d-01" target="_blank" rel="noreferrer">04d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">60</td>
+        <td data-label="Last harvested">2026-10-17</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>University of Maryland: U.S. Government Information, Maps, &amp; GIS Services</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_04d-02/edit" target="_blank" rel="noreferrer">harvest_04d-02</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/04d-02" target="_blank" rel="noreferrer">04d-02</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04d-02" target="_blank" rel="noreferrer">04d-02</a></div>
+        </td>
+        <td data-label="Geoportal items">233</td>
+        <td data-label="Last harvested">2026-06-25</td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-michigan">
+      <tr><th colspan="3" scope="rowgroup">University of Michigan <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Clark Library Scanned Maps</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_07d-01/edit" target="_blank" rel="noreferrer">harvest_07d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/07d-01" target="_blank" rel="noreferrer">07d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=07d-01" target="_blank" rel="noreferrer">07d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">1,333</td>
+        <td data-label="Last harvested">2026-09-07</td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-minnesota">
+      <tr><th colspan="3" scope="rowgroup">University of Minnesota <span class="muted">(5)</span></th></tr>
+      <tr>
+        <td>
+          <strong>General Land Office Township Plats: Minnesota</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_05a-03/edit" target="_blank" rel="noreferrer">harvest_05a-03</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/05a-03" target="_blank" rel="noreferrer">05a-03</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05a-03" target="_blank" rel="noreferrer">05a-03</a></div>
+        </td>
+        <td data-label="Geoportal items">3,407</td>
+        <td data-label="Last harvested">2026-04-25</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>UMedia: University of Minnesota CSVs</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_05d-01_csv/edit" target="_blank" rel="noreferrer">harvest_05d-01_csv</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/05d-01" target="_blank" rel="noreferrer">05d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05d-01" target="_blank" rel="noreferrer">05d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">5,237</td>
+        <td data-label="Last harvested">2026-03-15</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>UMedia: University of Minnesota python harvest</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_05d-01_py/edit" target="_blank" rel="noreferrer">harvest_05d-01_py</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/05d-01" target="_blank" rel="noreferrer">05d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05d-01" target="_blank" rel="noreferrer">05d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">5,237</td>
+        <td data-label="Last harvested">2026-11-11</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Minnesota Geological Survey County Atlas Series</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_05d-04/edit" target="_blank" rel="noreferrer">harvest_05d-04</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/05d-04" target="_blank" rel="noreferrer">05d-04</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05d-04" target="_blank" rel="noreferrer">05d-04</a></div>
+        </td>
+        <td data-label="Geoportal items">62</td>
+        <td data-label="Last harvested">2026-10-17</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>MN Digital Library CSV submissions</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_05d-13_csv/edit" target="_blank" rel="noreferrer">harvest_05d-13_csv</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/05d-13" target="_blank" rel="noreferrer">05d-13</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05d-13" target="_blank" rel="noreferrer">05d-13</a></div>
+        </td>
+        <td data-label="Geoportal items">1,352</td>
+        <td data-label="Last harvested">2026-11-09</td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-nebraska-lincoln">
+      <tr><th colspan="3" scope="rowgroup">University of Nebraska-Lincoln <span class="muted">(2)</span></th></tr>
+      <tr>
+        <td>
+          <strong>DigitalCommons@University of Nebraska-Lincoln</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_13d-01/edit" target="_blank" rel="noreferrer">harvest_13d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/13d-01" target="_blank" rel="noreferrer">13d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=13d-01" target="_blank" rel="noreferrer">13d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">21</td>
+        <td data-label="Last harvested">2025-09-19</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Image and Multimedia Collections at the University of Nebraska-Lincoln</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_13d-02/edit" target="_blank" rel="noreferrer">harvest_13d-02</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/13d-02" target="_blank" rel="noreferrer">13d-02</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=13d-02" target="_blank" rel="noreferrer">13d-02</a></div>
+        </td>
+        <td data-label="Geoportal items">410</td>
+        <td data-label="Last harvested">2021-05-25</td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-oregon">
+      <tr><th colspan="3" scope="rowgroup">University of Oregon <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>17d-01 Oregon Digital Oregon Maps</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_17d-01/edit" target="_blank" rel="noreferrer">harvest_17d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/17d-01" target="_blank" rel="noreferrer">17d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=17d-01" target="_blank" rel="noreferrer">17d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">214</td>
+        <td data-label="Last harvested">2026-03-30</td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-washington">
+      <tr><th colspan="3" scope="rowgroup">University of Washington <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>16d-01 UW Digital Collections Skinner Maps</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_16d-01/edit" target="_blank" rel="noreferrer">harvest_16d-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/16d-01" target="_blank" rel="noreferrer">16d-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=16d-01" target="_blank" rel="noreferrer">16d-01</a></div>
+        </td>
+        <td data-label="Geoportal items">640</td>
+        <td data-label="Last harvested">2026-03-30</td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-wisconsin-madison">
+      <tr><th colspan="3" scope="rowgroup">University of Wisconsin-Madison <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Wisconsin Public Land Survey Records</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_10d-07/edit" target="_blank" rel="noreferrer">harvest_10d-07</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/10d-07" target="_blank" rel="noreferrer">10d-07</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=10d-07" target="_blank" rel="noreferrer">10d-07</a></div>
+        </td>
+        <td data-label="Geoportal items">2,518</td>
+        <td data-label="Last harvested">2026-08-13</td>
+      </tr>
+    </tbody>
+    <tbody id="licensed-database">
+      <tr><th colspan="3" scope="rowgroup">Licensed database <span class="muted">(2)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Fire Insurance Maps Online (FIMo) [All States]</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_999-0010/edit" target="_blank" rel="noreferrer">harvest_999-0010</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/999-0010" target="_blank" rel="noreferrer">999-0010</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=999-0010" target="_blank" rel="noreferrer">999-0010</a></div>
+        </td>
+        <td data-label="Geoportal items">53</td>
+        <td data-label="Last harvested">2026-08-23</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Digital Sanborn Maps (Black &amp; White) [All States] {1867-1970}</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_999-0011/edit" target="_blank" rel="noreferrer">harvest_999-0011</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/999-0011" target="_blank" rel="noreferrer">999-0011</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=999-0011" target="_blank" rel="noreferrer">999-0011</a></div>
+        </td>
+        <td data-label="Geoportal items">51</td>
+        <td data-label="Last harvested">2026-08-05</td>
+      </tr>
+    </tbody>
+  </table>
+</main>
 </body>
 </html>

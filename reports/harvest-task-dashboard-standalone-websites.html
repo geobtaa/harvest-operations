@@ -1,294 +1,693 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Standalone Websites by Institution</title>
   <style>
-    :root {
-      color-scheme: light;
-      --ink: #17324d;
-      --muted: #5b6b7d;
-      --line: #d7e1ec;
-      --panel: #ffffff;
-      --panel-soft: #f6f9fc;
-      --bg: #eef3f8;
-      --accent: #1f6fb2;
-      --reviews: #0f766e;
-      --reviews-soft: #d8f3ee;
-      --due: #b42318;
-      --due-soft: #fee4e2;
-      --scheduled: #b76e00;
-      --scheduled-soft: #fff1d6;
-      --no-schedule: #667085;
-      --no-schedule-soft: #edf1f5;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 1.5rem auto; max-width: 1100px; padding: 0 1rem 2.5rem; font-family: "Segoe UI", sans-serif; line-height: 1.35; color: var(--ink); }
-    h1, h2, p { margin-top: 0; }
-    a { color: var(--accent); }
-    .restricted-login-glyph { display: inline-block; margin-left: 0.25rem; font-size: 0.86em; vertical-align: text-top; }
-    .muted { color: var(--muted); }
-    code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }
-    .source-box, .periodicity-section { border: 1px solid var(--line); border-radius: 16px; }
-    .source-box { padding: 1rem; margin: 1rem 0 1.4rem; }
-    .source-box ul { margin: 0.5rem 0 0; padding-left: 1.15rem; }
-    .periodicity-section { overflow: hidden; margin-top: 1rem; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--line); }
-    .section-meta { color: var(--muted); font-size: 0.82rem; }
-    .toc-box { padding: 1rem; margin: 1rem 0 1.4rem; border: 1px solid var(--line); border-radius: 16px; }
-    .toc-box ul { columns: 2; column-gap: 2rem; margin: 0.75rem 0 0; padding-left: 1.15rem; }
-    .toc-box li { break-inside: avoid; margin-bottom: 0.35rem; }
-    .header-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin: 1rem 0 1.2rem; }
-    .record-list { display: grid; gap: 0; }
-    .record-item { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr); gap: 1rem; padding: 0.85rem 1rem; border-top: 1px solid var(--line); }
-    .record-item:first-child { border-top: none; }
-    .task-name { font-weight: 700; margin-bottom: 0.2rem; }
-    .task-meta, .timing-meta { color: var(--muted); font-size: 0.82rem; margin-top: 0.18rem; }
-    .task-meta code, .timing-meta code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }
-    .record-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
-    .action-link { display: inline-flex; align-items: center; padding: 0.34rem 0.62rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: var(--accent); font-size: 0.84rem; font-weight: 600; }
-    .action-link:hover { border-color: var(--accent); }
-    .date-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; font-weight: 700; }
-    .status-pill { display: inline-flex; align-items: center; padding: 0.18rem 0.55rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-    .status-pill--reviews { color: var(--reviews); }
-    .status-pill--due { color: var(--due); }
-    .status-pill--scheduled { color: var(--scheduled); }
-    .status-pill--no-schedule { color: var(--no-schedule); }
-    @media (max-width: 760px) { body { padding: 0 0.7rem 2rem; } .toc-box ul { columns: 1; } .record-item { grid-template-columns: 1fr; gap: 0.45rem; } .section-header { align-items: flex-start; flex-direction: column; } }
+/* Shared styles for the harvester pages. */
+:root {
+  color-scheme: light;
+  --ink: #17324d;
+  --muted: #5f6f82;
+  --link: #3d6d8d;
+  --line: #d7e1ec;
+  --success: #4c6f56;
+  --danger: #a34434;
+  --border-green: #abc7ae;
+  --border-orange: #e0b08b;
+}
+* { box-sizing: border-box; }
+body {
+  max-width: 1140px;
+  margin: 1rem auto;
+  padding: 0 1rem 2rem;
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+}
+a { color: var(--link); }
+h1 { margin: 0.6rem 0 0.3rem; }
+h2 { margin: 0 0 0.6rem; font-size: 1.2rem; }
+code { overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+
+.lede { margin: 0; color: var(--muted); font-size: 1.05rem; }
+.page-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.6rem 0 0; }
+.panel { margin-top: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--line); }
+.panel--run { border: 4px solid var(--border-green); }
+.panel ul, .panel ol { margin: 0; padding-left: 1.3rem; }
+.panel li { margin: 0.3rem 0; }
+.panel summary { cursor: pointer; font-weight: 700; }
+
+button {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--success);
+  border-radius: 999px;
+  background: #dff0df;
+  color: #1d1d1d;
+  cursor: pointer;
+  font: inherit;
+}
+button:hover { border-color: var(--ink); }
+button:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.run-status {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f7f9fb;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.run-status[data-state="running"] { border-color: var(--border-orange); background: #fff7e8; color: #7a4a20; }
+.run-status[data-state="success"] { border-color: var(--border-green); background: #edf7ef; color: #315f3e; }
+.run-status[data-state="error"] { border-color: var(--danger); background: #fff0ed; color: #8b3d31; }
+.run-log {
+  height: 20rem;
+  margin: 1rem 0 0;
+  padding: 0.8rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: #f7f9fb;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-log .log-error { color: #8b3d31; font-weight: 700; }
+.run-results { margin-top: 1rem; }
+.run-results h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+.result-counts { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 0.8rem; }
+.result-counts div { padding: 0.4rem 0.8rem; border: 1px solid var(--line); }
+.result-counts dt { color: var(--muted); font-size: 0.85rem; }
+.result-counts dd { margin: 0; font-size: 1.3rem; font-weight: 700; }
+
+fieldset { margin: 0 0 1rem; padding: 0.8rem 1rem; border: 1px solid var(--line); }
+legend { font-weight: 700; }
+.option-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
+fieldset .option-grid { margin: 0.6rem 0 0; }
+.run-form label, .fields label { display: block; }
+.run-form input:not([type="checkbox"]), .run-form select, .fields input, .fields select {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  margin-top: 0.2rem;
+  padding: 0.45rem;
+  border: 1px solid #a9b8c7;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.run-form .check-option { margin: 0 0 1rem; }
+
+/* The settings editor on the OAI-PMH page */
+.library-choices { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+.library-choices select { max-width: none; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 1rem; margin: 0 0 1rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.warning { padding: 0.5rem 0.8rem; border-left: 6px solid #d9b44a; background: #fdf6e0; }
+.panel details { margin-top: 1rem; }
+.panel summary + * { margin-top: 0.8rem; }
+.panel .steps { padding: 0; }
+.panel .steps > li { margin: 0; padding: 0.7rem 0 0.7rem 2.6rem; }
+.steps .run-log { height: auto; max-height: 20rem; }
+.fields label + button { margin-top: 0.6rem; }
+.steps h3 { margin: 0; font-size: 1rem; }
+.steps p { margin: 0 0 0.5rem; }
+.yaml-editor {
+  display: block;
+  width: 100%;
+  min-height: 26rem;
+  margin: 0.6rem 0;
+  padding: 0.7rem;
+  border: 1px solid #a9b8c7;
+  font: 0.88rem/1.4 ui-monospace, Menlo, monospace;
+  resize: vertical;
+  tab-size: 2;
+}
+
+/* Home page, and the harvester list that it opens */
+.home p { margin: 0 0 0.5rem; }
+.muted { color: var(--muted); }
+.home-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+.home-header h1 { margin: 0; font-size: 1.7rem; }
+.priorities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.2rem;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.9rem;
+  border-left: 6px solid #d9b44a;
+  background: #fdf6e0;
+  font-size: 0.92rem;
+}
+.priorities > a { font-weight: 700; }
+.home-columns { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(18rem, 1fr); gap: 0 1rem; align-items: start; }
+
+.card { --edge: var(--line); --tint: #f7f9fb; margin-top: 0.9rem; padding: 0 1rem 0.7rem; border: 2px solid var(--edge); }
+.card--green { --edge: #8fb996; --tint: #e3f1e5; }
+.card--blue { --edge: #8db4cc; --tint: #e1eef6; }
+.card--orange { --edge: #e0a878; --tint: #fdeee0; }
+.card--purple { --edge: #b99fc9; --tint: #f1e8f6; }
+.card h2 { margin: 0 -1rem 0.7rem; padding: 0.4rem 1rem; background: var(--tint); font-size: 1.1rem; }
+.card-button {
+  display: block;
+  margin-bottom: 0.7rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.card-button:hover { border-color: var(--ink); }
+.card h3 { margin: 0 0 0.2rem; font-size: 1rem; }
+.card ul { margin: 0 0 0.5rem; padding-left: 1.2rem; }
+.card .page-links { margin: 0.4rem 0 0; }
+main.card { padding-top: 0.8rem; }
+
+.task { margin-bottom: 0.4rem; }
+.task button { padding: 0.35rem 1rem; }
+.task-error { margin: 0.4rem 0 0; color: var(--danger); font-weight: 700; }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps > li {
+  position: relative;
+  padding: 0.55rem 0 0.3rem 2.6rem;
+  border-top: 1px solid var(--line);
+  counter-increment: step;
+}
+.steps > li:first-child { padding-top: 0; border-top: 0; }
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--success);
+  color: #fff;
+  font-weight: 700;
+}
+.card .harvester-links { padding: 0; list-style: none; }
+.harvester-links li { display: flex; flex-wrap: wrap; gap: 0 0.6rem; padding: 0.1rem 0; }
+.harvester-links .muted { margin-left: auto; font-size: 0.88rem; }
+.harvester-links .pill { align-self: center; font-size: 0.78rem; }
+.pill {
+  display: inline-block;
+  padding: 0.05rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: #f7f9fb;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.pill--success, .pill--complete { background: #edf7ef; color: #315f3e; }
+.pill--warning, .pill--waiting { background: #fff7e8; color: #7a4a20; }
+.pill--active, .pill--planned { background: #e6eff8; color: #24557c; }
+.harvesters { width: 100%; border-collapse: collapse; }
+.harvesters th, .harvesters td { padding: 0.45rem 0.6rem; border-top: 1px solid var(--line); text-align: left; }
+.harvesters thead th { border-top: 0; color: var(--muted); font-size: 0.85rem; }
+.harvesters tbody th { background: #f7f9fb; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.8rem 1.2rem; }
+.columns .page-links { gap: 0.2rem 0.9rem; }
+@media (max-width: 760px) {
+  .home-columns, .library-choices { grid-template-columns: minmax(0, 1fr); }
+  .harvesters thead { display: none; }
+  .harvesters tr, .harvesters td, .harvesters th { display: block; }
+  .harvesters tr { padding: 0.4rem 0; border-top: 1px solid var(--line); }
+  .harvesters td { border: 0; padding: 0.1rem 0.6rem; }
+}
+
+/* Extra styles for the pages saved in reports/, which carry a copy of this and dashboard.css. */
+.detail { color: var(--muted); font-size: 0.88rem; }
+.jump-links {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.jump-links a {
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.jump-links a:hover { border-color: var(--ink); }
+.jump-links .jump-group { background: #e1eef6; font-weight: 700; }
+.institution-index { margin: 1rem 0; }
+.institution-index h2 { margin: 0.9rem 0 0.2rem; font-size: 1rem; }
+.institution-index ul { columns: 3 17rem; column-gap: 2rem; margin: 0; padding: 0; list-style: none; }
+.institution-index li { break-inside: avoid; padding: 0.15rem 0; }
+[id^="triage-"] { scroll-margin-top: 4rem; }
+section[id^="triage-"] > section { margin-bottom: 1.4rem; }
+
+.records { table-layout: fixed; line-height: 1.35; }
+.records th, .records td { vertical-align: top; }
+.records thead th:nth-child(1) { width: 34%; }
+.records thead th:nth-child(2) { width: 25%; }
+.records thead th:nth-child(4) { width: 9.5rem; }
+.records--todo thead th:nth-child(1) { width: 28%; }
+.records--todo thead th:nth-child(2) { width: auto; }
+.records--todo thead th:nth-child(3) { width: 11rem; }
+.records--todo thead th:nth-child(4) { width: 13rem; }
+.records--list thead th:nth-child(1) { width: auto; }
+.records--list thead th:nth-child(n+2) { width: 9.5rem; }
+.records--list tbody { scroll-margin-top: 1rem; }
+.records--actions thead th:nth-child(1) { width: 7rem; }
+.records--actions thead th:nth-child(2) { width: 7.5rem; }
+.records--actions thead th:nth-child(3) { width: auto; }
+.records--actions thead th:nth-child(4) { width: 27%; }
+.action { padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.85rem; font-weight: 700; text-transform: capitalize; }
+.action--harvest { background: #fdeee0; color: #7a4a20; }
+.action--review { background: #e3f1e5; color: #315f3e; }
+.action--ingest { background: #e1eef6; color: #24557c; }
+.action--other { background: #f1e8f6; color: #63427a; }
+.month-index { width: 100%; margin: 1rem 0; border-collapse: collapse; table-layout: fixed; font-size: 0.92rem; text-align: center; }
+.month-index th, .month-index td { padding: 0; border: 1px solid var(--line); }
+.month-index abbr { text-decoration: none; }
+.month-index a { display: block; background: #f1e8f6; }
+.records--report thead th:nth-child(1) { width: auto; }
+.records--report thead th:nth-child(n+2), .records--reports thead th:nth-child(n) { width: 7.5rem; }
+.records--reports thead th:last-child { width: auto; }
+.records .number { text-align: right; }
+.error-message { margin-top: 0.2rem; color: var(--danger); font-size: 0.88rem; }
+.report-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.6rem; margin: 1rem 0; }
+.report-totals div { padding: 0.5rem 0.8rem; background: #e1eef6; }
+.report-totals .report-totals--errors { background: #f9e4e0; }
+.report-totals dt { color: var(--muted); font-size: 0.88rem; }
+.report-totals dd { margin: 0; font-size: 1.3rem; font-weight: 700; }
+.issue-links a { display: block; margin-bottom: 0.4rem; }
+.records td { overflow-wrap: anywhere; }
+.records .note { white-space: pre-wrap; }
+.timing { font-weight: 700; }
+.timing--due { color: var(--danger); }
+.timing--upcoming { color: #7a4a20; }
+.record-button {
+  display: inline-block;
+  padding: 0.2rem 0.9rem;
+  border: 1px solid var(--success);
+  border-radius: 999px;
+  background: #dff0df;
+  color: #1d1d1d;
+  text-decoration: none;
+}
+.record-button:hover { border-color: var(--ink); }
+
+.triage-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0 1rem; align-items: start; }
+.workload { display: flex; font-weight: 700; text-align: center; }
+.workload div { min-width: 2rem; padding: 0.4rem 0; }
+.workload--due { background: var(--danger); color: #fff; }
+.workload--soon { background: #e0a878; color: var(--ink); }
+.workload--next { background: #fdeee0; color: var(--ink); }
+.workload--current { background: var(--success); color: #fff; }
+.card .workload-key { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 1rem; margin-top: 0.7rem; padding: 0; list-style: none; }
+.workload-key span { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; border: 1px solid var(--line); }
+.tag-help { --edge: #d9b44a; --tint: #fdf6e0; }
+.tag-help dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.9rem; margin: 0; font-size: 0.92rem; }
+.tag-help dd { margin: 0; }
+@media (max-width: 760px) {
+  .triage-top, .tag-help dl { grid-template-columns: minmax(0, 1fr); }
+  .tag-help dd { margin-bottom: 0.4rem; }
+  .jump-links { position: static; }
+  .month-index { font-size: 0.7rem; }
+  .month-index td a { padding: 0.25rem 0; }
+  .records .note:empty { display: none; }
+  .records .number { text-align: left; }
+  .records td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+}
+
   </style>
 </head>
-<body>
-  <h1>Standalone Websites by Institution</h1>
-  <p class="muted">This view lists standalone website records that are not harvested, grouped by institution code prefix derived from the record ID, with unmatched IDs collected under Other.</p>
-  <nav class="toc-box" aria-labelledby="institution-toc-heading">
-    <h2 id="institution-toc-heading">Table of Contents</h2>
-    <p class="muted">Jump directly to an institution section.</p>
-    <ul>
-      <li><a href="#indiana-university">Indiana University</a></li>
-      <li><a href="#university-of-illinois-urbana-campaign">University of Illinois Urbana-Campaign</a></li>
-      <li><a href="#university-of-iowa">University of Iowa</a></li>
-      <li><a href="#university-of-minnesota">University of Minnesota</a></li>
-      <li><a href="#university-of-michigan">University of Michigan</a></li>
-      <li><a href="#purdue-university">Purdue University</a></li>
-      <li><a href="#university-of-wisconsin-madison">University of Wisconsin-Madison</a></li>
-      <li><a href="#other">Other</a></li>
-    </ul>
-  </nav>
-  <section class="periodicity-section" id="indiana-university">
-    <div class="section-header">
-      <h2>Indiana University</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Indiana Spatial Data Portal</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/01d-02/edit" target="_blank" rel="noreferrer"><code>01d-02</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/01d-02" target="_blank" rel="noreferrer"><code>01d-02</code></a></div><div class="task-meta">Website URL: <a href="https://gis.iu.edu/s/isdp/page/home" target="_blank" rel="noreferrer"><code>https://gis.iu.edu/s/isdp/page/home</code></a></div></div>
-        <div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-illinois-urbana-campaign">
-    <div class="section-header">
-      <h2>University of Illinois Urbana-Campaign</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Travel Midwest</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/02a-05/edit" target="_blank" rel="noreferrer"><code>02a-05</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/02a-05" target="_blank" rel="noreferrer"><code>02a-05</code></a></div><div class="task-meta">Website URL: <a href="https://travelmidwest.com" target="_blank" rel="noreferrer"><code>https://travelmidwest.com</code></a></div></div>
-        <div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-iowa">
-    <div class="section-header">
-      <h2>University of Iowa</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Interactive map of coal mines in Iowa</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/03a-01-001/edit" target="_blank" rel="noreferrer"><code>03a-01-001</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/03a-01-001" target="_blank" rel="noreferrer"><code>03a-01-001</code></a></div><div class="task-meta">Website URL: <a href="https://programs.iowadnr.gov/maps/coalmines/" target="_blank" rel="noreferrer"><code>https://programs.iowadnr.gov/maps/coalmines/</code></a></div></div>
-        <div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-minnesota">
-    <div class="section-header">
-      <h2>University of Minnesota</h2>
-      <div class="section-meta">3 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Earthstat</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/05d-08/edit" target="_blank" rel="noreferrer"><code>05d-08</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/05d-08" target="_blank" rel="noreferrer"><code>05d-08</code></a></div><div class="task-meta">Website URL: <a href="http://www.earthstat.org/" target="_blank" rel="noreferrer"><code>http://www.earthstat.org/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Minnesota Historical Aerial Photographs Online (MHAPO), 1920-2000</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/05d-09/edit" target="_blank" rel="noreferrer"><code>05d-09</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/05d-09" target="_blank" rel="noreferrer"><code>05d-09</code></a></div><div class="task-meta">Website URL: <a href="https://www.lib.umn.edu/apps/mhapo" target="_blank" rel="noreferrer"><code>https://www.lib.umn.edu/apps/mhapo</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Minnesota Natural Resource Atlas</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/05d-11/edit" target="_blank" rel="noreferrer"><code>05d-11</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/05d-11" target="_blank" rel="noreferrer"><code>05d-11</code></a></div></div>
-        <div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-michigan">
-    <div class="section-header">
-      <h2>University of Michigan</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">ICPSR (Inter-university Consortium for Political and Social Research)</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/07d-03/edit" target="_blank" rel="noreferrer"><code>07d-03</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/07d-03" target="_blank" rel="noreferrer"><code>07d-03</code></a></div><div class="task-meta">Website URL: <a href="https://www.icpsr.umich.edu" target="_blank" rel="noreferrer"><code>https://www.icpsr.umich.edu</code></a></div></div>
-        <div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="purdue-university">
-    <div class="section-header">
-      <h2>Purdue University</h2>
-      <div class="section-meta">2 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Indiana Statewide LiDAR: 2011-2013</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/09a-02/edit" target="_blank" rel="noreferrer"><code>09a-02</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/09a-02" target="_blank" rel="noreferrer"><code>09a-02</code></a></div><div class="task-meta">Website URL: <a href="https://doi.org/10.5069/G9959FHZ" target="_blank" rel="noreferrer"><code>https://doi.org/10.5069/G9959FHZ</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Indiana Statewide LiDAR: 2016-2020</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/09a-03/edit" target="_blank" rel="noreferrer"><code>09a-03</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/09a-03" target="_blank" rel="noreferrer"><code>09a-03</code></a></div><div class="task-meta">Website URL: <a href="https://lidar.digitalforestry.org" target="_blank" rel="noreferrer"><code>https://lidar.digitalforestry.org</code></a></div></div>
-        <div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="university-of-wisconsin-madison">
-    <div class="section-header">
-      <h2>University of Wisconsin-Madison</h2>
-      <div class="section-meta">1 record</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">Wisconsin Coastal Atlas</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/10d-02/edit" target="_blank" rel="noreferrer"><code>10d-02</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/10d-02" target="_blank" rel="noreferrer"><code>10d-02</code></a></div><div class="task-meta">Website URL: <a href="https://www.wicoastalatlas.net" target="_blank" rel="noreferrer"><code>https://www.wicoastalatlas.net</code></a></div></div>
-        <div></div>
-      </article>
-    </div>
-  </section>
-  <section class="periodicity-section" id="other">
-    <div class="section-header">
-      <h2>Other</h2>
-      <div class="section-meta">28 records</div>
-    </div>
-    <div class="record-list">
-      <article class="record-item">
-        <div><div class="task-name">ARC Research, Evaluations, Maps, and Data</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/99-1600/edit" target="_blank" rel="noreferrer"><code>99-1600</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/99-1600" target="_blank" rel="noreferrer"><code>99-1600</code></a></div><div class="task-meta">Website URL: <a href="https://www.arc.gov/research-evaluations-maps-data/" target="_blank" rel="noreferrer"><code>https://www.arc.gov/research-evaluations-maps-data/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Anti-Eviction Mapping Project</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/1da01b9b-4bfb-48fc-8444-ef61cab82bef/edit" target="_blank" rel="noreferrer"><code>1da01b9b-4bfb-48fc-8444-ef61cab82bef</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/1da01b9b-4bfb-48fc-8444-ef61cab82bef" target="_blank" rel="noreferrer"><code>1da01b9b-4bfb-48fc-8444-ef61cab82bef</code></a></div><div class="task-meta">Website URL: <a href="https://antievictionmap.com/" target="_blank" rel="noreferrer"><code>https://antievictionmap.com/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">COVID-19 Housing Protection Legislation &amp; Housing Justice Action</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/cb23008b-695c-471f-a916-84da0fd6af17/edit" target="_blank" rel="noreferrer"><code>cb23008b-695c-471f-a916-84da0fd6af17</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/cb23008b-695c-471f-a916-84da0fd6af17" target="_blank" rel="noreferrer"><code>cb23008b-695c-471f-a916-84da0fd6af17</code></a></div><div class="task-meta">Website URL: <a href="https://covid19.antievictionmap.com/#lat=20&amp;lng=40&amp;z=3&amp;states=true&amp;cities=true&amp;nations=true&amp;rentstrike=true/" target="_blank" rel="noreferrer"><code>https://covid19.antievictionmap.com/#lat=20&amp;lng=40&amp;z=3&amp;states=true&amp;cities=true&amp;nations=true&amp;rentstrike=true/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Census Data (ArcGIS Living Atlas of the World)</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/99-1200-001/edit" target="_blank" rel="noreferrer"><code>99-1200-001</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/99-1200-001" target="_blank" rel="noreferrer"><code>99-1200-001</code></a></div><div class="task-meta">Website URL: <a href="https://livingatlas.arcgis.com/en/browse/#d=2&amp;q=census&amp;rgnCode=US&amp;cont=true&amp;authoritative=true" target="_blank" rel="noreferrer"><code>https://livingatlas.arcgis.com/en/browse/#d=2&amp;q=census&amp;rgnCode=US&amp;cont=true&amp;authoritative=true</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Diversity Data Kids</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/1000f-0004/edit" target="_blank" rel="noreferrer"><code>1000f-0004</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/1000f-0004" target="_blank" rel="noreferrer"><code>1000f-0004</code></a></div><div class="task-meta">Website URL: <a href="https://data.diversitydatakids.org" target="_blank" rel="noreferrer"><code>https://data.diversitydatakids.org</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Electing the House of Representatives</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/1ec6931a-c772-46a7-a969-b1120e3fad27/edit" target="_blank" rel="noreferrer"><code>1ec6931a-c772-46a7-a969-b1120e3fad27</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/1ec6931a-c772-46a7-a969-b1120e3fad27" target="_blank" rel="noreferrer"><code>1ec6931a-c772-46a7-a969-b1120e3fad27</code></a></div><div class="task-meta">Website URL: <a href="https://dsl.richmond.edu/panorama/congress/" target="_blank" rel="noreferrer"><code>https://dsl.richmond.edu/panorama/congress/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Election Data: Iowa</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/sos_iowa_gov_elections/edit" target="_blank" rel="noreferrer"><code>sos_iowa_gov_elections</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/sos_iowa_gov_elections" target="_blank" rel="noreferrer"><code>sos_iowa_gov_elections</code></a></div><div class="task-meta">Website URL: <a href="https://sos.iowa.gov/precinct-and-district-shapefiles" target="_blank" rel="noreferrer"><code>https://sos.iowa.gov/precinct-and-district-shapefiles</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Eyes on Russia Map</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/584c4cdf-a8df-4c8c-88c7-5a4281ace41b/edit" target="_blank" rel="noreferrer"><code>584c4cdf-a8df-4c8c-88c7-5a4281ace41b</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/584c4cdf-a8df-4c8c-88c7-5a4281ace41b" target="_blank" rel="noreferrer"><code>584c4cdf-a8df-4c8c-88c7-5a4281ace41b</code></a></div><div class="task-meta">Website URL: <a href="https://maphub.net/Cen4infoRes/russian-ukraine-monitor" target="_blank" rel="noreferrer"><code>https://maphub.net/Cen4infoRes/russian-ukraine-monitor</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Great Lakes Alliance for Remote Sensing (GLARS)</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/77d-0002/edit" target="_blank" rel="noreferrer"><code>77d-0002</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/77d-0002" target="_blank" rel="noreferrer"><code>77d-0002</code></a></div><div class="task-meta">Website URL: <a href="https://glars.org" target="_blank" rel="noreferrer"><code>https://glars.org</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">IUCN Red List of Threatened Species</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/99-1500/edit" target="_blank" rel="noreferrer"><code>99-1500</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/99-1500" target="_blank" rel="noreferrer"><code>99-1500</code></a></div><div class="task-meta">Website URL: <a href="https://www.iucnredlist.org/resources/spatial-data-download" target="_blank" rel="noreferrer"><code>https://www.iucnredlist.org/resources/spatial-data-download</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Mapping Inequality: Redlining in New Deal America</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/d0177da4-b07c-4cee-ad3a-33279bf3473a/edit" target="_blank" rel="noreferrer"><code>d0177da4-b07c-4cee-ad3a-33279bf3473a</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/d0177da4-b07c-4cee-ad3a-33279bf3473a" target="_blank" rel="noreferrer"><code>d0177da4-b07c-4cee-ad3a-33279bf3473a</code></a></div><div class="task-meta">Website URL: <a href="https://dsl.richmond.edu/panorama/redlining" target="_blank" rel="noreferrer"><code>https://dsl.richmond.edu/panorama/redlining</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Mapping Police Violence Dashboard</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/8794fb01-04a7-43ee-84a4-739dd27a9a9b/edit" target="_blank" rel="noreferrer"><code>8794fb01-04a7-43ee-84a4-739dd27a9a9b</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/8794fb01-04a7-43ee-84a4-739dd27a9a9b" target="_blank" rel="noreferrer"><code>8794fb01-04a7-43ee-84a4-739dd27a9a9b</code></a></div><div class="task-meta">Website URL: <a href="https://mappingpoliceviolence.org" target="_blank" rel="noreferrer"><code>https://mappingpoliceviolence.org</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Morrill Reckoning</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/4979dd07507f4155bb92689860dd5089/edit" target="_blank" rel="noreferrer"><code>4979dd07507f4155bb92689860dd5089</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/4979dd07507f4155bb92689860dd5089" target="_blank" rel="noreferrer"><code>4979dd07507f4155bb92689860dd5089</code></a></div><div class="task-meta">Website URL: <a href="https://storymaps.arcgis.com/stories/4979dd07507f4155bb92689860dd5089" target="_blank" rel="noreferrer"><code>https://storymaps.arcgis.com/stories/4979dd07507f4155bb92689860dd5089</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">NAIP GeoHub</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/99-1800/edit" target="_blank" rel="noreferrer"><code>99-1800</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/99-1800" target="_blank" rel="noreferrer"><code>99-1800</code></a></div><div class="task-meta">Website URL: <a href="https://naip-usdaonline.hub.arcgis.com/" target="_blank" rel="noreferrer"><code>https://naip-usdaonline.hub.arcgis.com/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">National Crimes: A New National Data Set of Lynchings in the United States, 1883 to 1941</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/fca819ea-17eb-4990-b5d4-7601d194b373/edit" target="_blank" rel="noreferrer"><code>fca819ea-17eb-4990-b5d4-7601d194b373</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/fca819ea-17eb-4990-b5d4-7601d194b373" target="_blank" rel="noreferrer"><code>fca819ea-17eb-4990-b5d4-7601d194b373</code></a></div><div class="task-meta">Website URL: <a href="https://doi.org/10.1177/2378023119841780" target="_blank" rel="noreferrer"><code>https://doi.org/10.1177/2378023119841780</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Native Land Digital</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/native-land-ca-interactive-map/edit" target="_blank" rel="noreferrer"><code>native-land-ca-interactive-map</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/native-land-ca-interactive-map" target="_blank" rel="noreferrer"><code>native-land-ca-interactive-map</code></a></div><div class="task-meta">Website URL: <a href="https://native-land.ca" target="_blank" rel="noreferrer"><code>https://native-land.ca</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">OpenIndexMaps of the Mississippi River ArcGIS Online Story Map</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/1414-0000001/edit" target="_blank" rel="noreferrer"><code>1414-0000001</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/1414-0000001" target="_blank" rel="noreferrer"><code>1414-0000001</code></a></div><div class="task-meta">Website URL: <a href="https://storymaps.arcgis.com/stories/c5888d46f39848aa9bd6479afcc6314a" target="_blank" rel="noreferrer"><code>https://storymaps.arcgis.com/stories/c5888d46f39848aa9bd6479afcc6314a</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">PLSS Records [Hoover Hills region, Indiana]</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/13960-t8wb2dg4f/edit" target="_blank" rel="noreferrer"><code>13960-t8wb2dg4f</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/13960-t8wb2dg4f" target="_blank" rel="noreferrer"><code>13960-t8wb2dg4f</code></a></div><div class="task-meta">Website URL: <a href="https://inmap-hub.maps.arcgis.com/apps/webappviewer/index.html?id=f52808a8aa064f5ab6e7d4c11501d533" target="_blank" rel="noreferrer"><code>https://inmap-hub.maps.arcgis.com/apps/webappviewer/index.html?id=f52808a8aa064f5ab6e7d4c11501d533</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Photogrammar: The FSA-OWI Photographic Collection, 1935-1944</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/e940e47d-fe2a-4cff-a471-40b203a0c714/edit" target="_blank" rel="noreferrer"><code>e940e47d-fe2a-4cff-a471-40b203a0c714</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/e940e47d-fe2a-4cff-a471-40b203a0c714" target="_blank" rel="noreferrer"><code>e940e47d-fe2a-4cff-a471-40b203a0c714</code></a></div><div class="task-meta">Website URL: <a href="http://photogrammar.yale.edu/" target="_blank" rel="noreferrer"><code>http://photogrammar.yale.edu/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Redistricting Data Hub</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/7c1c20e3-9a8a-4902-b7de-9062ea2f50c7/edit" target="_blank" rel="noreferrer"><code>7c1c20e3-9a8a-4902-b7de-9062ea2f50c7</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/7c1c20e3-9a8a-4902-b7de-9062ea2f50c7" target="_blank" rel="noreferrer"><code>7c1c20e3-9a8a-4902-b7de-9062ea2f50c7</code></a></div><div class="task-meta">Website URL: <a href="https://redistrictingdatahub.org" target="_blank" rel="noreferrer"><code>https://redistrictingdatahub.org</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">SARS-ANI</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/99-1700/edit" target="_blank" rel="noreferrer"><code>99-1700</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/99-1700" target="_blank" rel="noreferrer"><code>99-1700</code></a></div><div class="task-meta">Website URL: <a href="https://github.com/amel-github/sars-ani" target="_blank" rel="noreferrer"><code>https://github.com/amel-github/sars-ani</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">The American Revolution and the Fate of the World: How the American Revolution changed the trajectory of the world</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/umd-L5B6Vvpi3R2x/edit" target="_blank" rel="noreferrer"><code>umd-L5B6Vvpi3R2x</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/umd-L5B6Vvpi3R2x" target="_blank" rel="noreferrer"><code>umd-L5B6Vvpi3R2x</code></a></div><div class="task-meta">Website URL: <a href="https://storymaps.arcgis.com/stories/ca319d6d927d4155a2d74193ed9eaeda" target="_blank" rel="noreferrer"><code>https://storymaps.arcgis.com/stories/ca319d6d927d4155a2d74193ed9eaeda</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">The California Police Scorecard</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/c278cacd0-b757-46be-be0e-2e98cd7ba5f5/edit" target="_blank" rel="noreferrer"><code>c278cacd0-b757-46be-be0e-2e98cd7ba5f5</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/c278cacd0-b757-46be-be0e-2e98cd7ba5f5" target="_blank" rel="noreferrer"><code>c278cacd0-b757-46be-be0e-2e98cd7ba5f5</code></a></div><div class="task-meta">Website URL: <a href="https://policescorecard.org/" target="_blank" rel="noreferrer"><code>https://policescorecard.org/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">The Missing Link</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/f11a86e58f134873beba16424190c4c3/edit" target="_blank" rel="noreferrer"><code>f11a86e58f134873beba16424190c4c3</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/f11a86e58f134873beba16424190c4c3" target="_blank" rel="noreferrer"><code>f11a86e58f134873beba16424190c4c3</code></a></div><div class="task-meta">Website URL: <a href="https://storymaps.arcgis.com/collections/f11a86e58f134873beba16424190c4c3" target="_blank" rel="noreferrer"><code>https://storymaps.arcgis.com/collections/f11a86e58f134873beba16424190c4c3</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">The Stanford Open Policing Project</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/stanford-c945fd39-976f-470b-8e4a-fdc8a7863b74/edit" target="_blank" rel="noreferrer"><code>stanford-c945fd39-976f-470b-8e4a-fdc8a7863b74</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/stanford-c945fd39-976f-470b-8e4a-fdc8a7863b74" target="_blank" rel="noreferrer"><code>stanford-c945fd39-976f-470b-8e4a-fdc8a7863b74</code></a></div><div class="task-meta">Website URL: <a href="https://openpolicing.stanford.edu/" target="_blank" rel="noreferrer"><code>https://openpolicing.stanford.edu/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Ukraine Data Explorer</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/038652fd-39b1-4578-9f3e-ef9253af8cb3/edit" target="_blank" rel="noreferrer"><code>038652fd-39b1-4578-9f3e-ef9253af8cb3</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/038652fd-39b1-4578-9f3e-ef9253af8cb3" target="_blank" rel="noreferrer"><code>038652fd-39b1-4578-9f3e-ef9253af8cb3</code></a></div><div class="task-meta">Website URL: <a href="https://data.humdata.org/visualization/ukraine-humanitarian-operations/" target="_blank" rel="noreferrer"><code>https://data.humdata.org/visualization/ukraine-humanitarian-operations/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">WHAIFinder (Wisconsin Historic Aerial Imagery Finder)</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/5F3EEF4C-D1EA-4AC8-A2C5-774D21E78D46/edit" target="_blank" rel="noreferrer"><code>5F3EEF4C-D1EA-4AC8-A2C5-774D21E78D46</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/5F3EEF4C-D1EA-4AC8-A2C5-774D21E78D46" target="_blank" rel="noreferrer"><code>5F3EEF4C-D1EA-4AC8-A2C5-774D21E78D46</code></a></div><div class="task-meta">Website URL: <a href="https://maps.sco.wisc.edu/WHAIFinder/" target="_blank" rel="noreferrer"><code>https://maps.sco.wisc.edu/WHAIFinder/</code></a></div></div>
-        <div></div>
-      </article>
-      <article class="record-item">
-        <div><div class="task-name">Web Map of 4G LTE Coverage as of May 15, 2021 (AT&amp;T Mobility, T-Mobile, UScellular, Verizon)</div><div class="task-meta">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/6c1b2e73d9d749cdb7bc88a0d1bdd25b/edit" target="_blank" rel="noreferrer"><code>6c1b2e73d9d749cdb7bc88a0d1bdd25b</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Catalog page: <a href="https://geo.btaa.org/catalog/6c1b2e73d9d749cdb7bc88a0d1bdd25b" target="_blank" rel="noreferrer"><code>6c1b2e73d9d749cdb7bc88a0d1bdd25b</code></a></div><div class="task-meta">Website URL: <a href="https://fcc.maps.arcgis.com/apps/webappviewer/index.html?id=6c1b2e73d9d749cdb7bc88a0d1bdd25b" target="_blank" rel="noreferrer"><code>https://fcc.maps.arcgis.com/apps/webappviewer/index.html?id=6c1b2e73d9d749cdb7bc88a0d1bdd25b</code></a></div></div>
-        <div></div>
-      </article>
-    </div>
-  </section>
+<body class="home">
+  <header>
+    <a href="../../">← Harvest Task Dashboard</a>
+    <h1>Standalone Websites by Institution</h1>
+    <p class="lede">Websites that are listed in the Geoportal but not harvested, grouped by the institution in their ID. IDs that do not match an institution are under Other.</p>
+  </header>
+<nav class="institution-index" aria-label="Institutions">
+  <h2>BTAA universities</h2>
+  <ul>
+    <li><a href="#indiana-university">Indiana University</a> <span class="muted">(1)</span></li>
+    <li><a href="#purdue-university">Purdue University</a> <span class="muted">(2)</span></li>
+    <li><a href="#university-of-illinois-urbana-campaign">University of Illinois Urbana-Campaign</a> <span class="muted">(1)</span></li>
+    <li><a href="#university-of-iowa">University of Iowa</a> <span class="muted">(1)</span></li>
+    <li><a href="#university-of-michigan">University of Michigan</a> <span class="muted">(1)</span></li>
+    <li><a href="#university-of-minnesota">University of Minnesota</a> <span class="muted">(3)</span></li>
+    <li><a href="#university-of-wisconsin-madison">University of Wisconsin-Madison</a> <span class="muted">(1)</span></li>
+  </ul>
+  <h2>Other sources</h2>
+  <ul>
+    <li><a href="#other">Other</a> <span class="muted">(28)</span></li>
+  </ul>
+</nav>
+<main class="card card--blue">
+  <table class="harvesters records records--list">
+    <thead><tr><th>Website</th><th>GitHub issue</th></tr></thead>
+    <tbody id="indiana-university">
+      <tr><th colspan="2" scope="rowgroup">Indiana University <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Indiana Spatial Data Portal</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/01d-02/edit" target="_blank" rel="noreferrer">01d-02</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/01d-02" target="_blank" rel="noreferrer">01d-02</a> · Website: <a href="https://gis.iu.edu/s/isdp/page/home" target="_blank" rel="noreferrer">https://gis.iu.edu/s/isdp/page/home</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+    </tbody>
+    <tbody id="purdue-university">
+      <tr><th colspan="2" scope="rowgroup">Purdue University <span class="muted">(2)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Indiana Statewide LiDAR: 2011-2013</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/09a-02/edit" target="_blank" rel="noreferrer">09a-02</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/09a-02" target="_blank" rel="noreferrer">09a-02</a> · Website: <a href="https://doi.org/10.5069/G9959FHZ" target="_blank" rel="noreferrer">https://doi.org/10.5069/G9959FHZ</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Indiana Statewide LiDAR: 2016-2020</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/09a-03/edit" target="_blank" rel="noreferrer">09a-03</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/09a-03" target="_blank" rel="noreferrer">09a-03</a> · Website: <a href="https://lidar.digitalforestry.org" target="_blank" rel="noreferrer">https://lidar.digitalforestry.org</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-illinois-urbana-campaign">
+      <tr><th colspan="2" scope="rowgroup">University of Illinois Urbana-Campaign <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Travel Midwest</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/02a-05/edit" target="_blank" rel="noreferrer">02a-05</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/02a-05" target="_blank" rel="noreferrer">02a-05</a> · Website: <a href="https://travelmidwest.com" target="_blank" rel="noreferrer">https://travelmidwest.com</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-iowa">
+      <tr><th colspan="2" scope="rowgroup">University of Iowa <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Interactive map of coal mines in Iowa</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/03a-01-001/edit" target="_blank" rel="noreferrer">03a-01-001</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/03a-01-001" target="_blank" rel="noreferrer">03a-01-001</a> · Website: <a href="https://programs.iowadnr.gov/maps/coalmines/" target="_blank" rel="noreferrer">https://programs.iowadnr.gov/maps/coalmines/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-michigan">
+      <tr><th colspan="2" scope="rowgroup">University of Michigan <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>ICPSR (Inter-university Consortium for Political and Social Research)</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/07d-03/edit" target="_blank" rel="noreferrer">07d-03</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/07d-03" target="_blank" rel="noreferrer">07d-03</a> · Website: <a href="https://www.icpsr.umich.edu" target="_blank" rel="noreferrer">https://www.icpsr.umich.edu</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-minnesota">
+      <tr><th colspan="2" scope="rowgroup">University of Minnesota <span class="muted">(3)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Earthstat</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/05d-08/edit" target="_blank" rel="noreferrer">05d-08</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/05d-08" target="_blank" rel="noreferrer">05d-08</a> · Website: <a href="http://www.earthstat.org/" target="_blank" rel="noreferrer">http://www.earthstat.org/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Minnesota Historical Aerial Photographs Online (MHAPO), 1920-2000</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/05d-09/edit" target="_blank" rel="noreferrer">05d-09</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/05d-09" target="_blank" rel="noreferrer">05d-09</a> · Website: <a href="https://www.lib.umn.edu/apps/mhapo" target="_blank" rel="noreferrer">https://www.lib.umn.edu/apps/mhapo</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Minnesota Natural Resource Atlas</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/05d-11/edit" target="_blank" rel="noreferrer">05d-11</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/05d-11" target="_blank" rel="noreferrer">05d-11</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+    </tbody>
+    <tbody id="university-of-wisconsin-madison">
+      <tr><th colspan="2" scope="rowgroup">University of Wisconsin-Madison <span class="muted">(1)</span></th></tr>
+      <tr>
+        <td>
+          <strong>Wisconsin Coastal Atlas</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/10d-02/edit" target="_blank" rel="noreferrer">10d-02</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/10d-02" target="_blank" rel="noreferrer">10d-02</a> · Website: <a href="https://www.wicoastalatlas.net" target="_blank" rel="noreferrer">https://www.wicoastalatlas.net</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+    </tbody>
+    <tbody id="other">
+      <tr><th colspan="2" scope="rowgroup">Other <span class="muted">(28)</span></th></tr>
+      <tr>
+        <td>
+          <strong>ARC Research, Evaluations, Maps, and Data</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/99-1600/edit" target="_blank" rel="noreferrer">99-1600</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/99-1600" target="_blank" rel="noreferrer">99-1600</a> · Website: <a href="https://www.arc.gov/research-evaluations-maps-data/" target="_blank" rel="noreferrer">https://www.arc.gov/research-evaluations-maps-data/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Anti-Eviction Mapping Project</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/1da01b9b-4bfb-48fc-8444-ef61cab82bef/edit" target="_blank" rel="noreferrer">1da01b9b-4bfb-48fc-8444-ef61cab82bef</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/1da01b9b-4bfb-48fc-8444-ef61cab82bef" target="_blank" rel="noreferrer">1da01b9b-4bfb-48fc-8444-ef61cab82bef</a> · Website: <a href="https://antievictionmap.com/" target="_blank" rel="noreferrer">https://antievictionmap.com/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>COVID-19 Housing Protection Legislation &amp; Housing Justice Action</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/cb23008b-695c-471f-a916-84da0fd6af17/edit" target="_blank" rel="noreferrer">cb23008b-695c-471f-a916-84da0fd6af17</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/cb23008b-695c-471f-a916-84da0fd6af17" target="_blank" rel="noreferrer">cb23008b-695c-471f-a916-84da0fd6af17</a> · Website: <a href="https://covid19.antievictionmap.com/#lat=20&amp;lng=40&amp;z=3&amp;states=true&amp;cities=true&amp;nations=true&amp;rentstrike=true/" target="_blank" rel="noreferrer">https://covid19.antievictionmap.com/#lat=20&amp;lng=40&amp;z=3&amp;states=true&amp;cities=true&amp;nations=true&amp;rentstrike=true/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Census Data (ArcGIS Living Atlas of the World)</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/99-1200-001/edit" target="_blank" rel="noreferrer">99-1200-001</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/99-1200-001" target="_blank" rel="noreferrer">99-1200-001</a> · Website: <a href="https://livingatlas.arcgis.com/en/browse/#d=2&amp;q=census&amp;rgnCode=US&amp;cont=true&amp;authoritative=true" target="_blank" rel="noreferrer">https://livingatlas.arcgis.com/en/browse/#d=2&amp;q=census&amp;rgnCode=US&amp;cont=true&amp;authoritative=true</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Diversity Data Kids</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/1000f-0004/edit" target="_blank" rel="noreferrer">1000f-0004</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/1000f-0004" target="_blank" rel="noreferrer">1000f-0004</a> · Website: <a href="https://data.diversitydatakids.org" target="_blank" rel="noreferrer">https://data.diversitydatakids.org</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Electing the House of Representatives</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/1ec6931a-c772-46a7-a969-b1120e3fad27/edit" target="_blank" rel="noreferrer">1ec6931a-c772-46a7-a969-b1120e3fad27</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/1ec6931a-c772-46a7-a969-b1120e3fad27" target="_blank" rel="noreferrer">1ec6931a-c772-46a7-a969-b1120e3fad27</a> · Website: <a href="https://dsl.richmond.edu/panorama/congress/" target="_blank" rel="noreferrer">https://dsl.richmond.edu/panorama/congress/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Election Data: Iowa</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/sos_iowa_gov_elections/edit" target="_blank" rel="noreferrer">sos_iowa_gov_elections</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/sos_iowa_gov_elections" target="_blank" rel="noreferrer">sos_iowa_gov_elections</a> · Website: <a href="https://sos.iowa.gov/precinct-and-district-shapefiles" target="_blank" rel="noreferrer">https://sos.iowa.gov/precinct-and-district-shapefiles</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Eyes on Russia Map</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/584c4cdf-a8df-4c8c-88c7-5a4281ace41b/edit" target="_blank" rel="noreferrer">584c4cdf-a8df-4c8c-88c7-5a4281ace41b</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/584c4cdf-a8df-4c8c-88c7-5a4281ace41b" target="_blank" rel="noreferrer">584c4cdf-a8df-4c8c-88c7-5a4281ace41b</a> · Website: <a href="https://maphub.net/Cen4infoRes/russian-ukraine-monitor" target="_blank" rel="noreferrer">https://maphub.net/Cen4infoRes/russian-ukraine-monitor</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Great Lakes Alliance for Remote Sensing (GLARS)</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/77d-0002/edit" target="_blank" rel="noreferrer">77d-0002</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/77d-0002" target="_blank" rel="noreferrer">77d-0002</a> · Website: <a href="https://glars.org" target="_blank" rel="noreferrer">https://glars.org</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>IUCN Red List of Threatened Species</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/99-1500/edit" target="_blank" rel="noreferrer">99-1500</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/99-1500" target="_blank" rel="noreferrer">99-1500</a> · Website: <a href="https://www.iucnredlist.org/resources/spatial-data-download" target="_blank" rel="noreferrer">https://www.iucnredlist.org/resources/spatial-data-download</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Mapping Inequality: Redlining in New Deal America</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/d0177da4-b07c-4cee-ad3a-33279bf3473a/edit" target="_blank" rel="noreferrer">d0177da4-b07c-4cee-ad3a-33279bf3473a</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/d0177da4-b07c-4cee-ad3a-33279bf3473a" target="_blank" rel="noreferrer">d0177da4-b07c-4cee-ad3a-33279bf3473a</a> · Website: <a href="https://dsl.richmond.edu/panorama/redlining" target="_blank" rel="noreferrer">https://dsl.richmond.edu/panorama/redlining</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Mapping Police Violence Dashboard</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/8794fb01-04a7-43ee-84a4-739dd27a9a9b/edit" target="_blank" rel="noreferrer">8794fb01-04a7-43ee-84a4-739dd27a9a9b</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/8794fb01-04a7-43ee-84a4-739dd27a9a9b" target="_blank" rel="noreferrer">8794fb01-04a7-43ee-84a4-739dd27a9a9b</a> · Website: <a href="https://mappingpoliceviolence.org" target="_blank" rel="noreferrer">https://mappingpoliceviolence.org</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Morrill Reckoning</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/4979dd07507f4155bb92689860dd5089/edit" target="_blank" rel="noreferrer">4979dd07507f4155bb92689860dd5089</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/4979dd07507f4155bb92689860dd5089" target="_blank" rel="noreferrer">4979dd07507f4155bb92689860dd5089</a> · Website: <a href="https://storymaps.arcgis.com/stories/4979dd07507f4155bb92689860dd5089" target="_blank" rel="noreferrer">https://storymaps.arcgis.com/stories/4979dd07507f4155bb92689860dd5089</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>NAIP GeoHub</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/99-1800/edit" target="_blank" rel="noreferrer">99-1800</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/99-1800" target="_blank" rel="noreferrer">99-1800</a> · Website: <a href="https://naip-usdaonline.hub.arcgis.com/" target="_blank" rel="noreferrer">https://naip-usdaonline.hub.arcgis.com/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>National Crimes: A New National Data Set of Lynchings in the United States, 1883 to 1941</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/fca819ea-17eb-4990-b5d4-7601d194b373/edit" target="_blank" rel="noreferrer">fca819ea-17eb-4990-b5d4-7601d194b373</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/fca819ea-17eb-4990-b5d4-7601d194b373" target="_blank" rel="noreferrer">fca819ea-17eb-4990-b5d4-7601d194b373</a> · Website: <a href="https://doi.org/10.1177/2378023119841780" target="_blank" rel="noreferrer">https://doi.org/10.1177/2378023119841780</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Native Land Digital</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/native-land-ca-interactive-map/edit" target="_blank" rel="noreferrer">native-land-ca-interactive-map</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/native-land-ca-interactive-map" target="_blank" rel="noreferrer">native-land-ca-interactive-map</a> · Website: <a href="https://native-land.ca" target="_blank" rel="noreferrer">https://native-land.ca</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>OpenIndexMaps of the Mississippi River ArcGIS Online Story Map</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/1414-0000001/edit" target="_blank" rel="noreferrer">1414-0000001</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/1414-0000001" target="_blank" rel="noreferrer">1414-0000001</a> · Website: <a href="https://storymaps.arcgis.com/stories/c5888d46f39848aa9bd6479afcc6314a" target="_blank" rel="noreferrer">https://storymaps.arcgis.com/stories/c5888d46f39848aa9bd6479afcc6314a</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>PLSS Records [Hoover Hills region, Indiana]</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/13960-t8wb2dg4f/edit" target="_blank" rel="noreferrer">13960-t8wb2dg4f</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/13960-t8wb2dg4f" target="_blank" rel="noreferrer">13960-t8wb2dg4f</a> · Website: <a href="https://inmap-hub.maps.arcgis.com/apps/webappviewer/index.html?id=f52808a8aa064f5ab6e7d4c11501d533" target="_blank" rel="noreferrer">https://inmap-hub.maps.arcgis.com/apps/webappviewer/index.html?id=f52808a8aa064f5ab6e7d4c11501d533</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Photogrammar: The FSA-OWI Photographic Collection, 1935-1944</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/e940e47d-fe2a-4cff-a471-40b203a0c714/edit" target="_blank" rel="noreferrer">e940e47d-fe2a-4cff-a471-40b203a0c714</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/e940e47d-fe2a-4cff-a471-40b203a0c714" target="_blank" rel="noreferrer">e940e47d-fe2a-4cff-a471-40b203a0c714</a> · Website: <a href="http://photogrammar.yale.edu/" target="_blank" rel="noreferrer">http://photogrammar.yale.edu/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Redistricting Data Hub</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/7c1c20e3-9a8a-4902-b7de-9062ea2f50c7/edit" target="_blank" rel="noreferrer">7c1c20e3-9a8a-4902-b7de-9062ea2f50c7</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/7c1c20e3-9a8a-4902-b7de-9062ea2f50c7" target="_blank" rel="noreferrer">7c1c20e3-9a8a-4902-b7de-9062ea2f50c7</a> · Website: <a href="https://redistrictingdatahub.org" target="_blank" rel="noreferrer">https://redistrictingdatahub.org</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>SARS-ANI</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/99-1700/edit" target="_blank" rel="noreferrer">99-1700</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/99-1700" target="_blank" rel="noreferrer">99-1700</a> · Website: <a href="https://github.com/amel-github/sars-ani" target="_blank" rel="noreferrer">https://github.com/amel-github/sars-ani</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>The American Revolution and the Fate of the World: How the American Revolution changed the trajectory of the world</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/umd-L5B6Vvpi3R2x/edit" target="_blank" rel="noreferrer">umd-L5B6Vvpi3R2x</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/umd-L5B6Vvpi3R2x" target="_blank" rel="noreferrer">umd-L5B6Vvpi3R2x</a> · Website: <a href="https://storymaps.arcgis.com/stories/ca319d6d927d4155a2d74193ed9eaeda" target="_blank" rel="noreferrer">https://storymaps.arcgis.com/stories/ca319d6d927d4155a2d74193ed9eaeda</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>The California Police Scorecard</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/c278cacd0-b757-46be-be0e-2e98cd7ba5f5/edit" target="_blank" rel="noreferrer">c278cacd0-b757-46be-be0e-2e98cd7ba5f5</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/c278cacd0-b757-46be-be0e-2e98cd7ba5f5" target="_blank" rel="noreferrer">c278cacd0-b757-46be-be0e-2e98cd7ba5f5</a> · Website: <a href="https://policescorecard.org/" target="_blank" rel="noreferrer">https://policescorecard.org/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>The Missing Link</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/f11a86e58f134873beba16424190c4c3/edit" target="_blank" rel="noreferrer">f11a86e58f134873beba16424190c4c3</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/f11a86e58f134873beba16424190c4c3" target="_blank" rel="noreferrer">f11a86e58f134873beba16424190c4c3</a> · Website: <a href="https://storymaps.arcgis.com/collections/f11a86e58f134873beba16424190c4c3" target="_blank" rel="noreferrer">https://storymaps.arcgis.com/collections/f11a86e58f134873beba16424190c4c3</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>The Stanford Open Policing Project</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/stanford-c945fd39-976f-470b-8e4a-fdc8a7863b74/edit" target="_blank" rel="noreferrer">stanford-c945fd39-976f-470b-8e4a-fdc8a7863b74</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/stanford-c945fd39-976f-470b-8e4a-fdc8a7863b74" target="_blank" rel="noreferrer">stanford-c945fd39-976f-470b-8e4a-fdc8a7863b74</a> · Website: <a href="https://openpolicing.stanford.edu/" target="_blank" rel="noreferrer">https://openpolicing.stanford.edu/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Ukraine Data Explorer</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/038652fd-39b1-4578-9f3e-ef9253af8cb3/edit" target="_blank" rel="noreferrer">038652fd-39b1-4578-9f3e-ef9253af8cb3</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/038652fd-39b1-4578-9f3e-ef9253af8cb3" target="_blank" rel="noreferrer">038652fd-39b1-4578-9f3e-ef9253af8cb3</a> · Website: <a href="https://data.humdata.org/visualization/ukraine-humanitarian-operations/" target="_blank" rel="noreferrer">https://data.humdata.org/visualization/ukraine-humanitarian-operations/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>WHAIFinder (Wisconsin Historic Aerial Imagery Finder)</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/5F3EEF4C-D1EA-4AC8-A2C5-774D21E78D46/edit" target="_blank" rel="noreferrer">5F3EEF4C-D1EA-4AC8-A2C5-774D21E78D46</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/5F3EEF4C-D1EA-4AC8-A2C5-774D21E78D46" target="_blank" rel="noreferrer">5F3EEF4C-D1EA-4AC8-A2C5-774D21E78D46</a> · Website: <a href="https://maps.sco.wisc.edu/WHAIFinder/" target="_blank" rel="noreferrer">https://maps.sco.wisc.edu/WHAIFinder/</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Web Map of 4G LTE Coverage as of May 15, 2021 (AT&amp;T Mobility, T-Mobile, UScellular, Verizon)</strong>
+          <div class="detail">Website record: <a href="https://geomg.lib.umn.edu/admin/documents/6c1b2e73d9d749cdb7bc88a0d1bdd25b/edit" target="_blank" rel="noreferrer">6c1b2e73d9d749cdb7bc88a0d1bdd25b</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Catalog page: <a href="https://geo.btaa.org/catalog/6c1b2e73d9d749cdb7bc88a0d1bdd25b" target="_blank" rel="noreferrer">6c1b2e73d9d749cdb7bc88a0d1bdd25b</a> · Website: <a href="https://fcc.maps.arcgis.com/apps/webappviewer/index.html?id=6c1b2e73d9d749cdb7bc88a0d1bdd25b" target="_blank" rel="noreferrer">https://fcc.maps.arcgis.com/apps/webappviewer/index.html?id=6c1b2e73d9d749cdb7bc88a0d1bdd25b</a></div>
+        </td>
+        <td class="issue-links">
+        </td>
+      </tr>
+    </tbody>
+  </table>
+</main>
 </body>
 </html>
