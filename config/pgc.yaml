@@ -27,9 +27,8 @@ page:
   - Check that `inputs/05d-06/primary.csv` and `inputs/05d-06/distributions.csv` are on this
     computer. They hold the existing records, so the harvest can keep their IDs.
   after:
-  - Read the messages above for errors, and check that the counts look reasonable.
-  - If upload files were built, check the records to unpublish before uploading. They come
-    from comparing with the previous output file on this computer.
+  - Upload the files listed under Upload. If there are none, upload the primary and
+    distributions files.
   - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
     tags, and sync it. Then close the GitHub issue.'
   outputs:

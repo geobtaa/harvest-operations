@@ -15,9 +15,8 @@ page:
   before:
   - In the dashboard, download both current CSVs.
   after:
-  - Read the messages above for broken links.
-  - Review the output file. Websites that failed are changed to draft and have an `Admin Note`.
-  - Upload the output file.
+  - Upload the output file. Websites with broken links are changed to draft and have an `Admin
+    Note`.
   - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
     tags, and sync it. Then close the GitHub issue.'
   outputs:
