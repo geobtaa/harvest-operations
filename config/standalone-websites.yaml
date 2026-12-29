@@ -17,8 +17,7 @@ page:
   after:
   - Upload the output file. Websites with broken links are changed to draft and have an `Admin
     Note`.
-  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
-    tags, and sync it. Then close the GitHub issue.'
+  - Update and close the GitHub issue.
   outputs:
   - '`outputs/YYYY-MM-DD_standalone-websites_primary.csv`: only the standalone websites, with
     the harvest record last. Working websites get today''s `Date Accessioned`.'

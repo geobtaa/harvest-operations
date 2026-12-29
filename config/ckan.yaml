@@ -26,8 +26,7 @@ page:
   after:
   - Upload the files listed under Upload.
   - Run Reports in the dashboard, then commit the report and the registry files.
-  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
-    tags, and sync it. Then close the GitHub issue.'
+  - Update and close the GitHub issue.
   outputs:
   - '`outputs/YYYY-MM-DD_ckan_primary.csv`: all harvested records, plus the updated Harvest
     records.'
