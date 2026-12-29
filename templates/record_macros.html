@@ -1,4 +1,5 @@
-{# Table cells shared by the Triage and To do pages. #}
+{# Parts shared by the pages saved in reports/. #}
+{% macro restricted() %}<span title="Restricted login required" aria-label="restricted login required">🔒</span>{% endmacro %}
 {% macro record_cells(record, name) %}
 <td>
   <strong{% if name != record.full_name %} title="{{ record.full_name }}" aria-label="{{ record.full_name }}"{% endif %}>{{ name }}</strong>
@@ -12,5 +13,5 @@
 </td>
 {% endmacro %}
 {% macro record_button(record, label) %}
-{% if record.record_url %}<a class="record-button" href="{{ record.record_url }}" target="_blank" rel="noreferrer">{{ label }}</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span>{% else %}<span class="muted">None</span>{% endif %}
+{% if record.record_url %}<a class="record-button" href="{{ record.record_url }}" target="_blank" rel="noreferrer">{{ label }}</a> {{ restricted() }}{% else %}<span class="muted">None</span>{% endif %}
 {% endmacro %}

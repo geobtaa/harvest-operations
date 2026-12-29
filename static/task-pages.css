@@ -21,6 +21,10 @@
 }
 .jump-links a:hover { border-color: var(--ink); }
 .jump-links .jump-group { background: #e1eef6; font-weight: 700; }
+.institution-index { margin: 1rem 0; }
+.institution-index h2 { margin: 0.9rem 0 0.2rem; font-size: 1rem; }
+.institution-index ul { columns: 3 17rem; column-gap: 2rem; margin: 0; padding: 0; list-style: none; }
+.institution-index li { break-inside: avoid; padding: 0.15rem 0; }
 [id^="triage-"] { scroll-margin-top: 4rem; }
 section[id^="triage-"] > section { margin-bottom: 1.4rem; }
 
@@ -33,6 +37,9 @@ section[id^="triage-"] > section { margin-bottom: 1.4rem; }
 .records--todo thead th:nth-child(2) { width: auto; }
 .records--todo thead th:nth-child(3) { width: 11rem; }
 .records--todo thead th:nth-child(4) { width: 13rem; }
+.records--list thead th:nth-child(1) { width: auto; }
+.records--list thead th:nth-child(n+2) { width: 9.5rem; }
+.records--list tbody { scroll-margin-top: 1rem; }
 .issue-links a { display: block; margin-bottom: 0.4rem; }
 .records td { overflow-wrap: anywhere; }
 .records .note { white-space: pre-wrap; }
@@ -67,4 +74,5 @@ section[id^="triage-"] > section { margin-bottom: 1.4rem; }
   .tag-help dd { margin-bottom: 0.4rem; }
   .jump-links { position: static; }
   .records .note:empty { display: none; }
+  .records td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
 }

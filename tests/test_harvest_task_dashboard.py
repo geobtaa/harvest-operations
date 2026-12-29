@@ -772,8 +772,8 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "Harvest Task Retrospective" in retrospective_dashboard_html
     assert "Harvest Records by Institution" in institution_dashboard_html
     assert "Get Latest Source CSVs" not in institution_dashboard_html
-    assert "Table of Contents" in institution_dashboard_html
-    assert "Geoportal item counts are loaded from the development metadata API facet." in (
+    assert 'aria-label="Institutions"' in institution_dashboard_html
+    assert "development metadata API" in (
         institution_dashboard_html
     )
     assert "University of Minnesota" in institution_dashboard_html
@@ -787,9 +787,9 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert 'id="other"' in institution_dashboard_html
     assert '<div class="date-line">' not in institution_dashboard_html
     assert "No schedule" not in institution_dashboard_html
-    assert "Geoportal items: 12" in institution_dashboard_html
-    assert "Geoportal items: 3" in institution_dashboard_html
-    assert "Geoportal items: Not available" in institution_dashboard_html
+    assert 'data-label="Geoportal items">12</td>' in institution_dashboard_html
+    assert 'data-label="Geoportal items">3</td>' in institution_dashboard_html
+    assert 'data-label="Geoportal items">Not available</td>' in institution_dashboard_html
     assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=27d-01" in institution_dashboard_html
     assert "https://geomg.lib.umn.edu/admin/documents/task-1/edit" in institution_dashboard_html
     assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05f-01" in institution_dashboard_html
@@ -797,8 +797,8 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert institution_dashboard_html.index("County Parcels") < institution_dashboard_html.index("Building Permits")
     assert "Map Collections" in map_collections_dashboard_html
     assert "Get Latest Source CSVs" not in map_collections_dashboard_html
-    assert "Subject includes Maps" in map_collections_dashboard_html
-    assert "Table of Contents" in map_collections_dashboard_html
+    assert "Maps as a Subject" in map_collections_dashboard_html
+    assert 'aria-label="Institutions"' in map_collections_dashboard_html
     assert "County Parcels" in map_collections_dashboard_html
     assert "Road Centerlines" in map_collections_dashboard_html
     assert "Parcel Fabric" in map_collections_dashboard_html
@@ -806,9 +806,9 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "Building Permits" not in map_collections_dashboard_html
     assert "Geology Index" not in map_collections_dashboard_html
     assert "Count by Code:" not in map_collections_dashboard_html
-    assert "Periodicity:" not in map_collections_dashboard_html
-    assert "Geoportal items: 12" in map_collections_dashboard_html
-    assert "Geoportal items: 3" in map_collections_dashboard_html
+    assert "Periodicity" not in map_collections_dashboard_html
+    assert 'data-label="Geoportal items">12</td>' in map_collections_dashboard_html
+    assert 'data-label="Geoportal items">3</td>' in map_collections_dashboard_html
     assert "https://geomg.lib.umn.edu/admin/documents/task-1/edit" in map_collections_dashboard_html
     assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=27d-01" in (
         map_collections_dashboard_html
@@ -1011,7 +1011,7 @@ def test_harvest_task_dashboard_generates_standalone_websites_report(tmp_path: P
     assert standalone_dashboard_html == standalone_view_html
     assert "Standalone Websites by Institution" in standalone_dashboard_html
     assert "Get Latest Source CSVs" not in standalone_dashboard_html
-    assert "Table of Contents" in standalone_dashboard_html
+    assert 'aria-label="Institutions"' in standalone_dashboard_html
     assert "University of Minnesota" in standalone_dashboard_html
     assert "The Ohio State University" in standalone_dashboard_html
     assert "Other" in standalone_dashboard_html
@@ -1025,6 +1025,12 @@ def test_harvest_task_dashboard_generates_standalone_websites_report(tmp_path: P
     assert 'id="university-of-minnesota"' in standalone_dashboard_html
     assert 'id="the-ohio-state-university"' in standalone_dashboard_html
     assert 'id="other"' in standalone_dashboard_html
+    # Universities alphabetically, ignoring "The", then other sources.
+    positions = [
+        standalone_dashboard_html.index(f'href="#{name}"')
+        for name in ("the-ohio-state-university", "university-of-minnesota", "other")
+    ]
+    assert positions == sorted(positions)
     assert "https://geo.btaa.org/catalog/05b-27003" in standalone_dashboard_html
     assert "https://geo.btaa.org/catalog/11b-39003" in standalone_dashboard_html
     assert "https://geo.btaa.org/catalog/1000f-0004" in standalone_dashboard_html
@@ -1038,8 +1044,8 @@ def test_harvest_task_dashboard_generates_standalone_websites_report(tmp_path: P
     )
     assert "Create issue</a>" in standalone_dashboard_html
     assert "<code>w00_01</code>" not in standalone_dashboard_html
-    assert "Last harvested:" not in standalone_dashboard_html
-    assert "Periodicity:" not in standalone_dashboard_html
+    assert "Last harvested" not in standalone_dashboard_html
+    assert "Periodicity" not in standalone_dashboard_html
     assert Path(results["pages"]["standalone"]).name == (
         "harvest-task-dashboard-standalone-websites.html"
     )
@@ -1101,6 +1107,14 @@ def test_harvest_task_dashboard_supports_alphanumeric_institution_prefixes(
     institution_html = job.render_dashboard_view(report_type="institutions")
 
     assert "BTAA-GIN curated datasets" in institution_html
+    index_parts = [
+        "BTAA universities</h2>",
+        'href="#indiana-university"',
+        "Other sources</h2>",
+        'href="#btaa-gin-curated-datasets"',
+    ]
+    positions = [institution_html.index(part) for part in index_parts]
+    assert positions == sorted(positions)
     assert "Indiana University" in institution_html
     assert 'href="#btaa-gin-curated-datasets"' in institution_html
     assert "Curated Dataset Set" in institution_html

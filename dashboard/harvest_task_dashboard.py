@@ -6,12 +6,17 @@ from html import escape
 import os
 from pathlib import Path
 import re
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import quote, urlencode
 
 import pandas as pd
 import requests
 
+from dashboard.list_pages import (
+    build_institutions,
+    build_map_collections,
+    build_standalone_websites,
+)
 from dashboard.page_templates import render_saved_page
 from dashboard.todo_page import build_todo
 from dashboard.triage_page import build_triage
@@ -209,7 +214,7 @@ class HarvestTaskDashboardJob:
         self.geoportal_api_timeout_seconds = int(
             config.get("geoportal_api_timeout_seconds", DEFAULT_GEO_API_TIMEOUT_SECONDS)
         )
-        self.institution_map, self.institution_order = self._load_institution_map()
+        self.institution_map = self._load_institution_map()
         self._issue_index_cache: dict[str, dict[str, dict[str, str]]] = {}
         self._geoportal_code_count_cache: dict[str, int] = {}
         self._geoportal_code_counts_loaded = False
@@ -269,25 +274,23 @@ class HarvestTaskDashboardJob:
         self, name: str, harvest_df: pd.DataFrame, websites_df: pd.DataFrame
     ) -> str:
         """Build one of the PAGES. Saving a page and showing it both come here."""
-        if name == "review":
-            task_df = self._build_task_dataframe(harvest_df, websites_df)
-            return render_saved_page(
-                "triage.html", title=PAGES[name].title, **build_triage(self, task_df)
-            )
-        if name == "todo":
-            task_df = self._build_task_dataframe(harvest_df, websites_df)
-            return render_saved_page(
-                "todo.html", title=PAGES[name].title, **build_todo(self, task_df)
-            )
         if name == "retrospective":
             return self._render_retrospective_html(self._filter_harvest_view(harvest_df))
-        if name == "institutions":
-            return self._render_institution_record_list_html(harvest_df)
-        if name == "map-collections":
-            return self._render_map_collection_record_list_html(harvest_df)
-        return self._render_standalone_website_list_html(
-            self._filter_standalone_websites(websites_df)
-        )
+
+        template = "list.html"
+        if name == "review":
+            template = "triage.html"
+            values = build_triage(self, self._build_task_dataframe(harvest_df, websites_df))
+        elif name == "todo":
+            template = "todo.html"
+            values = build_todo(self, self._build_task_dataframe(harvest_df, websites_df))
+        elif name == "institutions":
+            values = build_institutions(self, harvest_df)
+        elif name == "map-collections":
+            values = build_map_collections(self, harvest_df)
+        else:
+            values = build_standalone_websites(self, self._filter_standalone_websites(websites_df))
+        return render_saved_page(template, title=PAGES[name].title, **values)
 
     def _render_harvest_report_view(self, workflow: str, report_date: str = "") -> str:
         if workflow not in self.dedicated_workflow_views:
@@ -645,384 +648,6 @@ class HarvestTaskDashboardJob:
             raise ValueError(f"No workflow dashboard could be written for {workflow_name}.")
         return latest_output_path
 
-    def _build_record_list_dataframe(self, harvest_df: pd.DataFrame) -> pd.DataFrame:
-        record_columns = [
-            "ID",
-            "Title",
-            "Identifier",
-            "Code",
-            "Last Harvested",
-            "Last Reviewed",
-            "Accrual Periodicity",
-            "Due Date",
-            "Due Status",
-            "Review Date",
-            "Review Status",
-        ]
-        if harvest_df.empty:
-            return pd.DataFrame(columns=record_columns)
-
-        working_df = harvest_df.copy()
-        self._ensure_columns(
-            working_df,
-            [
-                "ID",
-                "Title",
-                "Identifier",
-                "Code",
-                "Last Harvested",
-                "Accrual Periodicity",
-                "Provenance",
-                "Tag",
-                "Tags",
-            ],
-        )
-
-        record_rows: list[dict[str, Any]] = []
-        for _, harvest_row in working_df.iterrows():
-            row_dict = harvest_row.to_dict()
-            due_date = self._calculate_due_date(
-                row_dict.get("Last Harvested", ""),
-                row_dict.get("Accrual Periodicity", ""),
-            )
-            if self._has_pending_queue_tag(row_dict):
-                due_date = self._tag_due_date(row_dict) or self.today
-            review_date = self._calculate_review_date(
-                row_dict.get("Last Harvested", ""),
-                row_dict.get("Accrual Periodicity", ""),
-                row_dict,
-            )
-            last_reviewed = self._last_reviewed_date(row_dict)
-            record_rows.append(
-                {
-                    **row_dict,
-                    "Last Reviewed": (
-                        last_reviewed.strftime("%Y-%m-%d")
-                        if last_reviewed is not None
-                        else ""
-                    ),
-                    "Due Date": due_date.strftime("%Y-%m-%d") if due_date is not None else "",
-                    "Due Status": self._determine_due_status(due_date),
-                    "Review Date": review_date.strftime("%Y-%m-%d") if review_date is not None else "",
-                    "Review Status": self._determine_review_status(review_date),
-                    "__display_name": self._build_display_name(row_dict),
-                    "__periodicity_group": self._periodicity_group_label(
-                        row_dict.get("Accrual Periodicity", "")
-                    ),
-                    "__periodicity_order": self._periodicity_group_sort_key(
-                        row_dict.get("Accrual Periodicity", "")
-                    ),
-                    "__code_sort": self._record_code_sort_value(row_dict.get("Code", "")),
-                }
-            )
-
-        record_df = pd.DataFrame(record_rows)
-        sort_dates = record_df["Review Date"].where(
-            record_df["Review Date"].map(self._clean_value).astype(bool),
-            record_df["Due Date"],
-        )
-        record_df["__sort_date"] = pd.to_datetime(sort_dates, errors="coerce")
-        record_df = record_df.sort_values(
-            by=[
-                "__periodicity_order",
-                "__periodicity_group",
-                "__code_sort",
-                "__display_name",
-                "__sort_date",
-            ],
-            ascending=[True, True, True, True, True],
-            na_position="last",
-        ).reset_index(drop=True)
-        return record_df
-
-    def _build_institution_record_list_dataframe(self, harvest_df: pd.DataFrame) -> pd.DataFrame:
-        record_df = self._build_record_list_dataframe(harvest_df)
-        return self._decorate_institution_record_list_dataframe(record_df)
-
-    def _build_map_collection_record_list_dataframe(self, harvest_df: pd.DataFrame) -> pd.DataFrame:
-        record_df = self._build_record_list_dataframe(
-            self._filter_harvest_records_by_subject(harvest_df, "Maps")
-        )
-        return self._decorate_institution_record_list_dataframe(record_df)
-
-    def _decorate_institution_record_list_dataframe(
-        self,
-        record_df: pd.DataFrame,
-    ) -> pd.DataFrame:
-        if record_df.empty:
-            return record_df
-
-        record_df = record_df.copy()
-        geoportal_counts = self._geoportal_code_counts()
-        record_df["__institution_group"] = record_df["Code"].map(self._institution_label_for_code)
-        record_df["__institution_order"] = record_df["__institution_group"].map(
-            self._institution_group_sort_key
-        )
-        record_df["__geoportal_match_count"] = record_df["Code"].map(
-            lambda code: self._geoportal_match_count_for_code(code, geoportal_counts)
-        )
-        record_df = record_df.sort_values(
-            by=[
-                "__institution_order",
-                "__institution_group",
-                "__code_sort",
-                "__display_name",
-                "__sort_date",
-            ],
-            ascending=[True, True, True, True, True],
-            na_position="last",
-        ).reset_index(drop=True)
-        return record_df
-
-    def _build_standalone_website_list_dataframe(
-        self, standalone_websites_df: pd.DataFrame
-    ) -> pd.DataFrame:
-        record_columns = [
-            "ID",
-            "Title",
-            "Code",
-            "Public Link URL",
-            "Public Link Label",
-            "Hide Record Metadata",
-        ]
-        if standalone_websites_df.empty:
-            return pd.DataFrame(columns=record_columns)
-
-        working_df = standalone_websites_df.copy()
-        self._ensure_columns(working_df, ["ID", "Title", "Code"])
-
-        record_rows: list[dict[str, Any]] = []
-        for _, website_row in working_df.iterrows():
-            row_dict = website_row.to_dict()
-            standalone_id = self._clean_value(row_dict.get("ID", ""))
-            institution_group = self._institution_label_for_standalone_website(row_dict)
-            record_rows.append(
-                {
-                    **row_dict,
-                    "__display_name": self._build_display_name(row_dict),
-                    "__code_sort": self._record_code_sort_value(row_dict.get("Code", "")),
-                    "__institution_group": institution_group,
-                    "__institution_order": self._institution_group_sort_key(institution_group),
-                    "Public Link URL": self._standalone_catalog_url(standalone_id),
-                    "Public Link Label": standalone_id,
-                    "Hide Record Metadata": "true",
-                }
-            )
-
-        record_df = pd.DataFrame(record_rows)
-        record_df = record_df.sort_values(
-            by=["__institution_order", "__institution_group", "__code_sort", "__display_name", "ID"],
-            ascending=[True, True, True, True, True],
-            na_position="last",
-        ).reset_index(drop=True)
-        return record_df
-
-    def _render_institution_record_list_html(
-        self,
-        harvest_df: pd.DataFrame,
-    ) -> str:
-        record_df = self._build_institution_record_list_dataframe(harvest_df)
-        return self._render_grouped_record_list_html(
-            record_df=record_df,
-            group_column="__institution_group",
-            report_title=PAGES["institutions"].title,
-            intro_text=self._institution_report_intro_text(),
-            empty_message="No harvest records were found in the input file.",
-            include_table_of_contents=True,
-            task_cell_renderer=self._render_admin_record_list_task_cell,
-        )
-
-    def _render_map_collection_record_list_html(
-        self,
-        harvest_df: pd.DataFrame,
-    ) -> str:
-        record_df = self._build_map_collection_record_list_dataframe(harvest_df)
-        return self._render_grouped_record_list_html(
-            record_df=record_df,
-            group_column="__institution_group",
-            report_title=PAGES["map-collections"].title,
-            intro_text=self._map_collection_report_intro_text(),
-            empty_message="No map collection records were found in the input file.",
-            include_table_of_contents=True,
-            metadata_renderer=self._render_map_collection_metadata_cell,
-            task_cell_renderer=self._render_admin_record_list_task_cell,
-        )
-
-    def _render_standalone_website_list_html(
-        self,
-        standalone_websites_df: pd.DataFrame,
-    ) -> str:
-        record_df = self._build_standalone_website_list_dataframe(standalone_websites_df)
-        return self._render_grouped_record_list_html(
-            record_df=record_df,
-            group_column="__institution_group",
-            report_title=PAGES["standalone"].title,
-            intro_text=(
-                "This view lists standalone website records that are not harvested, "
-                "grouped by institution code prefix derived from the record ID, "
-                "with unmatched IDs collected under Other."
-            ),
-            empty_message="No standalone website records were found in the input file.",
-            include_table_of_contents=True,
-            record_action_renderer=self._render_standalone_issue_links,
-            header_action_html=self._render_new_standalone_website_issue_link(),
-            task_cell_renderer=self._render_standalone_website_task_cell,
-        )
-
-    def _render_grouped_record_list_html(
-        self,
-        record_df: pd.DataFrame,
-        group_column: str,
-        report_title: str,
-        intro_text: str,
-        empty_message: str,
-        include_table_of_contents: bool = False,
-        metadata_renderer: Callable[[pd.Series | dict[str, Any]], str] | None = None,
-        record_action_renderer: Callable[[pd.Series | dict[str, Any]], str] | None = None,
-        task_cell_renderer: Callable[[pd.Series | dict[str, Any]], str] | None = None,
-        header_action_html: str = "",
-    ) -> str:
-        html_parts = [
-            "<!DOCTYPE html>",
-            "<html lang=\"en\">",
-            "<head>",
-            "  <meta charset=\"UTF-8\">",
-            f"  <title>{escape(report_title)}</title>",
-            "  <style>",
-            "    :root {",
-            "      color-scheme: light;",
-            "      --ink: #17324d;",
-            "      --muted: #5b6b7d;",
-            "      --line: #d7e1ec;",
-            "      --panel: #ffffff;",
-            "      --panel-soft: #f6f9fc;",
-            "      --bg: #eef3f8;",
-            "      --accent: #1f6fb2;",
-            "      --reviews: #0f766e;",
-            "      --reviews-soft: #d8f3ee;",
-            "      --due: #b42318;",
-            "      --due-soft: #fee4e2;",
-            "      --scheduled: #b76e00;",
-            "      --scheduled-soft: #fff1d6;",
-            "      --no-schedule: #667085;",
-            "      --no-schedule-soft: #edf1f5;",
-            "    }",
-            "    * { box-sizing: border-box; }",
-            "    body { margin: 1.5rem auto; max-width: 1100px; padding: 0 1rem 2.5rem; font-family: \"Segoe UI\", sans-serif; line-height: 1.35; color: var(--ink); }",
-            "    h1, h2, p { margin-top: 0; }",
-            "    a { color: var(--accent); }",
-            "    .restricted-login-glyph { display: inline-block; margin-left: 0.25rem; font-size: 0.86em; vertical-align: text-top; }",
-            "    .muted { color: var(--muted); }",
-            "    code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }",
-            "    .source-box, .periodicity-section { border: 1px solid var(--line); border-radius: 16px; }",
-            "    .source-box { padding: 1rem; margin: 1rem 0 1.4rem; }",
-            "    .source-box ul { margin: 0.5rem 0 0; padding-left: 1.15rem; }",
-            "    .periodicity-section { overflow: hidden; margin-top: 1rem; }",
-            "    .section-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; border-bottom: 1px solid var(--line); }",
-            "    .section-meta { color: var(--muted); font-size: 0.82rem; }",
-            "    .toc-box { padding: 1rem; margin: 1rem 0 1.4rem; border: 1px solid var(--line); border-radius: 16px; }",
-            "    .toc-box ul { columns: 2; column-gap: 2rem; margin: 0.75rem 0 0; padding-left: 1.15rem; }",
-            "    .toc-box li { break-inside: avoid; margin-bottom: 0.35rem; }",
-            "    .header-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin: 1rem 0 1.2rem; }",
-            "    .record-list { display: grid; gap: 0; }",
-            "    .record-item { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr); gap: 1rem; padding: 0.85rem 1rem; border-top: 1px solid var(--line); }",
-            "    .record-item:first-child { border-top: none; }",
-            "    .task-name { font-weight: 700; margin-bottom: 0.2rem; }",
-            "    .task-meta, .timing-meta { color: var(--muted); font-size: 0.82rem; margin-top: 0.18rem; }",
-            "    .task-meta code, .timing-meta code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }",
-            "    .record-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }",
-            "    .action-link { display: inline-flex; align-items: center; padding: 0.34rem 0.62rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: var(--accent); font-size: 0.84rem; font-weight: 600; }",
-            "    .action-link:hover { border-color: var(--accent); }",
-            "    .date-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; font-weight: 700; }",
-            "    .status-pill { display: inline-flex; align-items: center; padding: 0.18rem 0.55rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }",
-            "    .status-pill--reviews { color: var(--reviews); }",
-            "    .status-pill--due { color: var(--due); }",
-            "    .status-pill--scheduled { color: var(--scheduled); }",
-            "    .status-pill--no-schedule { color: var(--no-schedule); }",
-            "    @media (max-width: 760px) { body { padding: 0 0.7rem 2rem; } .toc-box ul { columns: 1; } .record-item { grid-template-columns: 1fr; gap: 0.45rem; } .section-header { align-items: flex-start; flex-direction: column; } }",
-            "  </style>",
-            "</head>",
-            "<body>",
-        ]
-
-        html_parts.extend(
-            [
-                f"  <h1>{escape(report_title)}</h1>",
-                f"  <p class=\"muted\">{escape(intro_text)}</p>",
-            ]
-        )
-        if header_action_html:
-            html_parts.append(f"  <div class=\"header-actions\">{header_action_html}</div>")
-
-        if record_df.empty:
-            html_parts.extend(
-                [
-                    f"  <p>{escape(empty_message)}</p>",
-                    "</body>",
-                    "</html>",
-                ]
-            )
-            return "\n".join(html_parts)
-
-        if include_table_of_contents:
-            html_parts.extend(
-                [
-                    "  <nav class=\"toc-box\" aria-labelledby=\"institution-toc-heading\">",
-                    "    <h2 id=\"institution-toc-heading\">Table of Contents</h2>",
-                    "    <p class=\"muted\">Jump directly to an institution section.</p>",
-                    "    <ul>",
-                ]
-            )
-            for group_label in record_df[group_column].drop_duplicates().tolist():
-                group_anchor = self._slugify(group_label)
-                html_parts.append(
-                    "      <li>"
-                    f"<a href=\"#{escape(group_anchor, quote=True)}\">{escape(group_label)}</a>"
-                    "</li>"
-                )
-            html_parts.extend(
-                [
-                    "    </ul>",
-                    "  </nav>",
-                ]
-            )
-
-        for group_label, group_df in record_df.groupby(group_column, sort=False):
-            group_anchor = self._slugify(group_label)
-            html_parts.extend(
-                [
-                    f"  <section class=\"periodicity-section\" id=\"{escape(group_anchor, quote=True)}\">",
-                    "    <div class=\"section-header\">",
-                    f"      <h2>{escape(group_label)}</h2>",
-                    f"      <div class=\"section-meta\">{len(group_df)} record{'s' if len(group_df) != 1 else ''}</div>",
-                    "    </div>",
-                    "    <div class=\"record-list\">",
-                ]
-            )
-            for _, row in group_df.iterrows():
-                detail_html = (metadata_renderer or self._render_record_metadata_cell)(row)
-                if record_action_renderer is not None:
-                    action_html = record_action_renderer(row)
-                    if action_html:
-                        detail_html = f"{detail_html}<div class=\"record-actions\">{action_html}</div>"
-                html_parts.extend(
-                    [
-                        "      <article class=\"record-item\">",
-                        f"        <div>{(task_cell_renderer or self._render_task_cell)(row)}</div>",
-                        f"        <div>{detail_html}</div>",
-                        "      </article>",
-                    ]
-                )
-            html_parts.extend(
-                [
-                    "    </div>",
-                    "  </section>",
-                ]
-            )
-
-        html_parts.extend(["</body>", "</html>"])
-        return "\n".join(html_parts)
-
     def _render_combined_workflow_html(
         self,
         harvest_df: pd.DataFrame,
@@ -1229,12 +854,11 @@ class HarvestTaskDashboardJob:
         dedicated_workflows = set(self.dedicated_workflow_views)
         return view_df.loc[~normalized_workflow.isin(dedicated_workflows)].copy()
 
-    def _load_institution_map(self) -> tuple[dict[str, str], dict[str, int]]:
+    def _load_institution_map(self) -> dict[str, str]:
         if not self.code_schema_map_path.exists():
-            return {}, {}
+            return {}
 
         institution_map: dict[str, str] = {}
-        institution_order: dict[str, int] = {}
 
         with self.code_schema_map_path.open(encoding="utf-8", newline="") as map_file:
             reader = csv.reader(map_file)
@@ -1247,9 +871,8 @@ class HarvestTaskDashboardJob:
                 if not normalized_prefix or not institution_label:
                     continue
                 institution_map[normalized_prefix] = institution_label
-                institution_order.setdefault(institution_label, len(institution_order))
 
-        return institution_map, institution_order
+        return institution_map
 
     def _institution_label_for_code(self, code: Any) -> str:
         prefix = self._code_prefix(code)
@@ -1265,12 +888,6 @@ class HarvestTaskDashboardJob:
             if prefix:
                 return self.institution_map.get(prefix, OTHER_INSTITUTION_LABEL)
         return OTHER_INSTITUTION_LABEL
-
-    def _institution_group_sort_key(self, institution_label: str) -> int:
-        cleaned_label = self._clean_value(institution_label)
-        if cleaned_label == OTHER_INSTITUTION_LABEL:
-            return len(self.institution_order) + 1
-        return self.institution_order.get(cleaned_label, len(self.institution_order))
 
     def _standalone_code_prefix(self, value: Any) -> str:
         cleaned_value = self._clean_value(value)
@@ -1303,24 +920,6 @@ class HarvestTaskDashboardJob:
         if not alphanumeric:
             return ""
         return alphanumeric
-
-    def _institution_report_intro_text(self) -> str:
-        base_text = (
-            "This view lists all harvest records grouped by institution code prefix, "
-            "including ArcGIS Hub records, with unmatched codes collected under Other."
-        )
-        if not self.geoportal_api_facet_url:
-            return base_text
-        return f"{base_text} Geoportal item counts are loaded from the development metadata API facet."
-
-    def _map_collection_report_intro_text(self) -> str:
-        base_text = (
-            "This view lists harvest records whose Subject includes Maps, grouped by "
-            "institution code prefix, with unmatched codes collected under Other."
-        )
-        if not self.geoportal_api_facet_url:
-            return base_text
-        return f"{base_text} Geoportal item counts are loaded from the development metadata API facet."
 
     def _normalize_code_value(self, code: Any) -> str:
         return self._clean_value(code).lower()
@@ -1382,17 +981,6 @@ class HarvestTaskDashboardJob:
         if code_counts is None:
             return None
         return code_counts.get(self._normalize_code_value(cleaned_code), 0)
-
-    def _geoportal_count_label(self, row: pd.Series | dict[str, Any]) -> str:
-        count_value = row.get("__geoportal_match_count")
-        if count_value is None or pd.isna(count_value):
-            code_value = self._clean_value(row.get("Code", ""))
-            if not code_value:
-                return "Not available"
-            if not self.geoportal_api_facet_url:
-                return "Not configured"
-            return "Unavailable"
-        return str(int(count_value))
 
     def _fetch_geoportal_code_counts(self) -> dict[str, int] | None:
         page = 1
@@ -1807,41 +1395,6 @@ class HarvestTaskDashboardJob:
         )
         return "".join(task_parts)
 
-    def _render_admin_record_list_task_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        display_name = escape(self._build_display_name(row))
-        task_id = self._clean_value(row.get("ID", ""))
-        identifier = self._clean_value(row.get("Identifier", ""))
-        harvest_record_html = self._render_record_link(task_id, self._harvest_record_url(task_id))
-        identifier_html = self._render_identifier_links(identifier)
-        public_site_html = self._render_public_site_link(row)
-        public_site_line = (
-            f'<div class="task-meta">Geoportal link: {public_site_html}</div>'
-            if public_site_html != "<code>Not provided</code>"
-            else ""
-        )
-        return (
-            f'<div class="task-name">{display_name}</div>'
-            f'<div class="task-meta">Harvest record: {harvest_record_html}</div>'
-            f'<div class="task-meta">Identifier: {identifier_html}</div>'
-            f"{public_site_line}"
-        )
-
-    def _render_standalone_website_task_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        display_name = escape(self._build_display_name(row))
-        website_id = self._clean_value(row.get("ID", ""))
-        website_url = self._standalone_website_source_url(row)
-        source_url_line = (
-            f'<div class="task-meta">Website URL: {self._render_record_link(website_url, website_url)}</div>'
-            if website_url
-            else ""
-        )
-        return (
-            f'<div class="task-name">{display_name}</div>'
-            f'<div class="task-meta">Website record: {self._render_record_link(website_id, self._harvest_record_url(website_id))}</div>'
-            f'<div class="task-meta">Catalog page: {self._render_record_link(website_id, self._standalone_catalog_url(website_id))}</div>'
-            f"{source_url_line}"
-        )
-
     def _render_public_site_link(self, row: pd.Series | dict[str, Any]) -> str:
         task_id = self._clean_value(row.get("ID", ""))
         custom_url = self._clean_value(row.get("Public Link URL", ""))
@@ -1866,38 +1419,6 @@ class HarvestTaskDashboardJob:
         if not cleaned_id:
             return None
         return f"https://geo.btaa.org/catalog/{quote(cleaned_id, safe='')}"
-
-    def _render_record_metadata_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        if self._clean_value(row.get("Hide Record Metadata", "")).lower() in {
-            "1",
-            "true",
-            "yes",
-            "on",
-        }:
-            return ""
-        last_harvested = self._clean_value(row.get("Last Harvested", "")) or "Not yet harvested"
-        periodicity = self._clean_value(row.get("Accrual Periodicity", "")) or "Not provided"
-        geoportal_count = self._geoportal_count_label(row)
-        return (
-            f'<div class="timing-meta">Geoportal items: {escape(geoportal_count)}</div>'
-            f'<div class="timing-meta">Last harvested: {escape(last_harvested)}</div>'
-            f'<div class="timing-meta">Periodicity: {escape(periodicity)}</div>'
-        )
-
-    def _render_map_collection_metadata_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        if self._clean_value(row.get("Hide Record Metadata", "")).lower() in {
-            "1",
-            "true",
-            "yes",
-            "on",
-        }:
-            return ""
-        last_harvested = self._clean_value(row.get("Last Harvested", "")) or "Not yet harvested"
-        geoportal_count = self._geoportal_count_label(row)
-        return (
-            f'<div class="timing-meta">Geoportal items: {escape(geoportal_count)}</div>'
-            f'<div class="timing-meta">Last harvested: {escape(last_harvested)}</div>'
-        )
 
     def _harvest_record_url(self, record_id: str) -> str | None:
         cleaned_id = self._clean_value(record_id)
@@ -2353,10 +1874,7 @@ class HarvestTaskDashboardJob:
                 )
         return links
 
-    def _render_standalone_issue_links(self, row: pd.Series | dict[str, Any]) -> str:
-        if not self.issue_repositories:
-            return ""
-
+    def _standalone_issue_links(self, row: pd.Series | dict[str, Any]) -> list[dict[str, str]]:
         links = []
         task_key = self._standalone_issue_task_key(row)
         for issue_repository in self.issue_repositories:
@@ -2366,28 +1884,12 @@ class HarvestTaskDashboardJob:
                 issue_label = "Closed issue" if issue_state == "closed" else "Open issue"
                 issue_number = self._clean_value(existing_issue.get("number", ""))
                 label = f"{issue_label} #{issue_number}" if issue_number else issue_label
-                links.append(
-                    f'<a class="action-link" href="{escape(existing_issue["html_url"], quote=True)}" target="_blank" rel="noreferrer">{escape(label)}</a>'
-                )
+                links.append({"label": label, "url": existing_issue["html_url"]})
                 continue
 
             issue_url = self._build_standalone_issue_url(row, issue_repository)
-            links.append(
-                f'<a class="action-link" href="{escape(issue_url, quote=True)}" target="_blank" rel="noreferrer">Create issue</a>'
-            )
-        return "".join(links)
-
-    def _render_new_standalone_website_issue_link(self) -> str:
-        if not self.issue_repositories:
-            return ""
-
-        links = []
-        for issue_repository in self.issue_repositories:
-            issue_url = self._build_new_standalone_website_issue_url(issue_repository)
-            links.append(
-                f'<a class="action-link" href="{escape(issue_url, quote=True)}" target="_blank" rel="noreferrer">Create issue on GitHub for new website</a>'
-            )
-        return "".join(links)
+            links.append({"label": "Create issue", "url": issue_url})
+        return links
 
     def _build_issue_url(
         self,
