@@ -64,7 +64,7 @@ writes to the same dated output and report files as a full harvest.
 **Fix:** Give test files their own prefix, as `scripts/run_arcgis_review.py`
 already does.
 
-Where: `main.py`, `run_arcgis_stream`
+Where: `scripts/run_harvest.py`, `arcgis_test_run_config`
 
 ## Fix next: metadata quality
 
@@ -107,14 +107,16 @@ ArcGIS compares against the shared registry. With two people harvesting, the
 
 - **The dashboard freezes during some jobs.** *Reproduced.* Jobs started through
   `/jobs/{id}/run`, including Triage and Reports, block every other page until
-  they finish. Several harvest pages do the same while waiting on a slow site.
+  they finish. Several harvest pages did the same while waiting on a slow site;
+  *those were fixed 2026-12-28.*
 - **Errors are hidden.** *From reading.* If an ArcGIS, CKAN, or HDX harvest
-  crashes, the page says only "Stream closed."
+  crashes, the page says only "Stream closed." *Fixed 2026-12-28.*
 - **PGC and uMedia cannot run through the shared job route.** *Reproduced.*
   Neither is in the harvester list in `routers/jobs.py`. uMedia has its own page;
-  PGC works only from the terminal.
+  PGC works only from the terminal. *Both were added 2026-12-28; PGC still needs
+  a page.*
 - **Logs can mix.** *From reading.* Running PASDA and the website link check
-  together can send messages to the wrong page.
+  together can send messages to the wrong page. *Fixed 2026-12-28.*
 
 ## Smaller items
 

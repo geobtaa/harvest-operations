@@ -80,6 +80,7 @@
 
   <script>
     let eventSource = null;
+    let runFailed = false;
 
     function runHarvester(event) {
       event.preventDefault();
@@ -103,17 +104,18 @@
       });
       output.textContent = `Connecting to uMedia harvest stream for ${dateInput.value}...\n`;
       status.textContent = "Running";
+      runFailed = false;
       button.disabled = true;
-      eventSource = new EventSource(`/run-umedia-stream?${params.toString()}`);
+      eventSource = new EventSource(`/jobs/umedia/stream?${params.toString()}`);
 
       eventSource.onmessage = function (message) {
         if (message.data === "DONE") {
-          output.textContent += "uMedia harvester stream complete.\n";
-          status.textContent = "Complete";
+          status.textContent = runFailed ? "Failed. Review the messages." : "Complete";
           button.disabled = false;
           eventSource.close();
           eventSource = null;
         } else {
+          runFailed = runFailed || message.data.startsWith("ERROR");
           output.textContent += message.data + "\n";
         }
         output.scrollTop = output.scrollHeight;

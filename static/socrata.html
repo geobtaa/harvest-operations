@@ -69,7 +69,7 @@
       runFailed = false;
       appendMessage(output, "Connecting to the Socrata harvest stream...");
 
-      activeEventSource = new EventSource("/run-socrata-stream");
+      activeEventSource = new EventSource("/jobs/socrata/stream");
 
       activeEventSource.onmessage = function (event) {
         if (event.data === "DONE") {

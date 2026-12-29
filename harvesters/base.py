@@ -16,6 +16,11 @@ from utils.spatial_cleaner import spatial_cleaning
 from utils.validation import validation_pipeline
 from utils.distribution_writer import load_distribution_types
 from utils.derive_themes import derive_themes_from_keywords, load_theme_map
+from utils.harvest_progress import (
+    collect_fetched_records,
+    print_results,
+    print_upload_summary,
+)
 
 class BaseHarvester:
     def __init__(self, config):
@@ -219,23 +224,30 @@ class BaseHarvester:
         Orchestrate the full harvest workflow from reference-data loading through
         output writing, calling each pipeline stage in the expected order.
         """
+        print("[Pipeline] Loading reference data...")
         self.load_reference_data()
-        raw = self.fetch()
+        print("[Pipeline] Fetching records...")
+        raw = collect_fetched_records(self.fetch())
+        print("[Pipeline] Reading the fetched records...")
         parsed = self.parse(raw)
         flat = self.flatten(parsed)
+        print(f"[Pipeline] Building metadata for {len(flat)} record(s)...")
         df = self.build_dataframe(flat)
 
         df = (
             df.pipe(self.derive_fields)
               .pipe(self.add_defaults)
               .pipe(self.add_provenance)
-              .pipe(self.clean)
-              .pipe(self.validate)
         )
+        print(f"[Pipeline] Cleaning and validating {len(df)} row(s)...")
+        df = df.pipe(self.clean).pipe(self.validate)
 
+        print("[Pipeline] Writing output files...")
         results = self.write_outputs(df)
+        print_results(results)
         upload_summary = self.build_uploads(results)
         if upload_summary is not None:
             results["upload_summary"] = upload_summary
-        print(f"[Pipeline] Harvest complete: {results}")
+        print_upload_summary(upload_summary)
+        print("[Pipeline] Harvest complete.")
         return results

@@ -66,14 +66,14 @@ Nothing runs them automatically today.
 
 ### 4. Align the harvesters
 
-**Status:** In progress. Only the shared run path remains.
+**Status:** Done on 2026-12-28.
 
 - Move the copied ArcGIS, CKAN, and Socrata code into `utils/`. *The upload,
   report, and lookup code moved in step 1.*
 - Bring the older harvesters in line with the rules in `AGENTS.md`. *Done on
   2026-12-28.*
 - Run every harvester through one shared path instead of separate copies in
-  `main.py`.
+  `main.py`. *Harvests now run in the background, so other pages stay usable.*
 
 ### 5. Refresh the dashboard
 

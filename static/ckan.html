@@ -44,7 +44,7 @@
     function runHarvester() {
       const output = document.getElementById("stream-output");
       output.textContent = "Starting harvester...\n";
-      const eventSource = new EventSource("/run-ckan-stream");
+      const eventSource = new EventSource("/jobs/ckan/stream");
 
       eventSource.onmessage = function (event) {
         if (event.data === "DONE") {

@@ -20,7 +20,7 @@ never checked. It also defines extra methods that `AGENTS.md` no longer allows.
 1. Move the harvester back to `harvesters/`, its settings back to `config/`, and its
    page back to `static/`.
 2. Add it to `HARVESTER_REGISTRY` in `routers/jobs.py`.
-3. Restore its `/run-...-stream` route in `main.py`. Git commit `4397576` is the last
-   version that had both routes.
+3. Point its page at `/jobs/<job-id>/stream`, where the job ID is the name of its settings
+   file.
 4. Add a link to its page in `static/task-dashboard.html`. For ISGS, also restore
    `py_isgs` in `HARVEST_WORKFLOW_STATIC_PAGES` in `dashboard/harvest_task_dashboard.py`.

@@ -60,6 +60,7 @@
 
   <script>
     let eventSource = null;
+    let runFailed = false;
 
     function runHarvester() {
       const output = document.getElementById("stream-output");
@@ -72,18 +73,19 @@
 
       output.textContent = "Connecting to PASDA metadata-directory harvester stream...\n";
       status.textContent = "Running";
+      runFailed = false;
       button.disabled = true;
-      eventSource = new EventSource("/run-pasda-stream");
+      eventSource = new EventSource("/jobs/pasda/stream");
 
       eventSource.onmessage = function (event) {
         if (event.data === "DONE") {
-          output.textContent += "PASDA metadata-directory harvester stream complete.\n";
           output.scrollTop = output.scrollHeight;
-          status.textContent = "Complete";
+          status.textContent = runFailed ? "Failed. Review the messages." : "Complete";
           button.disabled = false;
           eventSource.close();
           eventSource = null;
         } else {
+          runFailed = runFailed || event.data.startsWith("ERROR");
           output.textContent += event.data + "\n";
           output.scrollTop = output.scrollHeight;
         }

@@ -162,6 +162,7 @@ class CkanHarvester(BaseHarvester):
             start += len(records)
             if total is not None and start >= total:
                 break
+            time.sleep(self.config.get("page_delay_seconds", 0))
 
     def flatten(self, harvested_records):
         return [record for record in harvested_records if isinstance(record, dict)]
@@ -652,6 +653,7 @@ def ckan_fetch_package_search_records(
         start += len(records)
         if total is not None and start >= total:
             break
+        time.sleep(config.get("page_delay_seconds", 0))
 
 
 def ckan_source(row: pd.Series) -> dict:

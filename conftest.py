@@ -23,7 +23,7 @@ CATEGORIES = {
 FILES = {
     "harvests": """
         arcgis_harvester arcgis_parent_context base_harvester build_uploads
-        ckan_harvester dataframe_priority harvester_template hdx_harvester main_arcgis
+        ckan_harvester dataframe_priority harvester_template hdx_harvester run_harvest
         run_arcgis_review socrata_harvester standalone_websites_harvester
     """,
     "pasda": "pasda_harvester pasda_s3_dashboard reprocess_pasda s3_xml",

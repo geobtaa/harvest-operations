@@ -29,10 +29,10 @@ The repository includes:
 
 | Path | Purpose |
 | --- | --- |
-| `main.py` | FastAPI entry point. Serves the admin UI, mounts `static/`, and exposes streaming or job-based run endpoints. |
+| `main.py` | FastAPI entry point. Serves the admin UI, and mounts `static/`. The run endpoints are in `routers/`. |
 | `harvesters/` | Source-specific harvester implementations such as ArcGIS, CKAN, Socrata, PASDA, HDX, OAI-QDC, and others. |
 | `harvesters/base.py` | Shared base class for the common harvest pipeline. |
-| `routers/` | FastAPI routers, including job execution endpoints such as `/jobs/{job_id}/run`. |
+| `routers/` | FastAPI routers, including job execution endpoints such as `/jobs/{job_id}/stream` and `/jobs/{job_id}/run`. |
 | `static/` | HTML pages used as the browser admin interface for launching harvesters and related tools. |
 | `config/` | YAML job definitions. These connect a job id to a harvester type plus the input and output file paths it should use. |
 | `schemas/` | Metadata schema files, schema maps, controlled value files, and other schema-support assets. |
@@ -57,8 +57,13 @@ The FastAPI app serves a lightweight admin UI from `/` using the files in `stati
 
 Depending on the page, the browser either:
 
-- calls a dedicated streaming endpoint such as `/run-arcgis-stream`, or
-- calls a more generic job endpoint such as `/jobs/{job_id}/run`.
+- calls `/jobs/{job_id}/stream`, which runs the harvest in the background and shows its
+  messages as it goes, or
+- calls `/jobs/{job_id}/run`, which returns the results when the job is finished.
+
+The streaming endpoint runs `scripts/run_harvest.py`, which also works from the terminal,
+for example `uv run python scripts/run_harvest.py ckan`. Closing the page stops the
+harvest, unless it has started saving files; then it finishes.
 
 The staged ArcGIS dataset curation workflow has its own **ArcGIS Curation
 Pipeline** page. It reads YAML jobs from `curation/jobs/`, exposes each pipeline

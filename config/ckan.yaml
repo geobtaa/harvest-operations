@@ -4,6 +4,7 @@ input_csv: inputs/harvest-workflow-inputs/py-ckan.csv
 hub_metadata_csv: reference_data/websites.csv
 rows: 100
 timeout: 60
+page_delay_seconds: 1  # pause between requests to the same portal
 output_primary_csv: outputs/ckan_primary.csv
 output_distributions_csv: outputs/ckan_distributions.csv
 output_report_csv: reports/ckan/ckan_report.csv

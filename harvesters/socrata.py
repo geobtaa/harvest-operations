@@ -207,6 +207,7 @@ class SocrataHarvester(BaseHarvester):
     def write_outputs(self, primary_df, distributions_df=None):
         if distributions_df is None:
             distributions_df = generate_secondary_table(primary_df.copy(), self.distribution_types)
+        print("[Socrata] Checking GeoJSON links. This can take several minutes.")
         distributions_df = filter_valid_socrata_geojson_distributions(distributions_df)
         results = super().write_outputs(primary_df, distributions_df)
         results["report_csv"] = write_harvest_report(
