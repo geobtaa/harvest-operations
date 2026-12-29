@@ -7,7 +7,7 @@ input_json_glob: concern/**/*.json
 provider: "University of Oregon"
 publisher: "Oregon Digital"
 source_id_prefix: "oredig"
-code: "16d-01"
+code: "17d-01"
 member_of: "64bd8c4c-8e60-4956-b43d-bdc3f93db488"
 default_language: "eng"
 default_resource_class: "Maps"

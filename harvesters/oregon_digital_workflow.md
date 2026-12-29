@@ -85,9 +85,9 @@ duplicates across those fields. The creator role group below is, in order,
 | `Access Rights` | Shared base default | Constant `Public`; not inferred from source access controls. |
 | `Publication State` | Shared base default | Constant `published`. |
 | `Identifier` | `identifier`; derived landing URL | Append landing URL to source identifiers and deduplicate. |
-| `Code` | Configuration `code` | Constant `16d-01`. |
+| `Code` | Configuration `code` | Constant `17d-01`. |
 | `Member Of` | Configuration `member_of` | Constant `64bd8c4c-8e60-4956-b43d-bdc3f93db488`, identifying the destination collection. |
-| `Is Part Of` | Configuration `is_part_of`, falling back to `code` | This job uses `16d-01`; not the Oregon Digital public collection ID or an OAI set spec. |
+| `Is Part Of` | Configuration `is_part_of`, falling back to `code` | This job uses `17d-01`; not the Oregon Digital public collection ID or an OAI set spec. |
 | `information` | Derived landing URL; fallback `replaces_url` | Reconstruct JSON URL from `base_url` and relative source-file path, then remove `.json` to obtain landing URL. Use `replaces_url` only when no landing URL is available. Stored as a URL list. |
 | `manifest` | Configuration `manifest_url_template`; derived landing URL | Use a configured template, else append `/manifest.json` to landing URL. This job has no template; the resulting candidate is not validated. |
 | `thumbnail` | Configuration `thumbnail_url_template` | Blank for this job because no template is configured. |
