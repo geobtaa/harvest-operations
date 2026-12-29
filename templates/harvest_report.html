@@ -1,0 +1,44 @@
+{% extends "saved_page.html" %}
+{% from "record_macros.html" import record_links %}
+{# On the public site, reports are one level deeper than the other pages. #}
+{% block home %}../../../{% endblock %}
+{% block intro %}Results of the harvest on {{ report_date }}. Names and links come from the current Harvest records.{% endblock %}
+{% block content %}
+<dl class="report-totals">
+  <div><dt>Portals</dt><dd>{{ portal_count }}</dd></div>
+  {% for group in groups %}
+  <div{% if group.label == "Errors" %} class="report-totals--errors"{% endif %}><dt>{{ group.label }}</dt><dd>{{ group.portals | length }}</dd></div>
+  {% endfor %}
+  {% for total in totals %}
+  <div><dt>{{ total.label }}</dt><dd>{{ total.value }}</dd></div>
+  {% endfor %}
+</dl>
+<main class="card card--blue">
+  {% if groups %}
+  <table class="harvesters records records--report">
+    <thead><tr><th>Portal</th>{% for column in columns %}<th class="number">{{ column }}</th>{% endfor %}</tr></thead>
+    {% for group in groups %}
+    <tbody>
+      <tr><th colspan="4" scope="rowgroup">{{ group.label }} <span class="muted">({{ group.portals | length }})</span></th></tr>
+      {% for portal in group.portals %}
+      <tr>
+        <td>
+          <strong>{{ portal.name }}</strong>
+          {{ record_links(portal.links) }}
+          {% if portal.message %}
+          <div class="error-message">{{ portal.message }}</div>
+          {% endif %}
+        </td>
+        {% for count in portal.counts %}
+        <td class="number" data-label="{{ columns[loop.index0] }}">{{ count }}</td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>There are no portals to list.</p>
+  {% endif %}
+</main>
+{% endblock %}

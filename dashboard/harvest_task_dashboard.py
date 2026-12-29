@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
-from html import escape
 import os
 from pathlib import Path
 import re
@@ -12,6 +11,7 @@ from urllib.parse import quote, urlencode
 import pandas as pd
 import requests
 
+from dashboard.harvest_report_page import build_harvest_report, build_report_list
 from dashboard.list_pages import (
     build_institutions,
     build_map_collections,
@@ -35,14 +35,7 @@ UNSCHEDULED_PERIODICITIES = {
     "unknown",
 }
 
-CONSOLIDATED_WORKFLOW_TITLES = {
-    "py_arcgis_hub": "Scan ArcGIS Hubs",
-    "py_ckan": "Scan CKAN Sites",
-    "py_socrata": "Scan Socrata Sites",
-}
-
 ADMIN_BASE_URL = "https://geomg.lib.umn.edu/admin"
-ADMIN_RESTRICTED_GLYPH = "🔒"
 
 DEFAULT_HARVEST_RECORDS_CSV = "inputs/harvest-records.csv"
 DEFAULT_WEBSITES_CSV = "reference_data/websites.csv"
@@ -98,28 +91,10 @@ ARCGIS_REPORT_NUMBER_COLUMNS = (
     "Unpublished Records",
 )
 ARCGIS_REPORT_STATUS_COLUMNS = ("Harvest Run", "Harvest Message")
-HARVEST_REPORT_WORKFLOW_CONFIG = {
-    "py_arcgis_hub": {
-        "title": "ArcGIS Hubs Harvest Report",
-        "results_heading": "ArcGIS Hub Harvest Results",
-        "current_heading": "Currently Harvested ArcGIS Hubs",
-        "empty_message": "No ArcGIS Hub harvest records were found in the input file.",
-        "description": "This report summarizes the ArcGIS Hub harvest run for the date shown below.",
-    },
-    "py_socrata": {
-        "title": "Socrata Harvest Report",
-        "results_heading": "Socrata Harvest Results",
-        "current_heading": "Currently Harvested Socrata Sites",
-        "empty_message": "No Socrata harvest records were found in the input file.",
-        "description": "This report summarizes the Socrata harvest run for the date shown below.",
-    },
-    "py_ckan": {
-        "title": "CKAN Harvest Report",
-        "results_heading": "CKAN Harvest Results",
-        "current_heading": "Currently Harvested CKAN Sites",
-        "empty_message": "No CKAN harvest records were found in the input file.",
-        "description": "This report summarizes the CKAN harvest run for the date shown below.",
-    },
+HARVEST_REPORT_TITLES = {
+    "py_arcgis_hub": "ArcGIS Hubs Harvest Report",
+    "py_socrata": "Socrata Harvest Report",
+    "py_ckan": "CKAN Harvest Report",
 }
 
 
@@ -219,9 +194,6 @@ class HarvestTaskDashboardJob:
         self._geoportal_code_count_cache: dict[str, int] = {}
         self._geoportal_code_counts_loaded = False
         self._geoportal_code_counts_available = False
-        self._latest_arcgis_report_cache: pd.DataFrame | None = None
-        self._latest_socrata_report_cache: pd.DataFrame | None = None
-        self._latest_ckan_report_cache: pd.DataFrame | None = None
 
     def harvest_pipeline(self) -> dict[str, Any]:
         """Do the work behind one dashboard button, or behind all of them."""
@@ -288,7 +260,7 @@ class HarvestTaskDashboardJob:
         elif name == "retrospective":
             template = "retrospective.html"
             values = build_retrospective(
-                self, self._filter_harvest_view(harvest_df), list(HARVEST_REPORT_WORKFLOW_CONFIG)
+                self, self._filter_harvest_view(harvest_df), list(HARVEST_REPORT_TITLES)
             )
         else:
             values = build_standalone_websites(self, self._filter_standalone_websites(websites_df))
@@ -297,80 +269,33 @@ class HarvestTaskDashboardJob:
     def _render_harvest_report_view(self, workflow: str, report_date: str = "") -> str:
         if workflow not in self.dedicated_workflow_views:
             raise ValueError(f"There are no harvest reports for {workflow}.")
-        report_path = None
+        report_path = self._latest_harvest_report_path(workflow)
         if report_date:
             report_path = self._harvest_report_path_for_date(workflow, report_date)
             if report_path is None:
-                raise ValueError(
-                    f"No {self._workflow_view_label(workflow)} report was found for {report_date}."
-                )
-        return self._render_combined_workflow_html(
-            self._filter_harvest_view(self._load_csv(self.harvest_records_path), workflow),
-            workflow=workflow,
-            historical_report_path=report_path,
+                raise ValueError(f"No {workflow} report was found for {report_date}.")
+        return self._render_harvest_report(
+            self._load_csv(self.harvest_records_path), workflow, report_path
         )
+
+    def _render_harvest_report(
+        self, harvest_df: pd.DataFrame, workflow: str, report_path: Path | None
+    ) -> str:
+        values = build_harvest_report(
+            self, self._filter_harvest_view(harvest_df, workflow), report_path
+        )
+        title = f"{self._harvest_report_title(workflow)} - {values['report_date']}"
+        return render_saved_page("harvest_report.html", title=title, **values)
 
     def render_workflow_report_archive(self, workflow: str) -> str:
         workflow_name = self._clean_value(workflow)
-        if workflow_name not in HARVEST_REPORT_WORKFLOW_CONFIG:
+        if workflow_name not in HARVEST_REPORT_TITLES:
             raise ValueError(f"Unsupported workflow report archive: {workflow_name}")
-
-        report_rows = []
-        for report_date, report_path in self._harvest_report_paths(workflow_name):
-            report_date_string = report_date.strftime("%Y-%m-%d")
-            report_url = (
-                "/jobs/harvest-task-dashboard/view?"
-                f"{urlencode({'workflow': workflow_name, 'report_date': report_date_string})}"
-            )
-            report_rows.append(
-                "        <tr>"
-                f"<th scope=\"row\">{escape(report_date_string)}</th>"
-                f"<td><a href=\"{escape(report_url, quote=True)}\">View report</a></td>"
-                f"<td><code>{escape(report_path.name)}</code></td>"
-                "</tr>"
-            )
-
-        report_title = self._harvest_report_title(workflow_name)
-        html_parts = [
-            "<!DOCTYPE html>",
-            '<html lang="en">',
-            "<head>",
-            '  <meta charset="UTF-8">',
-            f"  <title>{escape(report_title)} Reports</title>",
-            "  <style>",
-            "    :root { color-scheme: light; --ink: #17324d; --muted: #5b6b7d; --line: #d7e1ec; --link: #4f7f9f; --border: #9fbfd0; }",
-            '    body { margin: 1rem auto; max-width: 900px; padding: 0 1rem 2rem; font-family: "Segoe UI", sans-serif; line-height: 1.35; color: var(--ink); }',
-            "    h1, p { margin-top: 0; }",
-            "    a { color: var(--link); }",
-            "    .muted { color: var(--muted); }",
-            "    .report-list { border: 3px solid var(--border); }",
-            "    table { width: 100%; border-collapse: collapse; }",
-            "    th, td { padding: 0.75rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }",
-            "    tbody tr:last-child th, tbody tr:last-child td { border-bottom: none; }",
-            "    code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 4px; }",
-            "  </style>",
-            "</head>",
-            "<body>",
-            f"  <h1>{escape(report_title)} Reports</h1>",
-            "  <p class=\"muted\">Select a report date to view its harvest results.</p>",
-        ]
-        if report_rows:
-            html_parts.extend(
-                [
-                    "  <section class=\"report-list\">",
-                    "    <table>",
-                    "      <thead><tr><th>Date</th><th>Report</th><th>Source CSV</th></tr></thead>",
-                    "      <tbody>",
-                    *report_rows,
-                    "      </tbody>",
-                    "    </table>",
-                    "  </section>",
-                ]
-            )
-        else:
-            html_parts.append("  <p>No workflow reports are available.</p>")
-        html_parts.extend(["</body>", "</html>"])
-        return "\n".join(html_parts)
+        return render_saved_page(
+            "harvest_report_list.html",
+            title=f"{self._harvest_report_title(workflow_name)}s",
+            **build_report_list(self, workflow_name),
+        )
 
     def _load_csv(self, path: Path) -> pd.DataFrame:
         df = pd.read_csv(path, dtype=str).fillna("")
@@ -592,252 +517,21 @@ class HarvestTaskDashboardJob:
             for date_value, _ in self._harvest_report_paths(workflow)
         )
 
-    def _write_dedicated_workflow_dashboards(
-        self,
-        harvest_df: pd.DataFrame,
-    ) -> dict[str, str]:
-        dedicated_outputs: dict[str, str] = {}
-        for workflow_name in self.dedicated_workflow_views:
-            configured_path = self._dedicated_workflow_output_path(workflow_name)
-            if self._is_harvest_report_workflow(workflow_name):
-                output_path = self._write_historical_workflow_dashboards(
-                    harvest_df,
-                    workflow_name,
-                    configured_path,
-                )
-            else:
-                workflow_html = self._render_combined_workflow_html(
-                    self._filter_harvest_view(harvest_df, workflow_name),
-                    workflow=workflow_name,
-                )
-                report_date = self._latest_harvest_report_date(workflow_name)
+    def _write_dedicated_workflow_dashboards(self, harvest_df: pd.DataFrame) -> dict[str, str]:
+        """Save every dated harvest report. Return the newest one for each kind of portal."""
+        newest_reports: dict[str, str] = {}
+        for workflow in sorted(self.dedicated_workflow_views):
+            configured_path = self._dedicated_workflow_output_path(workflow)
+            # With no reports yet, save one page that lists the portals without results.
+            for path in [path for _, path in self._harvest_report_paths(workflow)] or [None]:
                 output_path = self._write_text(
-                    workflow_html,
-                    self._dated_output_path(configured_path, report_date=report_date),
+                    self._render_harvest_report(harvest_df, workflow, path),
+                    self._dated_output_path(
+                        configured_path, report_date=self._harvest_report_date_from_path(path)
+                    ),
                 )
-            dedicated_outputs[workflow_name] = str(output_path)
-        return dict(sorted(dedicated_outputs.items()))
-
-    def _write_historical_workflow_dashboards(
-        self,
-        harvest_df: pd.DataFrame,
-        workflow_name: str,
-        configured_path: Path,
-    ) -> Path:
-        report_paths = self._harvest_report_paths(workflow_name)
-        if not report_paths:
-            workflow_html = self._render_combined_workflow_html(
-                self._filter_harvest_view(harvest_df, workflow_name),
-                workflow=workflow_name,
-            )
-            return self._write_text(workflow_html, self._dated_output_path(configured_path))
-
-        latest_output_path: Path | None = None
-        for report_date, report_path in report_paths:
-            report_date_string = report_date.strftime("%Y-%m-%d")
-            workflow_html = self._render_combined_workflow_html(
-                self._filter_harvest_view(harvest_df, workflow_name),
-                workflow=workflow_name,
-                historical_report_path=report_path,
-            )
-            output_path = self._write_text(
-                workflow_html,
-                self._dated_output_path(configured_path, report_date=report_date_string),
-            )
-            latest_output_path = latest_output_path or output_path
-
-        if latest_output_path is None:
-            raise ValueError(f"No workflow dashboard could be written for {workflow_name}.")
-        return latest_output_path
-
-    def _render_combined_workflow_html(
-        self,
-        harvest_df: pd.DataFrame,
-        workflow: str,
-        historical_report_path: Path | None = None,
-    ) -> str:
-        workflow_name = self._clean_value(workflow) or "unspecified"
-        workflow_label = self._workflow_view_label(workflow_name)
-        is_harvest_report = self._is_harvest_report_workflow(workflow_name)
-        last_run = (
-            self._harvest_report_date_from_path(historical_report_path)
-            if historical_report_path is not None
-            else (
-                self._latest_harvest_report_date(workflow_name)
-                if is_harvest_report
-                else self._latest_harvest_date(harvest_df)
-            )
-        )
-        page_title = (
-            f"{self._harvest_report_title(workflow_name)} - {last_run or 'Unknown date'}"
-            if is_harvest_report
-            else f"{workflow_label} Harvest Overview"
-        )
-        current_records = self._prepare_harvest_record_view(harvest_df)
-        if is_harvest_report:
-            current_records = self._attach_harvest_report_numbers(
-                current_records,
-                workflow_name,
-                report_path=historical_report_path,
-            )
-        report_totals = (
-            self._harvest_report_totals(
-                current_records,
-                workflow_name,
-                report_path=historical_report_path,
-            )
-            if is_harvest_report
-            else {}
-        )
-
-        html_parts = [
-            "<!DOCTYPE html>",
-            "<html lang=\"en\">",
-            "<head>",
-            "  <meta charset=\"UTF-8\">",
-            f"  <title>{escape(page_title)}</title>",
-            "  <style>",
-            "    :root {",
-            "      color-scheme: light;",
-            "      --ink: #17324d;",
-            "      --muted: #5b6b7d;",
-            "      --line: #d7e1ec;",
-            "      --line-strong: #bfd0e2;",
-            "      --panel: #ffffff;",
-            "      --panel-soft: #f6f9fc;",
-            "      --bg: #eef3f8;",
-            "      --accent: #1f6fb2;",
-            "      --accent-soft: #dcecff;",
-            "      --success: #0f766e;",
-            "      --success-soft: #d8f3ee;",
-            "      --error: #b42318;",
-            "      --error-soft: #fee4e2;",
-            "    }",
-            "    * { box-sizing: border-box; }",
-            "    body { margin: 1.5rem auto; max-width: 1180px; padding: 0 1rem 2.5rem; font-family: \"Segoe UI\", sans-serif; line-height: 1.35; color: var(--ink); }",
-            "    h1, h2, p { margin-top: 0; }",
-            "    h1 { margin-bottom: 0.4rem; }",
-            "    h2 { margin-bottom: 0.9rem; }",
-            "    a { color: var(--accent); }",
-            "    .restricted-login-glyph { display: inline-block; margin-left: 0.25rem; font-size: 0.86em; vertical-align: text-top; }",
-            "    .muted { color: var(--muted); }",
-            "    code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }",
-            "    .source-box, .status-box, .section-box { border: 1px solid var(--line); border-radius: 16px; padding: 1rem; }",
-            "    .source-box { margin: 1rem 0 1.4rem; }",
-            "    .source-box ul { margin: 0.5rem 0 0; padding-left: 1.15rem; }",
-            "    .status-box { margin: 1.25rem 0 1.4rem; border-color: var(--success); }",
-            "    .status-label { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }",
-            "    .status-value { display: block; margin-top: 0.35rem; font-size: 1.65rem; font-weight: 700; color: var(--success); }",
-            "    .section-box { padding: 0; overflow: hidden; }",
-            "    .section-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem; border-bottom: 1px solid var(--line); }",
-            "    .section-meta { color: var(--muted); font-size: 0.82rem; }",
-            "    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }",
-            "    th, td { padding: 0.6rem 0.75rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }",
-            "    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }",
-            "    tbody tr:last-child td { border-bottom: none; }",
-            "    tbody tr.report-error { border-left: 3px solid var(--error); }",
-            "    tfoot th, tfoot td { border-top: 2px solid var(--line-strong); font-weight: 700; }",
-            "    .task-name { font-weight: 700; margin-bottom: 0.2rem; }",
-            "    .task-meta, .detail-meta { color: var(--muted); font-size: 0.82rem; margin-top: 0.18rem; }",
-            "    .task-meta code, .detail-meta code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }",
-            "    .run-pill { display: inline-flex; align-items: center; padding: 0.16rem 0.5rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }",
-            "    .run-pill--success { color: var(--success); }",
-            "    .run-pill--error { color: var(--error); }",
-            "    .run-pill--unknown { color: var(--muted); }",
-            "    .number-cell { text-align: right; white-space: nowrap; }",
-            "    @media (max-width: 840px) { body { padding: 0 0.7rem 2rem; } .section-header { align-items: flex-start; flex-direction: column; } table, thead, tbody, th, td, tr { display: block; } thead { display: none; } tbody tr { padding: 0.45rem 0.7rem; } td { border-bottom: none; padding: 0.25rem 0; } td::before { content: attr(data-label); display: block; color: var(--muted); font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.1rem; } }",
-            "  </style>",
-            "</head>",
-            "<body>",
-        ]
-
-        subtitle = (
-            self._harvest_report_description(workflow_name)
-            if is_harvest_report
-            else (
-                f"Generated from <code>{escape(str(self.harvest_records_path))}</code>. "
-                f"This view combines the current workflow status with the active {escape(workflow_label)} harvest record list."
-            )
-        )
-        html_parts.extend(
-            [
-                f"  <h1>{escape(page_title)}</h1>",
-                f"  <p class=\"muted\">{subtitle}</p>",
-            ]
-        )
-
-        html_parts.extend(
-            [
-                "  <div class=\"status-box\">",
-                f"    <span class=\"status-label\">{'Harvest report date' if is_harvest_report else 'Last time the process was run'}</span>",
-                f"    <strong class=\"status-value\">{escape(last_run or 'Unknown')}</strong>",
-                "  </div>",
-                "  <section class=\"section-box\">",
-                "    <div class=\"section-header\">",
-                f"      <h2>{escape(self._harvest_report_results_heading(workflow_name) if is_harvest_report else self._current_harvest_heading(workflow_name))}</h2>",
-                f"      <div class=\"section-meta\">{len(current_records)} record{'s' if len(current_records) != 1 else ''}</div>",
-                "    </div>",
-            ]
-        )
-
-        if current_records.empty:
-            html_parts.extend(
-                [
-                    f"    <div style=\"padding: 1rem;\">{escape(self._harvest_report_empty_message(workflow_name))}</div>",
-                    "  </section>",
-                    "</body>",
-                    "</html>",
-                ]
-            )
-            return "\n".join(html_parts)
-
-        html_parts.extend(
-            [
-                "    <table>",
-                "      <thead>",
-                "        <tr>",
-                "          <th>Harvest Record</th>",
-                "          <th>Harvest Run</th>",
-                "          <th class=\"number-cell\">Total Records Found</th>",
-                "          <th class=\"number-cell\">New Records</th>",
-                "          <th class=\"number-cell\">Unpublished Records</th>",
-                "        </tr>",
-                "      </thead>",
-                "      <tbody>",
-            ]
-        )
-        for _, row in current_records.iterrows():
-            row_class = ' class="report-error"' if self._is_harvest_report_error(row) else ""
-            html_parts.extend(
-                [
-                    f"        <tr{row_class}>",
-                    f"          <td data-label=\"Harvest Record\">{self._render_task_cell(row)}</td>",
-                    f"          <td data-label=\"Harvest Run\">{self._render_harvest_report_status_cell(row)}</td>",
-                    f"          <td class=\"number-cell\" data-label=\"Total Records Found\">{self._render_harvest_report_number_cell(row, 'Total Records Found')}</td>",
-                    f"          <td class=\"number-cell\" data-label=\"New Records\">{self._render_harvest_report_number_cell(row, 'New Records')}</td>",
-                    f"          <td class=\"number-cell\" data-label=\"Unpublished Records\">{self._render_harvest_report_number_cell(row, 'Unpublished Records')}</td>",
-                    "        </tr>",
-                ]
-            )
-        html_parts.extend(
-            [
-                "      </tbody>",
-                "      <tfoot>",
-                "        <tr>",
-                "          <th scope=\"row\">Total</th>",
-                "          <td></td>",
-                f"          <td class=\"number-cell\" data-label=\"Total Records Found\">{self._render_harvest_report_number_cell(report_totals, 'Total Records Found')}</td>",
-                f"          <td class=\"number-cell\" data-label=\"New Records\">{self._render_harvest_report_number_cell(report_totals, 'New Records')}</td>",
-                f"          <td class=\"number-cell\" data-label=\"Unpublished Records\">{self._render_harvest_report_number_cell(report_totals, 'Unpublished Records')}</td>",
-                "        </tr>",
-                "      </tfoot>",
-                "    </table>",
-                "  </section>",
-                "</body>",
-                "</html>",
-            ]
-        )
-        return "\n".join(html_parts)
+                newest_reports.setdefault(workflow, str(output_path))
+        return newest_reports
 
     def _filter_harvest_view(self, harvest_df: pd.DataFrame, workflow: str = "") -> pd.DataFrame:
         if harvest_df.empty:
@@ -1016,70 +710,6 @@ class HarvestTaskDashboardJob:
 
         return code_counts
 
-    def _render_harvest_report_number_cell(
-        self,
-        row: pd.Series | dict[str, Any],
-        column: str,
-    ) -> str:
-        value = self._clean_value(row.get(column, ""))
-        if not value:
-            return '<span class="detail-meta">Not available</span>'
-        return escape(value)
-
-    def _render_harvest_report_status_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        run_status = self._clean_value(row.get("Harvest Run", "")) or "unknown"
-        run_message = self._clean_value(row.get("Harvest Message", ""))
-        pill_class = (
-            "run-pill--error"
-            if self._is_harvest_report_error(row)
-            else "run-pill--success" if run_status.lower() == "success" else "run-pill--unknown"
-        )
-        parts = [
-            f'<span class="run-pill {pill_class}">{escape(run_status)}</span>',
-        ]
-        if run_message and self._is_harvest_report_error(row):
-            parts.append(f'<div class="detail-meta">{escape(run_message)}</div>')
-        return "".join(parts)
-
-    def _is_harvest_report_error(self, row: pd.Series | dict[str, Any]) -> bool:
-        return self._clean_value(row.get("Harvest Run", "")).lower() == "error"
-
-    def _render_task_cell(
-        self,
-        row: pd.Series | dict[str, Any],
-    ) -> str:
-        display_name = escape(self._build_display_name(row))
-        task_id = self._clean_value(row.get("ID", ""))
-        identifier = self._clean_value(row.get("Identifier", ""))
-        identifier_html = self._render_identifier_links(identifier)
-        public_site_html = self._render_public_site_link(row)
-        public_site_line = (
-            f'<div class="task-meta">Geoportal link: {public_site_html}</div>'
-            if public_site_html != "<code>Not provided</code>"
-            else ""
-        )
-
-        task_parts = [f'<div class="task-name">{display_name}</div>']
-        harvest_record_html = self._render_record_link(task_id, self._harvest_record_url(task_id))
-        task_parts.append(f'<div class="task-meta">Harvest record: {harvest_record_html}</div>')
-        task_parts.extend(
-            [
-                f'<div class="task-meta">Identifier: {identifier_html}</div>',
-                public_site_line,
-            ]
-        )
-        return "".join(task_parts)
-
-    def _render_public_site_link(self, row: pd.Series | dict[str, Any]) -> str:
-        task_id = self._clean_value(row.get("ID", ""))
-        custom_url = self._clean_value(row.get("Public Link URL", ""))
-        custom_label = self._clean_value(row.get("Public Link Label", ""))
-        if custom_url or custom_label:
-            return self._render_record_link(custom_label or task_id, custom_url or None)
-
-        code = self._first_non_empty(row.get("Code", ""), row.get("Website Code", ""))
-        return self._render_record_link(code, self._public_site_url(code))
-
     def _public_site_url(self, code: str) -> str | None:
         cleaned_code = self._clean_value(code)
         if not cleaned_code:
@@ -1103,45 +733,11 @@ class HarvestTaskDashboardJob:
             return HARVEST_RECORD_LINKS[cleaned_id]
         return self._admin_document_url(cleaned_id)
 
-    def _render_identifier_links(self, identifier_value: str) -> str:
-        identifiers = self._extract_identifier_values(identifier_value)
-        if not identifiers:
-            return "<code>None</code>"
-
-        links = [
-            self._render_record_link(identifier, self._geoportal_resource_url(identifier))
-            for identifier in identifiers
-        ]
-        return ", ".join(links)
-
     def _admin_document_url(self, record_id: str) -> str:
         return f"{ADMIN_BASE_URL}/documents/{quote(self._clean_value(record_id), safe='')}/edit"
 
     def _geoportal_resource_url(self, record_id: str) -> str:
         return f"https://geo.btaa.org/resources/{quote(self._clean_value(record_id), safe='')}"
-
-    def _render_record_link(self, label: str, url: str | None) -> str:
-        cleaned_label = self._clean_value(label)
-        if not cleaned_label:
-            return "<code>Not provided</code>"
-        escaped_label = escape(cleaned_label)
-        if not url:
-            return f"<code>{escaped_label}</code>"
-        restricted_glyph = self._restricted_login_glyph(url)
-        return (
-            f'<a href="{escape(url, quote=True)}" target="_blank" rel="noreferrer">'
-            f"<code>{escaped_label}</code></a>{restricted_glyph}"
-        )
-
-    def _restricted_login_glyph(self, url: str | None) -> str:
-        if not url or "/admin" not in url:
-            return ""
-        return (
-            '<span class="restricted-login-glyph" '
-            'title="Restricted login required" '
-            'aria-label="restricted login required">'
-            f"{ADMIN_RESTRICTED_GLYPH}</span>"
-        )
 
     def _calculate_due_date(self, last_harvested: str, periodicity: str) -> pd.Timestamp | None:
         periodicity_offset = self._periodicity_to_offset(periodicity)
@@ -2043,134 +1639,6 @@ class HarvestTaskDashboardJob:
             if column not in df.columns:
                 df[column] = ""
 
-    def _latest_harvest_date(self, harvest_df: pd.DataFrame) -> str:
-        if harvest_df.empty:
-            return ""
-
-        self._ensure_columns(harvest_df, ["Last Harvested"])
-        last_harvested = pd.to_datetime(harvest_df["Last Harvested"], errors="coerce")
-        if last_harvested.isna().all():
-            return ""
-        return last_harvested.max().strftime("%Y-%m-%d")
-
-    def _prepare_harvest_record_view(self, harvest_df: pd.DataFrame) -> pd.DataFrame:
-        if harvest_df.empty:
-            return harvest_df.copy()
-
-        working_df = harvest_df.copy()
-        self._ensure_columns(
-            working_df,
-            ["Last Harvested", "Title", "ID", "Identifier", "Endpoint URL", "Endpoint Description", "Website Platform", "Updated At"],
-        )
-        working_df["__last_harvested_sort"] = pd.to_datetime(
-            working_df["Last Harvested"],
-            errors="coerce",
-        )
-        working_df["__display_name"] = working_df.apply(self._build_display_name, axis=1)
-        working_df = working_df.sort_values(
-            by=["__last_harvested_sort", "__display_name", "ID"],
-            ascending=[False, True, True],
-            na_position="last",
-        ).reset_index(drop=True)
-        return working_df.drop(columns=["__last_harvested_sort", "__display_name"])
-
-    def _attach_harvest_report_numbers(
-        self,
-        harvest_df: pd.DataFrame,
-        workflow: str,
-        report_path: Path | None = None,
-    ) -> pd.DataFrame:
-        working_df = harvest_df.copy()
-        self._ensure_columns(
-            working_df,
-            ["Code", "Identifier", "ID", *ARCGIS_REPORT_NUMBER_COLUMNS, *ARCGIS_REPORT_STATUS_COLUMNS],
-        )
-        report_df = (
-            self._load_harvest_report(report_path)
-            if report_path is not None
-            else self._load_latest_harvest_report(workflow)
-        )
-        selected_report_path = report_path or self._latest_harvest_report_path(workflow)
-        if selected_report_path is None:
-            return working_df
-
-        # The dated report owns membership; today's registry only supplies display metadata.
-        report_lookup = self._harvest_report_lookup(report_df)
-        matched_keys: set[str] = set()
-        report_rows: list[dict[str, Any]] = []
-        for _, row in working_df.iterrows():
-            metrics = self._harvest_report_metrics_for_row(row, report_lookup)
-            if not metrics:
-                continue
-            matched_keys.update(self._harvest_report_match_keys(row))
-            for column in (*ARCGIS_REPORT_NUMBER_COLUMNS, *ARCGIS_REPORT_STATUS_COLUMNS):
-                row[column] = metrics.get(column, "")
-            report_rows.append(row.to_dict())
-
-        # Retain results for portals that have since been removed from the registry.
-        for _, row in report_df.iterrows():
-            if matched_keys.intersection(self._harvest_report_match_keys(row)):
-                continue
-            record = row.to_dict()
-            identifier = self._first_non_empty(record.get("Identifier"), record.get("Code"))
-            record["ID"] = self._first_non_empty(record.get("ID"), f"harvest_{identifier}")
-            record["Harvest Workflow"] = workflow
-            report_rows.append(record)
-        return pd.DataFrame(report_rows, columns=working_df.columns.union(report_df.columns)).fillna("")
-
-    def _load_latest_harvest_report(self, workflow: str) -> pd.DataFrame:
-        workflow_name = self._clean_value(workflow)
-        if workflow_name == "py_arcgis_hub" and self._latest_arcgis_report_cache is not None:
-            return self._latest_arcgis_report_cache.copy()
-        if workflow_name == "py_socrata" and self._latest_socrata_report_cache is not None:
-            return self._latest_socrata_report_cache.copy()
-        if workflow_name == "py_ckan" and self._latest_ckan_report_cache is not None:
-            return self._latest_ckan_report_cache.copy()
-
-        report_path = self._latest_harvest_report_path(workflow_name)
-        if report_path is None:
-            report_df = pd.DataFrame()
-            self._set_latest_harvest_report_cache(workflow_name, report_df)
-            return report_df.copy()
-
-        report_df = self._load_csv(report_path)
-        self._ensure_columns(
-            report_df,
-            ["Code", "Identifier", *ARCGIS_REPORT_NUMBER_COLUMNS, *ARCGIS_REPORT_STATUS_COLUMNS],
-        )
-        report_df = report_df.loc[
-            report_df["Code"].map(self._clean_value).str.upper() != "TOTAL"
-        ].copy()
-        self._set_latest_harvest_report_cache(workflow_name, report_df)
-        return report_df.copy()
-
-    def _set_latest_harvest_report_cache(self, workflow: str, report_df: pd.DataFrame) -> None:
-        workflow_name = self._clean_value(workflow)
-        if workflow_name == "py_arcgis_hub":
-            self._latest_arcgis_report_cache = report_df
-        elif workflow_name == "py_socrata":
-            self._latest_socrata_report_cache = report_df
-        elif workflow_name == "py_ckan":
-            self._latest_ckan_report_cache = report_df
-
-    def _harvest_report_totals(
-        self,
-        harvest_df: pd.DataFrame,
-        workflow: str,
-        report_path: Path | None = None,
-    ) -> dict[str, str]:
-        selected_report_path = report_path or self._latest_harvest_report_path(workflow)
-        if selected_report_path is not None:
-            totals = self._harvest_report_totals_for_path(selected_report_path)
-            if any(totals.values()):
-                return totals
-
-        totals: dict[str, str] = {}
-        for column in ARCGIS_REPORT_NUMBER_COLUMNS:
-            values = pd.to_numeric(harvest_df.get(column, pd.Series(dtype=str)), errors="coerce")
-            totals[column] = str(int(values.sum())) if values.notna().any() else ""
-        return totals
-
     def _latest_harvest_report_path(self, workflow: str) -> Path | None:
         candidates = self._harvest_report_paths(workflow)
         if not candidates:
@@ -2268,82 +1736,11 @@ class HarvestTaskDashboardJob:
             f"/workflows/{self._slugify(workflow)}/"
         )
 
-    def _latest_harvest_report_date(self, workflow: str) -> str:
-        report_path = self._latest_harvest_report_path(workflow)
-        if report_path is None:
-            return ""
-
-        match = self._harvest_report_filename_pattern(workflow).match(report_path.name)
-        if match is None:
-            return ""
-        return match.group(1)
-
-    def _harvest_report_lookup(self, report_df: pd.DataFrame) -> dict[str, dict[str, str]]:
-        lookup: dict[str, dict[str, str]] = {}
-        for _, row in report_df.iterrows():
-            metrics = {
-                column: self._clean_value(row.get(column, ""))
-                for column in (*ARCGIS_REPORT_NUMBER_COLUMNS, *ARCGIS_REPORT_STATUS_COLUMNS)
-            }
-            for key in self._harvest_report_match_keys(row):
-                lookup.setdefault(key, metrics)
-        return lookup
-
-    def _harvest_report_metrics_for_row(
-        self,
-        row: pd.Series | dict[str, Any],
-        report_lookup: dict[str, dict[str, str]],
-    ) -> dict[str, str] | None:
-        for key in self._harvest_report_match_keys(row):
-            if key in report_lookup:
-                return report_lookup[key]
-        return None
-
-    def _harvest_report_match_keys(self, row: pd.Series | dict[str, Any]) -> list[str]:
-        keys = [
-            self._clean_value(row.get("Identifier", "")),
-            self._clean_value(row.get("ID", "")).removeprefix("harvest_"),
-            self._clean_value(row.get("Code", "")),
-        ]
-        return [key for key in dict.fromkeys(keys) if key]
-
     def _is_harvest_report_workflow(self, workflow: str) -> bool:
-        return self._clean_value(workflow) in HARVEST_REPORT_WORKFLOW_CONFIG
+        return self._clean_value(workflow) in HARVEST_REPORT_TITLES
 
     def _harvest_report_title(self, workflow: str) -> str:
-        workflow_name = self._clean_value(workflow)
-        return HARVEST_REPORT_WORKFLOW_CONFIG.get(workflow_name, {}).get(
-            "title",
-            f"{self._workflow_view_label(workflow_name)} Harvest Report",
-        )
-
-    def _harvest_report_results_heading(self, workflow: str) -> str:
-        workflow_name = self._clean_value(workflow)
-        return HARVEST_REPORT_WORKFLOW_CONFIG.get(workflow_name, {}).get(
-            "results_heading",
-            f"{self._workflow_view_label(workflow_name)} Harvest Results",
-        )
-
-    def _current_harvest_heading(self, workflow: str) -> str:
-        workflow_name = self._clean_value(workflow)
-        return HARVEST_REPORT_WORKFLOW_CONFIG.get(workflow_name, {}).get(
-            "current_heading",
-            f"Currently Harvested {self._workflow_view_label(workflow_name)} Records",
-        )
-
-    def _harvest_report_empty_message(self, workflow: str) -> str:
-        workflow_name = self._clean_value(workflow)
-        return HARVEST_REPORT_WORKFLOW_CONFIG.get(workflow_name, {}).get(
-            "empty_message",
-            f"No {self._workflow_view_label(workflow_name)} harvest records were found in the input file.",
-        )
-
-    def _harvest_report_description(self, workflow: str) -> str:
-        workflow_name = self._clean_value(workflow)
-        return HARVEST_REPORT_WORKFLOW_CONFIG.get(workflow_name, {}).get(
-            "description",
-            f"This report summarizes the {self._workflow_view_label(workflow_name)} harvest run for the date shown below.",
-        )
+        return HARVEST_REPORT_TITLES[workflow]
 
     def _harvest_reports_dir(self, workflow: str) -> Path | None:
         workflow_name = self._clean_value(workflow)
@@ -2364,12 +1761,6 @@ class HarvestTaskDashboardJob:
         if workflow_name == "py_ckan":
             return CKAN_REPORT_FILENAME_PATTERN
         return None
-
-    def _workflow_view_label(self, workflow: str) -> str:
-        workflow_name = self._clean_value(workflow)
-        consolidated_title = CONSOLIDATED_WORKFLOW_TITLES.get(workflow_name, workflow_name)
-        return re.sub(r"^\s*Scan\s+", "", consolidated_title).strip() or workflow_name
-
 
 if __name__ == "__main__":
     default_config = {

@@ -79,7 +79,7 @@ def test_harvest_task_dashboard_lists_and_renders_historical_workflow_reports(
         report_date="2026-05-01",
     )
 
-    assert "ArcGIS Hubs Harvest Report Reports" in archive_html
+    assert "ArcGIS Hubs Harvest Reports" in archive_html
     assert archive_html.index("2026-06-01") < archive_html.index("2026-05-01")
     assert "workflow=py_arcgis_hub&amp;report_date=2026-05-01" in archive_html
     assert "ArcGIS Hubs Harvest Report - 2026-05-01" in historical_report_html
@@ -110,22 +110,20 @@ def test_dated_report_membership_survives_registry_changes(
         {"ID": "harvest_18a-01", "Code": "18a-01", "Title": "New USC portal"},
     ])
     job = HarvestTaskDashboardJob({})
-    html = job._render_combined_workflow_html(
-        records, workflow, historical_report_path=report_path,
-    )
+    html = job._render_harvest_report(records, workflow, report_path)
     assert "Original portal" in html
     assert "Removed portal" in html
     assert "Historical failure" in html
     assert "New USC portal" not in html
-    assert "2 records" in html
+    assert "<dt>Portals</dt><dd>2</dd>" in html
+    # Portals with errors are listed first.
+    assert html.index("Removed portal") < html.index("Original portal")
     assert ">7</td>" in html
 
-    empty_html = job._render_combined_workflow_html(
-        records.iloc[:0], workflow, historical_report_path=report_path,
-    )
+    empty_html = job._render_harvest_report(records.iloc[:0], workflow, report_path)
     assert "Original portal" in empty_html
     assert "Removed portal" in empty_html
-    assert "2 records" in empty_html
+    assert "<dt>Portals</dt><dd>2</dd>" in empty_html
 
 
 def test_harvest_task_dashboard_adds_standalone_link_checks_to_retrospective(
@@ -869,27 +867,22 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert socrata_dashboard_output_html == socrata_dashboard_html
     assert "ArcGIS Hubs Harvest Report - 2026-03-30" in arcgis_dashboard_html
     assert "Get Latest Source CSVs" not in arcgis_dashboard_html
-    assert "Harvest report date" in arcgis_dashboard_html
-    assert '<strong class="status-value">2026-03-30</strong>' in arcgis_dashboard_html
-    assert "ArcGIS Hub Harvest Results" in arcgis_dashboard_html
+    assert "Results of the harvest on 2026-03-30." in arcgis_dashboard_html
     assert "Last Harvested" not in arcgis_dashboard_html
     assert "Total Records Found" in arcgis_dashboard_html
     assert "New Records" in arcgis_dashboard_html
     assert "Unpublished Records" in arcgis_dashboard_html
-    assert "Harvest Run" in arcgis_dashboard_html
-    assert 'class="report-error"' in arcgis_dashboard_html
-    assert '<span class="run-pill run-pill--error">error</span>' in arcgis_dashboard_html
+    assert "<dt>Errors</dt><dd>1</dd>" in arcgis_dashboard_html
     assert "[ArcGIS] Failed site-3 - timeout" in arcgis_dashboard_html
     assert "[ArcGIS] Fetched" not in arcgis_dashboard_html
     assert "Endpoint" not in arcgis_dashboard_html
     assert "18" in arcgis_dashboard_html
     assert "21" in arcgis_dashboard_html
-    assert "<th scope=\"row\">Total</th>" in arcgis_dashboard_html
-    assert '<td class="number-cell" data-label="Total Records Found">39</td>' in (
+    assert '<dt>Total Records Found</dt><dd>39</dd>' in (
         arcgis_dashboard_html
     )
-    assert '<td class="number-cell" data-label="New Records">9</td>' in arcgis_dashboard_html
-    assert '<td class="number-cell" data-label="Unpublished Records">2</td>' in (
+    assert '<dt>New Records</dt><dd>9</dd>' in arcgis_dashboard_html
+    assert '<dt>Unpublished Records</dt><dd>2</dd>' in (
         arcgis_dashboard_html
     )
     assert "County Parcels" in arcgis_dashboard_html
@@ -897,14 +890,13 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "Scan Socrata Sites" not in arcgis_dashboard_html
     assert "https://example.com/arcgis" not in arcgis_dashboard_html
     assert "Socrata Harvest Report - 2026-03-30" in socrata_dashboard_html
-    assert "Socrata Harvest Results" in socrata_dashboard_html
     assert "Transit Stops" in socrata_dashboard_html
     assert "Building Permits" in socrata_dashboard_html
-    assert '<td class="number-cell" data-label="Total Records Found">18</td>' in (
+    assert '<dt>Total Records Found</dt><dd>18</dd>' in (
         socrata_dashboard_html
     )
-    assert '<td class="number-cell" data-label="New Records">3</td>' in socrata_dashboard_html
-    assert '<td class="number-cell" data-label="Unpublished Records">1</td>' in (
+    assert '<dt>New Records</dt><dd>3</dd>' in socrata_dashboard_html
+    assert '<dt>Unpublished Records</dt><dd>1</dd>' in (
         socrata_dashboard_html
     )
     assert "County Parcels" not in socrata_dashboard_html
@@ -1629,9 +1621,7 @@ def test_harvest_task_dashboard_generates_retrospective_report_with_month_groupi
     assert "2026-03-15" not in retrospective_dashboard_html
     assert "Harvest Task Retrospective" in retrospective_view_html
     assert "ArcGIS Hubs Harvest Report - Unknown date" in arcgis_retrospective_html
-    assert "Harvest report date" in arcgis_retrospective_html
-    assert "ArcGIS Hub Harvest Results" in arcgis_retrospective_html
-    assert "No ArcGIS Hub harvest records were found in the input file." in arcgis_retrospective_html
+    assert "There are no portals to list." in arcgis_retrospective_html
 
 
 def test_harvest_task_issue_body_includes_hidden_task_marker() -> None:

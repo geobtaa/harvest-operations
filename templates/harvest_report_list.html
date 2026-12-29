@@ -1,0 +1,27 @@
+{% extends "saved_page.html" %}
+{% block home %}../../../{% endblock %}
+{% block intro %}Choose a date to see that harvest's results.{% endblock %}
+{% block content %}
+<main class="card card--purple">
+  {% if reports %}
+  <table class="harvesters records records--reports">
+    <thead><tr><th>Date</th><th class="number">Portals</th><th class="number">Errors</th>{% for column in columns %}<th class="number">{{ column }}</th>{% endfor %}<th>Source CSV</th></tr></thead>
+    <tbody>
+      {% for report in reports %}
+      <tr>
+        <td><a href="{{ report.url }}"><strong>{{ report.date }}</strong></a></td>
+        <td class="number" data-label="Portals">{{ report.portals }}</td>
+        <td class="number" data-label="Errors">{{ report.errors }}</td>
+        {% for count in report.counts %}
+        <td class="number" data-label="{{ columns[loop.index0] }}">{{ count }}</td>
+        {% endfor %}
+        <td class="detail">{{ report.file_name }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>There are no reports yet.</p>
+  {% endif %}
+</main>
+{% endblock %}
