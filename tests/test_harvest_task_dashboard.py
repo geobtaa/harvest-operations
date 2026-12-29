@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
+from dashboard.retrospective_page import harvest_report_actions
 
 
 def test_review_due_issue_template_is_available() -> None:
@@ -144,7 +145,7 @@ def test_harvest_task_dashboard_adds_standalone_link_checks_to_retrospective(
         }
     )
 
-    retrospective_html = job._render_retrospective_html(pd.DataFrame())
+    retrospective_html = job._render_page("retrospective", pd.DataFrame(), pd.DataFrame())
 
     assert "Standalone Website Link Check Report - 2026-07-13" in retrospective_html
     assert "Sites Checked: 102; Broken Links: 13" in retrospective_html
@@ -835,10 +836,7 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert 'href="/harvest-operations/2026-03-30/workflows/py-ckan/"' in (
         retrospective_dashboard_html
     )
-    arcgis_retrospective_row = job._build_harvest_report_retrospective_rows("py_arcgis_hub")[0]
-    arcgis_record_cell = job._render_retrospective_record_cell(arcgis_retrospective_row)
-    assert "Harvest record:" not in arcgis_record_cell
-    assert "Identifier:" not in arcgis_record_cell
+    assert harvest_report_actions(job, "py_arcgis_hub")[0]["links"] == []
     assert "Total Records Found: 39; New Records: 9; Unpublished Records: 2" in (
         retrospective_dashboard_html
     )
@@ -1602,6 +1600,10 @@ def test_harvest_task_dashboard_generates_retrospective_report_with_month_groupi
     assert "Harvested</span>" not in retrospective_dashboard_html
     assert "Reviewed</span>" not in retrospective_dashboard_html
     assert "Months</span>" not in retrospective_dashboard_html
+    assert '<a href="#month-2026-04" aria-label="April 2026: 4 actions">4</a>' in (
+        retrospective_dashboard_html
+    )
+    assert 'id="month-2026-04"' in retrospective_dashboard_html
     assert "4 actions" in retrospective_dashboard_html
     assert "1 action" in retrospective_dashboard_html
     assert "2026-04-12" in retrospective_dashboard_html
@@ -1610,22 +1612,17 @@ def test_harvest_task_dashboard_generates_retrospective_report_with_month_groupi
     assert ">harvest</span>" in retrospective_dashboard_html
     assert ">ingest</span>" in retrospective_dashboard_html
     assert ">augment</span>" in retrospective_dashboard_html
-    assert "border: 1px solid currentColor" in retrospective_dashboard_html
-    assert ".status-pill--harvest { color: var(--action-harvest); background-color: var(--action-harvest-soft); }" in retrospective_dashboard_html
-    assert ".status-pill--review { color: var(--action-review); background-color: var(--action-review-soft); }" in retrospective_dashboard_html
-    assert ".status-pill--ingest { color: var(--action-ingest); background-color: var(--action-ingest-soft); }" in retrospective_dashboard_html
-    assert ".status-pill--other { color: var(--action-other); background-color: var(--action-other-soft); }" in retrospective_dashboard_html
     assert "<th>Workflow</th>" not in retrospective_dashboard_html
     assert 'data-label="Workflow"' not in retrospective_dashboard_html
-    assert 'class="status-pill status-pill--harvest">harvest</span>' in retrospective_dashboard_html
-    assert 'class="status-pill status-pill--review">review</span>' in retrospective_dashboard_html
-    assert 'class="status-pill status-pill--ingest">ingest</span>' in retrospective_dashboard_html
-    assert 'class="status-pill status-pill--other">augment</span>' in retrospective_dashboard_html
-    assert ">completed</div>" in retrospective_dashboard_html
-    assert ">added 365, retired 1</div>" in retrospective_dashboard_html
+    assert 'class="action action--harvest">harvest</span>' in retrospective_dashboard_html
+    assert 'class="action action--review">review</span>' in retrospective_dashboard_html
+    assert 'class="action action--ingest">ingest</span>' in retrospective_dashboard_html
+    assert 'class="action action--other">augment</span>' in retrospective_dashboard_html
+    assert ">completed</td>" in retrospective_dashboard_html
+    assert ">added 365, retired 1</td>" in retrospective_dashboard_html
     assert "harvest / added 365, retired 1" not in retrospective_dashboard_html
     assert retrospective_dashboard_html == job.render_dashboard_view(report_type="retrospective")
-    assert '>Resource Type to &quot;Index maps|Aerial Photographs&quot;</div>' in retrospective_dashboard_html
+    assert '>Resource Type to &#34;Index maps|Aerial Photographs&#34;</td>' in retrospective_dashboard_html
     assert retrospective_dashboard_html.count(">harvest</span>") >= 2
     assert "Last Harvested field" not in retrospective_dashboard_html
     assert "2026-04-10" not in retrospective_dashboard_html

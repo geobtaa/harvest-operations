@@ -15,3 +15,4 @@
 {% macro record_button(record, label) %}
 {% if record.record_url %}<a class="record-button" href="{{ record.record_url }}" target="_blank" rel="noreferrer">{{ label }}</a> {{ restricted() }}{% else %}<span class="muted">None</span>{% endif %}
 {% endmacro %}
+{% macro record_links(links) %}<div class="detail">{% for item in links if item.text %}{{ " · " if not loop.first }}{{ item.label }}: <a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ item.text }}</a>{% if item.restricted %} {{ restricted() }}{% endif %}{% endfor %}</div>{% endmacro %}

@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
+from dashboard.record_details import harvest_record_links, link
+
 if TYPE_CHECKING:
     from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
 
@@ -71,10 +73,6 @@ def describe_harvest_records(
     records = []
     for row in harvest_df.to_dict("records"):
         record_id, code = job._clean_value(row.get("ID")), job._clean_value(row.get("Code"))
-        identifiers = [
-            link("Identifier", value, job._geoportal_resource_url(value))
-            for value in job._extract_identifier_values(row.get("Identifier", ""))
-        ]
         cells = [
             count_items(job, code, counts),
             job._clean_value(row.get("Last Harvested")) or "Not yet harvested",
@@ -87,11 +85,7 @@ def describe_harvest_records(
                 "institution": job._institution_label_for_code(code),
                 "code": code,
                 "id": record_id,
-                "links": [
-                    link("Harvest record", record_id, job._harvest_record_url(record_id), True),
-                    *identifiers,
-                    link("Geoportal", code, job._public_site_url(code)),
-                ],
+                "links": harvest_record_links(job, row),
                 "cells": cells,
                 "issues": None,
             }
@@ -115,10 +109,6 @@ def describe_website(job: HarvestTaskDashboardJob, row: dict[str, Any]) -> dict[
         "cells": [],
         "issues": job._standalone_issue_links(row),
     }
-
-
-def link(label: str, text: str, url: str | None, restricted: bool = False) -> dict[str, Any]:
-    return {"label": label, "text": text, "url": url, "restricted": restricted}
 
 
 def count_source(job: HarvestTaskDashboardJob) -> str:

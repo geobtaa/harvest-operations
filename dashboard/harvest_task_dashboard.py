@@ -18,9 +18,9 @@ from dashboard.list_pages import (
     build_standalone_websites,
 )
 from dashboard.page_templates import render_saved_page
+from dashboard.retrospective_page import build_retrospective
 from dashboard.todo_page import build_todo
 from dashboard.triage_page import build_triage
-from harvesters.standalone_websites import count_broken_links
 
 
 UNSCHEDULED_PERIODICITIES = {
@@ -274,9 +274,6 @@ class HarvestTaskDashboardJob:
         self, name: str, harvest_df: pd.DataFrame, websites_df: pd.DataFrame
     ) -> str:
         """Build one of the PAGES. Saving a page and showing it both come here."""
-        if name == "retrospective":
-            return self._render_retrospective_html(self._filter_harvest_view(harvest_df))
-
         template = "list.html"
         if name == "review":
             template = "triage.html"
@@ -288,6 +285,11 @@ class HarvestTaskDashboardJob:
             values = build_institutions(self, harvest_df)
         elif name == "map-collections":
             values = build_map_collections(self, harvest_df)
+        elif name == "retrospective":
+            template = "retrospective.html"
+            values = build_retrospective(
+                self, self._filter_harvest_view(harvest_df), list(HARVEST_REPORT_WORKFLOW_CONFIG)
+            )
         else:
             values = build_standalone_websites(self, self._filter_standalone_websites(websites_df))
         return render_saved_page(template, title=PAGES[name].title, **values)
@@ -1014,321 +1016,6 @@ class HarvestTaskDashboardJob:
 
         return code_counts
 
-    def _build_standalone_website_retrospective_rows(self) -> list[dict[str, str]]:
-        action_rows: list[dict[str, str]] = []
-        for report_date, report_path in self._standalone_website_report_paths():
-            report_df = self._load_csv(report_path)
-            if report_df.empty:
-                continue
-            summary = report_df.iloc[-1]
-            report_date_string = report_date.strftime("%Y-%m-%d")
-            sites_checked = self._clean_value(summary.get("Sites Checked", ""))
-            broken_links = self._clean_value(summary.get("Broken Links", ""))
-            if broken_links.isdigit():
-                broken_links = str(count_broken_links(report_path, int(broken_links)))
-            action_rows.append(
-                {
-                    "Action Month": report_date.strftime("%B %Y"),
-                    "Action Date": report_date_string,
-                    "Type": "Review",
-                    "Title": (
-                        "Standalone Website Link Check Report"
-                        f" - {report_date_string}"
-                    ),
-                    "ID": "harvest_standalone_websites",
-                    "Identifier": "",
-                    "Code": "w00_01",
-                    "Harvest Workflow": "standalone-websites",
-                    "Details": (
-                        f"Sites Checked: {sites_checked or 'Not available'}; "
-                        f"Broken Links: {broken_links or 'Not available'}"
-                    ),
-                    "Report Href": "",
-                    "Public Report Href": "",
-                }
-            )
-        return action_rows
-
-    def _build_harvest_report_retrospective_rows(self, workflow: str) -> list[dict[str, str]]:
-        workflow_name = self._clean_value(workflow)
-        action_rows: list[dict[str, str]] = []
-        for report_date, report_path in self._harvest_report_paths(workflow_name):
-            totals = self._harvest_report_totals_for_path(report_path)
-            report_date_string = report_date.strftime("%Y-%m-%d")
-            action_rows.append(
-                {
-                    "Action Month": report_date.strftime("%B %Y"),
-                    "Action Date": report_date_string,
-                    "Type": "Harvest",
-                    "Title": f"{self._harvest_report_title(workflow_name)} - {report_date_string}",
-                    "ID": "",
-                    "Identifier": "",
-                    "Code": "",
-                    "Harvest Workflow": workflow_name,
-                    "Details": self._harvest_report_totals_details(totals),
-                    "Report Href": self._harvest_report_href(
-                        workflow_name,
-                        report_date_string,
-                    ),
-                    "Public Report Href": self._harvest_report_href(
-                        workflow_name,
-                        report_date_string,
-                        public=True,
-                    ),
-                }
-            )
-        return action_rows
-
-    def _build_retrospective_dataframe(self, harvest_df: pd.DataFrame) -> pd.DataFrame:
-        retrospective_columns = [
-            "Action Month",
-            "Action Date",
-            "Type",
-            "Title",
-            "ID",
-            "Identifier",
-            "Code",
-            "Harvest Workflow",
-            "Details",
-            "Report Href",
-            "Public Report Href",
-        ]
-
-        action_rows: list[dict[str, str]] = []
-        for workflow_name in HARVEST_REPORT_WORKFLOW_CONFIG:
-            action_rows.extend(self._build_harvest_report_retrospective_rows(workflow_name))
-        action_rows.extend(self._build_standalone_website_retrospective_rows())
-
-        if not harvest_df.empty:
-            working_df = harvest_df.copy()
-            self._ensure_columns(
-                working_df,
-                ["ID", "Identifier", "Title", "Harvest Workflow", "Last Harvested", "Provenance"],
-            )
-
-            for _, harvest_row in working_df.iterrows():
-                row_dict = harvest_row.to_dict()
-                display_name = self._build_display_name(row_dict)
-                workflow_name = self._clean_value(row_dict.get("Harvest Workflow", "")) or "unspecified"
-                provenance_entries = self._extract_provenance_entries(row_dict.get("Provenance", ""))
-
-                last_harvested = self._clean_value(row_dict.get("Last Harvested", ""))
-                last_harvested_date = pd.to_datetime(last_harvested, errors="coerce")
-                if not pd.isna(last_harvested_date) and not self._has_provenance_entry_for_month(
-                    provenance_entries, last_harvested_date
-                ):
-                    action_rows.append(
-                        {
-                            "Action Month": last_harvested_date.strftime("%B %Y"),
-                            "Action Date": last_harvested_date.strftime("%Y-%m-%d"),
-                            "Type": self._select_month_provenance_action_type(
-                                provenance_entries, last_harvested_date
-                            )
-                            or "Harvested",
-                            "Title": display_name,
-                            "ID": self._clean_value(row_dict.get("ID", "")),
-                            "Identifier": self._clean_value(row_dict.get("Identifier", "")),
-                            "Code": self._clean_value(row_dict.get("Code", "")),
-                            "Harvest Workflow": workflow_name,
-                            "Details": self._select_month_provenance_note(
-                                provenance_entries, last_harvested_date
-                            ),
-                            "Report Href": "",
-                            "Public Report Href": "",
-                        }
-                    )
-
-                for provenance_entry in provenance_entries:
-                    provenance_date = self._extract_dated_entry_date(provenance_entry)
-                    if provenance_date is None:
-                        continue
-                    action_rows.append(
-                        {
-                            "Action Month": provenance_date.strftime("%B %Y"),
-                            "Action Date": provenance_date.strftime("%Y-%m-%d"),
-                            "Type": self._extract_provenance_action_type(provenance_entry) or "Reviewed",
-                            "Title": display_name,
-                            "ID": self._clean_value(row_dict.get("ID", "")),
-                            "Identifier": self._clean_value(row_dict.get("Identifier", "")),
-                            "Code": self._clean_value(row_dict.get("Code", "")),
-                            "Harvest Workflow": workflow_name,
-                            "Details": self._extract_provenance_details(provenance_entry),
-                            "Report Href": "",
-                            "Public Report Href": "",
-                        }
-                    )
-
-        if not action_rows:
-            return pd.DataFrame(columns=retrospective_columns)
-
-        retrospective_df = pd.DataFrame(action_rows)
-        retrospective_df["__action_sort"] = pd.to_datetime(
-            retrospective_df["Action Date"], errors="coerce"
-        )
-        retrospective_df["__month_sort"] = retrospective_df["__action_sort"].dt.to_period("M").dt.to_timestamp()
-        retrospective_df = retrospective_df.sort_values(
-            by=["__month_sort", "__action_sort", "Type", "Title"],
-            ascending=[False, False, True, True],
-            na_position="last",
-        ).reset_index(drop=True)
-        return retrospective_df
-
-    def _render_retrospective_html(
-        self,
-        harvest_df: pd.DataFrame,
-    ) -> str:
-        report_title = PAGES["retrospective"].title
-        retrospective_df = self._build_retrospective_dataframe(harvest_df)
-
-        html_parts = [
-            "<!DOCTYPE html>",
-            "<html lang=\"en\">",
-            "<head>",
-            "  <meta charset=\"UTF-8\">",
-            f"  <title>{escape(report_title)}</title>",
-            "  <style>",
-            "    :root {",
-            "      color-scheme: light;",
-            "      --ink: #17324d;",
-            "      --muted: #5b6b7d;",
-            "      --line: #d7e1ec;",
-            "      --panel: #ffffff;",
-            "      --panel-soft: #f6f9fc;",
-            "      --bg: #eef3f8;",
-            "      --accent: #1f6fb2;",
-            "      --accent-soft: #dcecff;",
-            "      --action-harvest: #854d0e;",
-            "      --action-harvest-soft: #fef3c7;",
-            "      --action-review: #0f766e;",
-            "      --action-review-soft: #d8f3ee;",
-            "      --action-ingest: #1d4ed8;",
-            "      --action-ingest-soft: #dbeafe;",
-            "      --action-other: #6d28d9;",
-            "      --action-other-soft: #ede9fe;",
-            "    }",
-            "    * { box-sizing: border-box; }",
-            "    body { margin: 1.5rem auto; max-width: 1180px; padding: 0 1rem 2.5rem; font-family: \"Segoe UI\", sans-serif; line-height: 1.35; color: var(--ink); }",
-            "    h1, h2, h3, p { margin-top: 0; }",
-            "    h1 { margin-bottom: 0.4rem; }",
-            "    h2 { margin-bottom: 0.9rem; }",
-            "    a { color: var(--accent); }",
-            "    .restricted-login-glyph { display: inline-block; margin-left: 0.25rem; font-size: 0.86em; vertical-align: text-top; }",
-            "    .month-section { margin-top: 1.6rem; }",
-            "    .month-block { margin: 0.9rem 0 1.15rem; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }",
-            "    .month-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.75rem 0.95rem; border-bottom: 1px solid var(--line); }",
-            "    .month-meta { color: var(--muted); font-size: 0.82rem; }",
-            "    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }",
-            "    th, td { padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }",
-            "    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }",
-            "    tbody tr:last-child td { border-bottom: none; }",
-            "    .task-name { font-weight: 700; margin-bottom: 0.2rem; }",
-            "    .task-meta, .detail-meta { color: var(--muted); font-size: 0.82rem; margin-top: 0.18rem; }",
-            "    .task-meta code, .muted code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }",
-            "    .date-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; font-weight: 700; }",
-            "    .status-pill { display: inline-flex; align-items: center; padding: 0.18rem 0.55rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }",
-            "    .status-pill--harvest { color: var(--action-harvest); background-color: var(--action-harvest-soft); }",
-            "    .status-pill--review { color: var(--action-review); background-color: var(--action-review-soft); }",
-            "    .status-pill--ingest { color: var(--action-ingest); background-color: var(--action-ingest-soft); }",
-            "    .status-pill--other { color: var(--action-other); background-color: var(--action-other-soft); }",
-            "    .muted { color: var(--muted); }",
-            "    code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }",
-            "    .source-box { border: 1px solid var(--line); border-radius: 16px; padding: 1rem; margin: 1rem 0 1.4rem; }",
-            "    .source-box ul { margin: 0.5rem 0 0; padding-left: 1.15rem; }",
-            "    @media (max-width: 840px) { body { padding: 0 0.7rem 2rem; } .month-header { align-items: flex-start; flex-direction: column; } table, thead, tbody, th, td, tr { display: block; } thead { display: none; } tbody tr { padding: 0.45rem 0.7rem; } td { border-bottom: none; padding: 0.25rem 0; } td::before { content: attr(data-label); display: block; color: var(--muted); font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.1rem; } }",
-            "  </style>",
-            "</head>",
-            "<body>",
-        ]
-
-        html_parts.extend(
-            [
-                f"  <h1>{escape(report_title)}</h1>",
-                "  <p class=\"muted\">This list shows recorded harvest tasks over time, organized by source and date. It is not a complete history and may only reflect the most recent task for a source.</p>",
-            ]
-        )
-
-        if retrospective_df.empty:
-            html_parts.extend(
-                [
-                    "  <p>No retrospective actions were found in the input file.</p>",
-                    "</body>",
-                    "</html>",
-                ]
-            )
-            return "\n".join(html_parts)
-
-        for month_label, month_group in retrospective_df.groupby("Action Month", sort=False):
-            html_parts.extend(
-                [
-                    "  <section class=\"month-section\">",
-                    "    <div class=\"month-block\">",
-                    "      <div class=\"month-header\">",
-                    f"        <h2>{escape(month_label)}</h2>",
-                    f"        <div class=\"month-meta\">{len(month_group)} action{'s' if len(month_group) != 1 else ''}</div>",
-                    "      </div>",
-                    "      <table>",
-                    "        <thead>",
-                    "          <tr>",
-                    "            <th>Record</th>",
-                    "            <th>Action</th>",
-                    "            <th>Details</th>",
-                    "          </tr>",
-                    "        </thead>",
-                    "        <tbody>",
-                ]
-            )
-            for _, row in month_group.iterrows():
-                html_parts.extend(
-                    [
-                        "          <tr>",
-                        f"            <td data-label=\"Record\">{self._render_retrospective_record_cell(row)}</td>",
-                        f"            <td data-label=\"Action\">{self._render_retrospective_action_cell(row)}</td>",
-                        f"            <td data-label=\"Details\">{self._render_retrospective_details_cell(row)}</td>",
-                        "          </tr>",
-                    ]
-                )
-            html_parts.extend(
-                [
-                    "        </tbody>",
-                    "      </table>",
-                    "    </div>",
-                    "  </section>",
-                ]
-            )
-
-        html_parts.extend(["</body>", "</html>"])
-        return "\n".join(html_parts)
-
-    def _render_retrospective_action_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        action_type = self._clean_value(row.get("Type", "")) or "Reviewed"
-        action_date = self._clean_value(row.get("Action Date", "")) or "Unknown date"
-        pill_class = self._retrospective_pill_class(action_type)
-        return (
-            f'<div class="date-line"><span class="status-pill {pill_class}">{escape(action_type)}</span>'
-            f"<span>{escape(action_date)}</span></div>"
-        )
-
-    def _render_retrospective_record_cell(
-        self,
-        row: pd.Series | dict[str, Any],
-    ) -> str:
-        report_href = self._clean_value(
-            row.get("Public Report Href", "") or row.get("Report Href", "")
-        )
-        if report_href:
-            display_name = escape(self._build_display_name(row))
-            return (
-                f'<div class="task-name"><a href="{escape(report_href, quote=True)}">'
-                f"{display_name}</a></div>"
-            )
-        return self._render_task_cell(row)
-
-    def _render_retrospective_details_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        details = self._clean_value(row.get("Details", "")) or "Not provided"
-        if not details or details == "Not provided":
-            return ""
-        return f'<div class="detail-meta">{escape(details)}</div>'
-
     def _render_harvest_report_number_cell(
         self,
         row: pd.Series | dict[str, Any],
@@ -1356,18 +1043,6 @@ class HarvestTaskDashboardJob:
 
     def _is_harvest_report_error(self, row: pd.Series | dict[str, Any]) -> bool:
         return self._clean_value(row.get("Harvest Run", "")).lower() == "error"
-
-    def _retrospective_pill_class(self, action_type: str) -> str:
-        normalized_action_type = action_type.strip().lower()
-        pill_classes = {
-            "harvest": "status-pill--harvest",
-            "harvested": "status-pill--harvest",
-            "review": "status-pill--review",
-            "reviewed": "status-pill--review",
-            "ingest": "status-pill--ingest",
-            "ingested": "status-pill--ingest",
-        }
-        return pill_classes.get(normalized_action_type, "status-pill--other")
 
     def _render_task_cell(
         self,
@@ -2586,14 +2261,12 @@ class HarvestTaskDashboardJob:
             for column in ARCGIS_REPORT_NUMBER_COLUMNS
         )
 
-    def _harvest_report_href(self, workflow: str, report_date: str, public: bool = False) -> str:
-        workflow_slug = self._slugify(workflow)
-        if public:
-            return (
-                f"{self.public_dashboard_site_base_path}/{report_date}"
-                f"/workflows/{workflow_slug}/"
-            )
-        return f"/reports/{report_date}_{PAGE_FILE_PREFIX}-{workflow_slug}.html"
+    def _harvest_report_href(self, workflow: str, report_date: str) -> str:
+        """The report's address on the public site. The dashboard sends it to the saved file."""
+        return (
+            f"{self.public_dashboard_site_base_path}/{report_date}"
+            f"/workflows/{self._slugify(workflow)}/"
+        )
 
     def _latest_harvest_report_date(self, workflow: str) -> str:
         report_path = self._latest_harvest_report_path(workflow)

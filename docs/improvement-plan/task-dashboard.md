@@ -26,7 +26,7 @@ Each step is one commit.
 | 1 | Remove unused code | None | Done 2026-12-29 |
 | 2 | Retire the pages with no links | Those pages go away | Done 2026-12-29 |
 | 3 | Describe each page once, and have each button build only its own pages | None | Done 2026-12-29 |
-| 4 | Use one template and one set of styles, matching the rest of the dashboard | Pages look different | Triage, To do, and the three lists done 2026-12-29 |
+| 4 | Use one template and one set of styles, matching the rest of the dashboard | Pages look different | Triage, To do, the three lists, and the Retrospective done 2026-12-29 |
 | 5 | Split what is left into smaller files | None | |
 
 ### Step 2: what was retired
@@ -58,6 +58,7 @@ the same code. File names are no longer in the settings files.
   Both use `dashboard/record_details.py`.
 - `dashboard/list_pages.py` does the same for Institutions, Map collections, and
   Websites, which share `templates/list.html`.
+- `dashboard/retrospective_page.py` does the same for the Retrospective.
 
 ### Step 5: the smaller files
 

@@ -7,7 +7,7 @@ import re
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 import yaml
 
 from harvesters.arcgis import ArcGISHarvester
@@ -218,6 +218,12 @@ async def view_harvest_task_dashboard(
 @router.get("/reports/{filename:path}")
 async def view_report_file(filename: str):
     return file_response("reports", filename)
+
+
+@router.get("/harvest-operations/{report_date}/workflows/{workflow}/")
+async def open_public_site_report(report_date: str, workflow: str):
+    """The Retrospective links to reports at their public site address. Open the saved copy."""
+    return RedirectResponse(f"/reports/{report_date}_harvest-task-dashboard-{workflow}.html")
 
 
 @router.get("/outputs/{filename:path}")

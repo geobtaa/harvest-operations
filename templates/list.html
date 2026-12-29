@@ -1,5 +1,5 @@
 {% extends "saved_page.html" %}
-{% from "record_macros.html" import restricted %}
+{% from "record_macros.html" import record_links %}
 {% block intro %}{{ intro }}{% endblock %}
 {% block content %}
 {% for issue in new_issues %}
@@ -31,7 +31,7 @@
       <tr>
         <td>
           <strong>{{ record.name }}</strong>
-          <div class="detail">{% for item in record.links if item.text %}{{ " · " if not loop.first }}{{ item.label }}: <a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ item.text }}</a>{% if item.restricted %} {{ restricted() }}{% endif %}{% endfor %}</div>
+          {{ record_links(record.links) }}
         </td>
         {% for cell in record.cells %}
         <td data-label="{{ columns[loop.index] }}">{{ cell }}</td>

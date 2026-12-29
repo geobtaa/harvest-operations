@@ -10,6 +10,7 @@ import pytest
 
 from dashboard import harvester_list
 from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
+from dashboard.retrospective_page import link_check_actions
 from routers import home
 from routers.jobs import HARVESTER_REGISTRY, load_job_config
 from tests.page_helpers import get
@@ -105,7 +106,7 @@ def test_link_check_reports_name_the_broken_links(job, monkeypatch) -> None:
     broken_links = folder / "2026-07-01_standalone_websites_broken_links.csv"
     pd.read_csv(broken_links).assign(Reviewed="Works 2026-07-02").to_csv(broken_links, index=False)
     assert last_result() == "40 of 40 links work"
-    assert "Broken Links: 0" in job._build_standalone_website_retrospective_rows()[0]["Details"]
+    assert "Broken Links: 0" in link_check_actions(job)[0]["details"]
     assert "Checked by hand: Works 2026-07-02" in get("/standalone-website-reports")[2]
     # Older reports have only the counts.
     assert html.count("did not save the names") == 1
@@ -171,3 +172,10 @@ def test_missing_file_message_keeps_a_harvesters_own_words() -> None:
     request = SimpleNamespace(headers={})
     response = asyncio.run(home.missing_file(request, FileNotFoundError("Run step 1 first.")))
     assert b"Run step 1 first." in response.body
+
+
+def test_retrospective_report_links_open_the_saved_copy() -> None:
+    status, headers, _ = get("/harvest-operations/2026-12-28/workflows/py-arcgis-hub/")
+
+    assert status == 307
+    assert headers["location"] == "/reports/2026-12-28_harvest-task-dashboard-py-arcgis-hub.html"

@@ -40,6 +40,19 @@ section[id^="triage-"] > section { margin-bottom: 1.4rem; }
 .records--list thead th:nth-child(1) { width: auto; }
 .records--list thead th:nth-child(n+2) { width: 9.5rem; }
 .records--list tbody { scroll-margin-top: 1rem; }
+.records--actions thead th:nth-child(1) { width: 7rem; }
+.records--actions thead th:nth-child(2) { width: 7.5rem; }
+.records--actions thead th:nth-child(3) { width: auto; }
+.records--actions thead th:nth-child(4) { width: 27%; }
+.action { padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.85rem; font-weight: 700; text-transform: capitalize; }
+.action--harvest { background: #fdeee0; color: #7a4a20; }
+.action--review { background: #e3f1e5; color: #315f3e; }
+.action--ingest { background: #e1eef6; color: #24557c; }
+.action--other { background: #f1e8f6; color: #63427a; }
+.month-index { width: 100%; margin: 1rem 0; border-collapse: collapse; table-layout: fixed; font-size: 0.92rem; text-align: center; }
+.month-index th, .month-index td { padding: 0; border: 1px solid var(--line); }
+.month-index abbr { text-decoration: none; }
+.month-index a { display: block; background: #f1e8f6; }
 .issue-links a { display: block; margin-bottom: 0.4rem; }
 .records td { overflow-wrap: anywhere; }
 .records .note { white-space: pre-wrap; }
@@ -73,6 +86,8 @@ section[id^="triage-"] > section { margin-bottom: 1.4rem; }
   .triage-top, .tag-help dl { grid-template-columns: minmax(0, 1fr); }
   .tag-help dd { margin-bottom: 0.4rem; }
   .jump-links { position: static; }
+  .month-index { font-size: 0.7rem; }
+  .month-index td a { padding: 0.25rem 0; }
   .records .note:empty { display: none; }
   .records td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
 }
