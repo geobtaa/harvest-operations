@@ -4,40 +4,50 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from dashboard.records import (
+    build_display_name,
+    clean_value,
+    extract_identifier_values,
+    first_non_empty,
+    geoportal_resource_url,
+    harvest_record_url,
+    public_site_url,
+)
+
 if TYPE_CHECKING:
-    from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
+    pass
 
 TITLE_MAX_LENGTH = 72
 
 
-def describe_record(job: HarvestTaskDashboardJob, row: dict[str, Any]) -> dict[str, Any]:
-    name = job._build_display_name(row)
-    code = job._first_non_empty(row.get("Code", ""), row.get("Website Code", ""))
+def describe_record(row: dict[str, Any]) -> dict[str, Any]:
+    name = build_display_name(row)
+    code = first_non_empty(row.get("Code", ""), row.get("Website Code", ""))
     return {
         "name": shorten(name, TITLE_MAX_LENGTH),
         "full_name": name,
         "identifiers": [
-            {"label": value, "url": job._geoportal_resource_url(value)}
-            for value in job._extract_identifier_values(row.get("Identifier", ""))
+            {"label": value, "url": geoportal_resource_url(value)}
+            for value in extract_identifier_values(row.get("Identifier", ""))
         ],
         "code": code,
-        "code_url": job._public_site_url(code),
-        "record_url": job._harvest_record_url(row["ID"]),
-        "note": job._first_non_empty(
+        "code_url": public_site_url(code),
+        "record_url": harvest_record_url(row["ID"]),
+        "note": first_non_empty(
             row.get("Admin Note", ""), row.get("Admin Notes", ""), row.get("Website Admin Note", "")
         ),
     }
 
 
-def harvest_record_links(job: HarvestTaskDashboardJob, row: dict[str, Any]) -> list[dict[str, Any]]:
-    record_id, code = job._clean_value(row.get("ID")), job._clean_value(row.get("Code"))
+def harvest_record_links(row: dict[str, Any]) -> list[dict[str, Any]]:
+    record_id, code = clean_value(row.get("ID")), clean_value(row.get("Code"))
     return [
-        link("Harvest record", record_id, job._harvest_record_url(record_id), True),
+        link("Harvest record", record_id, harvest_record_url(record_id), True),
         *(
-            link("Identifier", value, job._geoportal_resource_url(value))
-            for value in job._extract_identifier_values(row.get("Identifier", ""))
+            link("Identifier", value, geoportal_resource_url(value))
+            for value in extract_identifier_values(row.get("Identifier", ""))
         ),
-        link("Geoportal", code, job._public_site_url(code)),
+        link("Geoportal", code, public_site_url(code)),
     ]
 
 

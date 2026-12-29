@@ -6,7 +6,14 @@ from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
+from dashboard.due_dates import (
+    find_review_interval_years,
+    normalize_periodicity,
+    periodicity_group_label,
+    periodicity_group_sort_key,
+)
 from dashboard.record_details import describe_record
+from dashboard.records import clean_value, ensure_columns
 
 if TYPE_CHECKING:
     from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
@@ -21,10 +28,10 @@ COLUMNS = [
 
 def build_triage(job: HarvestTaskDashboardJob, task_df: pd.DataFrame) -> dict[str, Any]:
     tasks = task_df.copy()
-    job._ensure_columns(tasks, COLUMNS)
+    ensure_columns(tasks, COLUMNS)
     queued = tasks["Tag Due Status"].isin(["Due", "Scheduled"])
     tasks = tasks[~queued & ~tasks["Effective Harvest Workflow"].isin(SCANNED_WORKFLOWS)]
-    irregular = tasks["Accrual Periodicity"].map(job._normalize_periodicity) == "irregular"
+    irregular = tasks["Accrual Periodicity"].map(normalize_periodicity) == "irregular"
 
     harvests = tasks[~irregular].assign(
         date=lambda rows: pd.to_datetime(rows["Schedule Due Date"], errors="coerce")
@@ -85,35 +92,35 @@ def count_workload(
 def group_by_periodicity(
     job: HarvestTaskDashboardJob, rows: pd.DataFrame
 ) -> list[dict[str, Any]]:
-    labels = rows["Accrual Periodicity"].map(job._periodicity_group_label)
+    labels = rows["Accrual Periodicity"].map(periodicity_group_label)
     return [
         {"label": label, "records": describe_records(job, rows[labels == label], describe_harvest)}
-        for label in sorted(labels.unique(), key=job._periodicity_group_sort_key)
+        for label in sorted(labels.unique(), key=periodicity_group_sort_key)
     ]
 
 
 def describe_records(job: HarvestTaskDashboardJob, rows: pd.DataFrame, describe_timing) -> list:
     return [
-        {**describe_record(job, row), **describe_timing(job, row)}
+        {**describe_record(row), **describe_timing(job, row)}
         for row in rows.to_dict("records")
     ]
 
 
 def describe_harvest(job: HarvestTaskDashboardJob, row: dict[str, Any]) -> dict[str, Any]:
-    due_date = job._clean_value(row["Schedule Due Date"])
+    due_date = clean_value(row["Schedule Due Date"])
     return {
         "timing": f"Next reharvest: {due_date}" if due_date else "Set a periodicity",
         "state": "due" if row["Schedule Due Status"] == "Due" else "",
         "details": [
-            f"Last harvested: {job._clean_value(row.get('Last Harvested', '')) or 'Not yet harvested'}",
-            f"Reharvest interval: {job._clean_value(row['Accrual Periodicity']) or 'Not provided'}",
+            f"Last harvested: {clean_value(row.get('Last Harvested', '')) or 'Not yet harvested'}",
+            f"Reharvest interval: {clean_value(row['Accrual Periodicity']) or 'Not provided'}",
         ],
     }
 
 
 def describe_review(job: HarvestTaskDashboardJob, row: dict[str, Any]) -> dict[str, Any]:
-    years = job._review_interval_years(row)
-    date = job._clean_value(row["Review Date"])
+    years = find_review_interval_years(row)
+    date = clean_value(row["Review Date"])
     if row["Review Status"] == "Due":
         today = date == job.today.strftime("%Y-%m-%d")
         timing, state = f"Review {'due today' if today else 'overdue'} · {date}", "due"
@@ -122,8 +129,8 @@ def describe_review(job: HarvestTaskDashboardJob, row: dict[str, Any]) -> dict[s
     else:
         timing, state = "Review as needed", ""
     details = [
-        f"Last reviewed: {job._clean_value(row.get('Last Reviewed', '')) or 'Not yet reviewed'}",
-        f"Last harvested: {job._clean_value(row.get('Last Harvested', '')) or 'Not yet harvested'}",
+        f"Last reviewed: {clean_value(row.get('Last Reviewed', '')) or 'Not yet reviewed'}",
+        f"Last harvested: {clean_value(row.get('Last Harvested', '')) or 'Not yet harvested'}",
     ]
     if years is not None:
         details.append(f"Review interval: every {years} year{'' if years == 1 else 's'}")

@@ -4,7 +4,11 @@ import re
 import pandas as pd
 import pytest
 
+from dashboard import github_issues, harvest_task_dashboard
+from dashboard.due_dates import build_task_dataframe
+from dashboard.github_issues import build_issue_body
 from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
+from dashboard.records import load_csv
 from dashboard.retrospective_page import harvest_report_actions
 
 
@@ -85,7 +89,7 @@ def test_harvest_task_dashboard_lists_and_renders_historical_workflow_reports(
     assert "ArcGIS Hubs Harvest Report - 2026-05-01" in historical_report_html
     assert ">7</td>" in historical_report_html
     dedicated_outputs = job._write_dedicated_workflow_dashboards(
-        job._load_csv(harvest_records_path)
+        load_csv(harvest_records_path)
     )
     assert Path(dedicated_outputs["py_arcgis_hub"]).name == (
         "2026-06-01_harvest-task-dashboard-py-arcgis-hub.html"
@@ -715,7 +719,7 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
 
     fetch_calls = 0
 
-    def fake_fetch_geoportal_code_counts() -> dict[str, int]:
+    def fake_fetch_item_counts(url: str, timeout: int) -> dict[str, int]:
         nonlocal fetch_calls
         fetch_calls += 1
         return {
@@ -724,7 +728,7 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
             "05f-01": 3,
         }
 
-    monkeypatch.setattr(job, "_fetch_geoportal_code_counts", fake_fetch_geoportal_code_counts)
+    monkeypatch.setattr(harvest_task_dashboard, "fetch_item_counts", fake_fetch_item_counts)
 
     results = job.harvest_pipeline()
 
@@ -1143,8 +1147,8 @@ def test_harvest_task_dashboard_marks_pending_updates_tag_as_due(tmp_path: Path)
 
     results = job.harvest_pipeline()
 
-    task_df = job._build_task_dataframe(
-        job._load_csv(harvest_records_path), job._load_csv(websites_path)
+    task_df = build_task_dataframe(
+        job.today, load_csv(harvest_records_path), load_csv(websites_path)
     )
     triage_html = Path(results["pages"]["review"]).read_text(encoding="utf-8")
     todo_html = Path(results["pages"]["todo"]).read_text(encoding="utf-8")
@@ -1227,7 +1231,8 @@ def test_harvest_task_dashboard_splits_review_and_todo_views(
         }
     )
 
-    task_df = job._build_task_dataframe(
+    task_df = build_task_dataframe(
+        job.today,
         pd.read_csv(harvest_records_path, dtype=str).fillna(""),
         pd.read_csv(websites_path, dtype=str).fillna(""),
     )
@@ -1328,8 +1333,8 @@ def test_harvest_task_dashboard_creates_reviews_section_for_due_irregular_review
 
     results = job.harvest_pipeline()
 
-    task_df = job._build_task_dataframe(
-        job._load_csv(harvest_records_path), job._load_csv(websites_path)
+    task_df = build_task_dataframe(
+        job.today, load_csv(harvest_records_path), load_csv(websites_path)
     )
     triage_html = Path(results["pages"]["review"]).read_text(encoding="utf-8")
     todo_html = Path(results["pages"]["todo"]).read_text(encoding="utf-8")
@@ -1388,8 +1393,8 @@ def test_irregular_review_uses_latest_provenance_review_date(tmp_path: Path) -> 
 
     results = job.harvest_pipeline()
 
-    task = job._build_task_dataframe(
-        job._load_csv(harvest_records_path), job._load_csv(websites_path)
+    task = build_task_dataframe(
+        job.today, load_csv(harvest_records_path), load_csv(websites_path)
     ).iloc[0]
     review_html = Path(results["pages"]["review"]).read_text(encoding="utf-8")
 
@@ -1434,8 +1439,8 @@ def test_harvest_task_dashboard_routes_pending_harvest_rows_to_the_to_do_page(
 
     results = job.harvest_pipeline()
 
-    task_df = job._build_task_dataframe(
-        job._load_csv(harvest_records_path), job._load_csv(websites_path)
+    task_df = build_task_dataframe(
+        job.today, load_csv(harvest_records_path), load_csv(websites_path)
     )
     triage_html = Path(results["pages"]["review"]).read_text(encoding="utf-8")
     todo_html = Path(results["pages"]["todo"]).read_text(encoding="utf-8")
@@ -1478,7 +1483,7 @@ def test_harvest_task_dashboard_marks_pending_harvest_rows_due_today() -> None:
     )
     websites_df = pd.DataFrame(columns=["ID", "Harvest Workflow"])
 
-    task_df = job._build_task_dataframe(harvest_df, websites_df)
+    task_df = build_task_dataframe(job.today, harvest_df, websites_df)
     pending_default = task_df.loc[task_df["ID"] == "task-pending-default"].iloc[0]
     pending_due_alias = task_df.loc[task_df["ID"] == "task-pending-due-alias"].iloc[0]
 
@@ -1520,7 +1525,7 @@ def test_harvest_task_dashboard_honors_due_tags_for_every_pending_queue_type() -
     )
     websites_df = pd.DataFrame(columns=["ID", "Harvest Workflow"])
 
-    task_df = job._build_task_dataframe(harvest_df, websites_df)
+    task_df = build_task_dataframe(job.today, harvest_df, websites_df)
     pending_updates = task_df.loc[task_df["ID"] == "pending-updates"].iloc[0]
     pending_review = task_df.loc[task_df["ID"] == "pending-review"].iloc[0]
 
@@ -1625,9 +1630,7 @@ def test_harvest_task_dashboard_generates_retrospective_report_with_month_groupi
 
 
 def test_harvest_task_issue_body_includes_hidden_task_marker() -> None:
-    job = HarvestTaskDashboardJob({"today": "2026-04-01"})
-
-    body = job._build_issue_body(
+    body = build_issue_body(
         {
             "ID": "harvest_ornl",
             "Title": "Harvest record for ORNL LandScan Viewer",
@@ -1643,7 +1646,7 @@ def test_harvest_task_issue_body_includes_hidden_task_marker() -> None:
 def test_standalone_website_issue_body_includes_hidden_task_marker() -> None:
     job = HarvestTaskDashboardJob({"today": "2026-04-01"})
 
-    body = job._build_standalone_issue_body(
+    body = job.issues.website_body(
         {
             "ID": "05b-27003",
             "Title": "Anoka County GIS Data Downloads",
@@ -1716,7 +1719,7 @@ def test_harvest_task_dashboard_links_existing_issue_when_marker_matches(
             }
         }
 
-    monkeypatch.setattr(job, "_fetch_existing_issue_index", fake_fetch_existing_issue_index)
+    monkeypatch.setattr(github_issues, "fetch_issues", fake_fetch_existing_issue_index)
 
     results = job.harvest_pipeline()
     todo_html = Path(results["pages"]["todo"]).read_text(encoding="utf-8")
@@ -1777,8 +1780,8 @@ def test_todo_issue_choices_are_hidden_when_a_template_issue_exists(
             }
         }
 
-    monkeypatch.setattr(job, "_fetch_existing_issue_index", fake_fetch_existing_issue_index)
-    issue_links = job._issue_links(row)
+    monkeypatch.setattr(github_issues, "fetch_issues", fake_fetch_existing_issue_index)
+    issue_links = job.issues.task_links(row)
 
     assert issue_links == [
         {
