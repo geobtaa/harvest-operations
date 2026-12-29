@@ -29,8 +29,7 @@ page:
     them before.
   - The local folder option reads `inputs/ogmWisc`.
   after:
-  - Read the messages above for errors, and check that the counts look reasonable.
-  - Review the files before uploading them.
+  - Upload the files listed under Results.
   - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
     tags, and sync it. Then close the GitHub issue.'
   outputs:

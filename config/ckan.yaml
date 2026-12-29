@@ -22,16 +22,11 @@ page:
     url: /jobs/harvest-task-dashboard/reports/py_ckan
   before:
   - In the dashboard, download both current CSVs and select **Generate Workflow Inputs**.
-  - Check that `inputs/harvest-workflow-inputs/py-ckan.csv` lists every site. Records from
-    a missing site would be listed to unpublish.
+  - Check that `inputs/harvest-workflow-inputs/py-ckan.csv` lists every site.
   after:
-  - Read the messages above for errors, and check that the counts look reasonable.
-  - Open the harvest report. If any site has an `error`, do not upload the files, because
-    its records may be listed to unpublish.
   - Upload the files listed under Upload.
   - Run Reports in the dashboard, then commit the report and the registry files.
-  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
-    tags, and sync it. Then close the GitHub issue.'
+  - Update and close the GitHub issue.
   outputs:
   - '`outputs/YYYY-MM-DD_ckan_primary.csv`: all harvested records, plus the updated Harvest
     records.'

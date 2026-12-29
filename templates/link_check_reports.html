@@ -1,0 +1,36 @@
+{% from "macros.html" import page_head %}
+<!DOCTYPE html>
+<html lang="en">
+{{ page_head("Standalone Website Reports") }}
+<body class="home">
+  <header>
+    <a href="/">← Harvest Task Dashboard</a>
+    <h1>Standalone Website Reports</h1>
+    <p class="lede">The results of each link check, newest first. If a link works in your browser, open that day's <code>broken_links.csv</code> file in <code>reports/standalone-websites/</code>, enter <code>works</code> and the date under Reviewed, and commit it. The dashboard then stops counting it.</p>
+    <p class="page-links"><a href="/harvesters/standalone-websites">Run a link check</a></p>
+  </header>
+  <main class="card card--orange">
+    <table class="harvesters">
+      <thead><tr><th>Date</th><th>Checked</th><th>Broken</th><th>Broken links</th></tr></thead>
+      <tbody>
+        {% for report in reports %}
+        <tr>
+          <td>{{ report.date }}</td>
+          <td>{{ report.checked }}</td>
+          <td>{{ report.broken }}</td>
+          <td>
+            {% for link in report.links %}
+            <div><a href="{{ link.Identifier }}" target="_blank" rel="noreferrer">{{ link.Title }}</a> <span class="muted">({{ link.Reason }})</span>{% if link.Reviewed %} <span class="pill{% if link.Works %} pill--success{% endif %}">Checked by hand: {{ link.Reviewed }}</span>{% endif %}</div>
+            {% else %}
+            {% if report.broken %}<span class="muted">This report did not save the names.</span>{% else %}None{% endif %}
+            {% endfor %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4">There are no reports yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>

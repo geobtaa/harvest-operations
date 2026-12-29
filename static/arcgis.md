@@ -11,13 +11,12 @@ files needed for review and upload.
    `inputs/harvest-workflow-inputs/py-arcgis-hub.csv` from the current harvest
    records.
 3. Review that workflow CSV and confirm it contains every hub intended for the
-   run. An incomplete list can make valid registry records appear retired.
+   run.
 4. Preserve or commit the current ArcGIS registry files before running:
    - `registry/arcgis_primary_registry.csv`
    - `registry/arcgis_distributions_registry.csv`
 5. Open the ArcGIS Harvester page and start a full run.
-6. Review the streamed messages, the report's error rows, and all new/retired
-   counts before uploading anything.
+6. Upload the files listed under Upload.
 7. Run the Harvest Task Dashboard reports task after the harvest report CSV is
    present.
 8. Commit the dated ArcGIS report, updated registries, and regenerated dashboard
@@ -93,21 +92,6 @@ After verifying a harvest:
    `reports/YYYY-MM-DD_harvest-task-dashboard-py-arcgis-hub.html` was created.
 5. Commit and push the source report and generated dashboard HTML. GitHub Pages
    publishes committed dashboard reports from `main`.
-
-## Before uploading
-
-Use the report and Git diff as a review gate:
-
-- Investigate every hub with `Harvest Run = error`.
-- Compare new and unpublished totals with the expected scope of the run.
-- Treat a large or widespread retirement count as a possible incomplete input,
-  source outage, filtering change, or failed endpoint—not automatically as a
-  valid deletion event.
-- Inspect all three upload delta CSVs.
-- Review both registry diffs. The registries are updated locally when upload
-  deltas are built, before any external upload occurs.
-- If the run is invalid, do not upload its deltas. Restore the prior registries
-  from version control after preserving any files needed for diagnosis.
 
 ## Test runs
 

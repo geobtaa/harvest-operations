@@ -81,6 +81,36 @@ def test_harvester_list_shows_last_runs_and_results(job) -> None:
         assert last_run(label) == ("", "")
 
 
+def test_link_check_reports_name_the_broken_links(job, monkeypatch) -> None:
+    folder = job.standalone_websites_reports_dir
+    pd.DataFrame(
+        [["2026-07-01", 40, 1]], columns=["Run Date", "Sites Checked", "Broken Links"]
+    ).to_csv(folder / "2026-07-01_standalone_websites_report.csv", index=False)
+    pd.DataFrame(
+        [["a", "Slow site", "https://slow.example.org", "HTTP 500"]],
+        columns=["ID", "Title", "Identifier", "Reason"],
+    ).to_csv(folder / "2026-07-01_standalone_websites_broken_links.csv", index=False)
+    monkeypatch.setattr(home, "HarvestTaskDashboardJob", lambda config: job)
+
+    def last_result():
+        return harvester_list.last_run_from_report(job, "standalone-websites")["result"]
+
+    status, _, html = get("/standalone-website-reports")
+
+    assert status == 200
+    assert html.index("Jul 1, 2026") < html.index("Slow site") < html.index("Jun 6, 2026")
+    assert "(HTTP 500)" in html
+    assert last_result() == "1 of 40 links broken"
+    # A link that a person marked as working is no longer counted.
+    broken_links = folder / "2026-07-01_standalone_websites_broken_links.csv"
+    pd.read_csv(broken_links).assign(Reviewed="Works 2026-07-02").to_csv(broken_links, index=False)
+    assert last_result() == "40 of 40 links work"
+    assert "Broken Links: 0" in job._build_standalone_website_retrospective_rows()[0]["Details"]
+    assert "Checked by hand: Works 2026-07-02" in get("/standalone-website-reports")[2]
+    # Older reports have only the counts.
+    assert html.count("did not save the names") == 1
+
+
 def test_harvester_list_works_without_harvest_records(job) -> None:
     job.harvest_records_path.unlink()
     groups = harvester_list.build_harvester_list(job)

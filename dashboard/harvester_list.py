@@ -6,6 +6,7 @@ from typing import Any
 import pandas as pd
 
 from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
+from harvesters.standalone_websites import count_broken_links, load_broken_links
 
 # In page order. The last run comes from one of these:
 #   report: the shared report files for this workflow, which also give the result
@@ -93,7 +94,7 @@ def last_run_from_report(job: HarvestTaskDashboardJob, workflow: str) -> dict[st
             return {}
         report = job._load_csv(paths[0][1])
         total = count(report, "Sites Checked")
-        problems = count(report, "Broken Links")
+        problems = count_broken_links(paths[0][1], count(report, "Broken Links"))
         short_text = "broken"
         problem_text, good_text = "links broken", f"{total} of {total} links work"
     else:
@@ -111,10 +112,26 @@ def last_run_from_report(job: HarvestTaskDashboardJob, workflow: str) -> dict[st
         "result": f"{problems} of {total} {problem_text}" if problems else good_text,
         "warning": f"{problems} {short_text}" if problems else "",
         "state": "warning" if problems else "success",
-        "reports_url": ""
+        "reports_url": "/standalone-website-reports"
         if workflow == "standalone-websites"
         else f"/jobs/harvest-task-dashboard/reports/{workflow}",
     }
+
+
+def link_check_reports(job: HarvestTaskDashboardJob) -> list[dict[str, Any]]:
+    """Return each Standalone Websites link check, newest first, with its broken links."""
+    reports = []
+    for report_date, path in job._standalone_website_report_paths():
+        report = job._load_csv(path)
+        reports.append(
+            {
+                "date": format_date(report_date),
+                "checked": count(report, "Sites Checked"),
+                "broken": count_broken_links(path, count(report, "Broken Links")),
+                "links": load_broken_links(path),
+            }
+        )
+    return reports
 
 
 def last_run_from_records(

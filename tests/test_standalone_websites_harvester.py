@@ -1,8 +1,14 @@
 from pathlib import Path
 
 import pandas as pd
+import requests
 
-from harvesters.standalone_websites import StandaloneWebsiteLinkChecker
+from harvesters.standalone_websites import (
+    StandaloneWebsiteLinkChecker,
+    check_standalone_website_link,
+    count_broken_links,
+    retry_inactive_links,
+)
 
 
 class FakeResponse:
@@ -126,6 +132,7 @@ def test_standalone_website_link_checker_checks_public_urls_and_skips_restricted
             "output_primary_csv": str(output_path),
             "output_report_csv": str(report_path),
             "today": "2026-07-13",
+            "retry_wait": 0,
         }
     ).harvest_pipeline()
 
@@ -134,6 +141,7 @@ def test_standalone_website_link_checker_checks_public_urls_and_skips_restricted
         "https://active.example.org",
         "https://cloudflare.example.org",
         "https://inactive.example.org",
+        "https://inactive.example.org",  # Tried again before it is called broken.
     ]
     assert output_df.columns.tolist() == pd.read_csv(websites_path, nrows=0).columns.tolist()
     assert output_df["ID"].tolist() == [
@@ -170,4 +178,44 @@ def test_standalone_website_link_checker_checks_public_urls_and_skips_restricted
             "Broken Links": "1",
         }
     ]
+    broken_df = pd.read_csv(results["broken_links_csv"], dtype=str)
+    assert broken_df.pop("Reviewed").isna().all()
+    assert broken_df.to_dict(orient="records") == [
+        {
+            "ID": "inactive-site",
+            "Title": "Inactive site",
+            "Identifier": "https://inactive.example.org",
+            "Reason": "HTTP 404",
+        }
+    ]
+    assert count_broken_links(Path(results["report_csv"]), 1) == 1
     assert not output_path.exists()
+
+
+def test_slow_website_is_described_plainly() -> None:
+    class SlowSession:
+        def get(self, url, **kwargs):
+            raise requests.ReadTimeout("HTTPSConnectionPool(host='slow.example.org')")
+
+    result = check_standalone_website_link(
+        {"Source Index": 0, "Identifier": "https://slow.example.org"}, SlowSession(), 20
+    )
+
+    assert (result["Link Status"], result["Error"]) == ("Inactive", "no answer within 20 seconds")
+
+
+def test_link_that_recovers_is_not_called_broken() -> None:
+    class RecoveredSession:
+        def get(self, url, timeout, **kwargs):
+            assert timeout == 60
+            return FakeResponse(200, url)
+
+    candidates = [
+        {"Source Index": n, "ID": name, "Identifier": f"https://{name}.example.org"}
+        for n, name in enumerate(("steady", "slow"))
+    ]
+    first = [{"ID": "steady", "Link Status": "Active"}, {"ID": "slow", "Link Status": "Inactive"}]
+
+    results = retry_inactive_links(candidates, first, RecoveredSession(), wait=0, timeout=60)
+
+    assert [(r["ID"], r["Link Status"]) for r in results] == [("steady", "Active"), ("slow", "Active")]

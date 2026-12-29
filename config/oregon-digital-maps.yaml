@@ -32,8 +32,7 @@ page:
   - This page does not download the maps. The JSON files must already be in `inputs/oregon-maps-json/`.
     The guide explains how to get them.
   after:
-  - Read the messages above for errors, and check that the counts look reasonable.
-  - Review the files before uploading them.
+  - Upload the files listed under Results.
   - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
     tags, and sync it. Then close the GitHub issue.'
   outputs:

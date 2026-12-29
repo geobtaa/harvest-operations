@@ -12,17 +12,19 @@ page:
   title: Standalone Website Link Check
   summary: Checks the link of every standalone website (`w00_01`) in `reference_data/websites.csv`.
   button: Run Link Check
+  links:
+  - label: Past reports
+    url: /standalone-website-reports
   before:
   - In the dashboard, download both current CSVs.
   after:
-  - Read the messages above for broken links.
-  - Review the output file. Websites that failed are changed to draft and have an `Admin Note`.
-  - Upload the output file.
-  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
-    tags, and sync it. Then close the GitHub issue.'
+  - Upload the output file. Websites with broken links are changed to draft and have an `Admin
+    Note`. If one works in your browser, change it back to published first, and mark it as working
+    on the report. **Past reports** explains how.
+  - Update and close the GitHub issue.
   outputs:
   - '`outputs/YYYY-MM-DD_standalone-websites_primary.csv`: only the standalone websites, with
     the harvest record last. Working websites get today''s `Date Accessioned`.'
   - '`reports/standalone-websites/YYYY-MM-DD_standalone_websites_report.csv`: the number of
-    websites checked and broken links.'
+    websites checked and broken links. A `broken_links.csv` file beside it names them.'
   - Restricted websites are listed as skipped and are never requested.

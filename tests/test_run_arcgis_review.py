@@ -1,6 +1,7 @@
 import csv
 from pathlib import Path
 import shutil
+import signal
 import time
 
 import pandas as pd
@@ -11,6 +12,14 @@ from scripts.run_arcgis_review import run_review
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def restore_stop_signal():
+    """A review ignores stop requests while it saves. Do not pass that on to later tests."""
+    handler = signal.getsignal(signal.SIGTERM)
+    yield
+    signal.signal(signal.SIGTERM, handler)
 
 
 def write_harvest_list(path, endpoints):
@@ -147,6 +156,9 @@ def test_selected_review_passes_only_mngeo_to_entire_pipeline(tmp_path, monkeypa
     class FakeHarvester:
         def __init__(self, config):
             captured.update(config)
+
+        def write_outputs(self):
+            pass
 
         def harvest_pipeline(self):
             with open(captured["input_csv"], newline="", encoding="utf-8") as handle:

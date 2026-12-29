@@ -1,0 +1,75 @@
+{% from "macros.html" import page_head %}
+<!DOCTYPE html>
+<html lang="en">
+{{ page_head("Check an ArcGIS Portal") }}
+<body>
+  <header class="page-header">
+    <a href="/">← Harvest Task Dashboard</a>
+    <h1>Check an ArcGIS Portal</h1>
+    <p class="lede">Harvests one ArcGIS Hub portal by itself, to evaluate a new portal, find a problem, or test a new address. It does not make upload files or change the registry.</p>
+    <p class="page-links"><a href="/harvesters/arcgis">Regular ArcGIS harvest</a></p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Before you run</h2>
+      <ul>
+        <li>The portal needs a harvest record. For one that is not ready for the regular harvest, give the record a Harvest Workflow that starts with <code>py_arcgis_hub_</code>, such as <code>py_arcgis_hub_ca</code>. It then gets its own list here.</li>
+        <li>After adding or changing a harvest record, download the current CSVs in the dashboard and select <strong>Generate Workflow Inputs</strong>.</li>
+        <li>Keep this page open until the check is finished. Closing it stops the check, unless files are already being saved.</li>
+      </ul>
+    </section>
+
+    <section class="panel panel--run">
+      <h2>Run the check</h2>
+      {% if lists %}
+      <form class="run-form" data-stream="/run-arcgis-portal-check-stream">
+        <div class="option-grid">
+          <label>Portal
+            <select name="portal" required>
+              <option value="">Choose a portal…</option>
+              {% for name, portals in lists.items() %}
+              <optgroup label="{{ name }}{% if name == regular_list %} (regular harvest){% endif %}">
+                {% if name != regular_list %}<option value="{{ name }}:all">All {{ portals | length }} portals in {{ name }}</option>{% endif %}
+                {% for portal in portals %}<option value="{{ name }}:{{ portal.id }}">{{ portal.title }} ({{ portal.code }})</option>
+                {% endfor %}
+              </optgroup>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Different address (optional)
+            <input name="address" type="url" placeholder="https://data.example.gov" autocomplete="off" />
+            <span class="muted">Used for this check only. Enter the portal's home page or its data feed.</span>
+          </label>
+        </div>
+        <button type="submit">Check Portal</button>
+        <span class="run-status" data-state="idle" role="status">Not run yet</span>
+        <pre class="run-log" aria-label="Messages" hidden></pre>
+        <div class="run-results" hidden></div>
+      </form>
+      {% else %}
+      <p class="warning">There are no ArcGIS lists on this computer. Select <strong>Generate Workflow Inputs</strong> in the dashboard, then reload this page.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <h2>What to do next</h2>
+      <ul>
+        <li><strong>To add a new portal:</strong> change its Harvest Workflow to <code>py_arcgis_hub</code> in the harvest record.</li>
+        <li><strong>If the portal moved:</strong> put the address that worked in Endpoint URL in the harvest record.</li>
+        <li>Then sync the record. The regular harvest uses the change after you download the CSVs and select <strong>Generate Workflow Inputs</strong> again.</li>
+      </ul>
+    </section>
+
+    <details class="panel">
+      <summary>Files and counts</summary>
+      <ul>
+        <li><code>outputs/YYYY-MM-DD_review_*_primary.csv</code> and <code>*_distributions.csv</code>: the records and links to look over. Checking the same portal again on the same day replaces them.</li>
+        <li><code>reports/arcgis/review/</code>: the status and counts for each portal.</li>
+        <li><strong>Records kept</strong> are the datasets with a Shapefile download or an ImageServer link. <strong>New</strong> and <strong>No longer found</strong> come from comparing them with the ArcGIS registry.</li>
+      </ul>
+    </details>
+  </main>
+  <script src="/static/run-job.js"></script>
+</body>
+</html>

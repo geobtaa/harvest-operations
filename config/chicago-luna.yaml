@@ -27,8 +27,7 @@ page:
   - If the raw CSV named by `input_csv` in `config/chicago-luna.yaml` is on this computer,
     the harvester reads that instead. To use a new download, remove that setting first.
   after:
-  - Read the messages above for errors, and check that the counts look reasonable.
-  - Review the files before uploading them.
+  - Upload the files listed under Results.
   - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
     tags, and sync it. Then close the GitHub issue.'
   outputs:

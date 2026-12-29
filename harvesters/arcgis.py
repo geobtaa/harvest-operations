@@ -141,6 +141,9 @@ class ArcGISHarvester(BaseHarvester):
     def build_dataframe(self, flattened_items):
         # Convert flattened records into a dataframe and apply ArcGIS-specific schema mapping steps.
 
+        if len(flattened_items) == 0:
+            raise ValueError("No datasets were found. The messages above show what each site answered.")
+
         df = pd.DataFrame(flattened_items)
 
         df = (
@@ -313,7 +316,13 @@ def arcgis_filter_rows(df):
         )
         return has_valid_title or has_valid_url
 
-    return df[df.apply(is_valid, axis=1)].reset_index(drop=True)
+    kept = df[df.apply(is_valid, axis=1)].reset_index(drop=True)
+    if kept.empty:
+        raise ValueError(
+            f"None of the {len(df)} datasets found can be harvested. A dataset needs a title "
+            "and either a Shapefile download or an ImageServer link."
+        )
+    return kept
 
 
 def arcgis_map_to_schema(df: pd.DataFrame) -> pd.DataFrame:

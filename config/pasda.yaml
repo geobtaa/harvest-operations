@@ -59,8 +59,7 @@ page:
     of XML files.
   - Unchanged XML files are reused, so only new and changed ones are downloaded.
   after:
-  - Read the messages above for errors, and check that the counts look reasonable.
-  - Review and upload the files listed under Results.
+  - Upload the files listed under Results.
   - Sync the metadata XML files to S3 with the steps below.
   - Commit the PASDA registry files.
   - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
