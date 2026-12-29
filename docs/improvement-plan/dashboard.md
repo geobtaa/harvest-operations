@@ -3,7 +3,8 @@
 Part of the [improvement plan](../improvement-plan.md).
 
 **Status:** The harvester pages were finished on 2026-12-28 (steps 1, 2, and 4 below, and
-the PGC and Hyrax pages). Next are the home page, then the curation and OAI-PMH pages.
+the PGC and Hyrax pages), and so was the home page. Next are the curation and OAI-PMH
+pages, then a page for the single-portal ArcGIS review.
 
 ## What was there before
 
@@ -13,19 +14,21 @@ the PGC and Hyrax pages). Next are the home page, then the curation and OAI-PMH 
   about 13 lines.
 - Harvesters report progress in different ways, and some hide errors.
 
-## Proposed home page
+## Home page
 
-Keep the four-step Triage workflow at the top, since it is the daily starting
-point. Reorganize the rest into three groups:
+*Done 2026-12-28.* The list of harvesters is in `dashboard/harvester_list.py`.
 
-| Group | Contents |
+The page has two columns, so the harvesters show without scrolling:
+
+| Section | Contents |
 | --- | --- |
-| **Harvest** | All harvesters in one list, with last run date and status |
-| **Curate** | ArcGIS, CKAN, and Socrata curation pipelines |
-| **Report** | Triage, To do, retrospective, institution lists, and past reports |
+| **Start here** (left) | The four Triage steps |
+| **Reports and lists** (left) | Run Reports, Run Lists, and links to what they make |
+| **Harvesters** (right) | Every harvester, with its last run date and any errors |
+| **Data curation pipelines** (right) | ArcGIS, CKAN, and Socrata |
 
-The curation pipelines are currently listed under "Other Harvesters," which makes
-them hard to find.
+A second page, `/harvesters`, has results and harvest records. A result appears only for ArcGIS, Socrata,
+CKAN, and Standalone Websites, because only they save shared reports.
 
 ## Proposed harvester page
 

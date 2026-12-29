@@ -16,7 +16,6 @@ def test_browser_job_list_includes_ann_arbor_but_not_template() -> None:
 
 def test_ckan_curation_page_exposes_browser_workflow() -> None:
     html = Path("static/ckan-curation-pipeline.html").read_text(encoding="utf-8")
-    dashboard_html = Path("static/task-dashboard.html").read_text(encoding="utf-8")
 
     assert "ckan_curation_pipeline" in html
     assert "/jobs/ckan-curation-pipeline" in html
@@ -37,4 +36,3 @@ def test_ckan_curation_page_exposes_browser_workflow() -> None:
         assert f'"{stage}"' in html
     assert 'runStage(\'postprocess\')' not in html
     assert html.count('class="run-button"') == 9
-    assert "/static/ckan-curation-pipeline.html" in dashboard_html

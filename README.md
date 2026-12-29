@@ -33,8 +33,8 @@ The repository includes:
 | `harvesters/` | Source-specific harvester implementations such as ArcGIS, CKAN, Socrata, PASDA, HDX, OAI-QDC, and others. |
 | `harvesters/base.py` | Shared base class for the common harvest pipeline. |
 | `routers/` | FastAPI routers, including job execution endpoints such as `/jobs/{job_id}/stream` and `/jobs/{job_id}/run`. |
-| `static/` | The dashboard, curation, and OAI-PMH pages, plus shared styles and scripts. |
-| `templates/` | The one template used for every harvester page, and the options some of them offer. |
+| `static/` | The curation and OAI-PMH pages, plus shared styles and scripts. |
+| `templates/` | The home page, the one template used for every harvester page, and the options some of them offer. |
 | `config/` | YAML job definitions. These connect a job id to a harvester type plus the input and output file paths it should use. A `page:` section holds the text for the harvester's page. |
 | `schemas/` | Metadata schema files, schema maps, controlled value files, and other schema-support assets. |
 | `utils/` | Reusable helpers for field derivation, cleaning, validation, file IO, spatial matching, and output writing. |
@@ -70,8 +70,8 @@ uv run python scripts/run_harvest.py arcgis --option test_run=true
 The dashboard's own tasks, such as Triage and Reports, use `/jobs/{job_id}/run`.
 
 **To add or change a harvester page,** edit the `page:` section of its file in `config/`. The
-shared layout is in `templates/harvester.html`. For a new page, also add a link in
-`static/task-dashboard.html`. If the harvester has options, list them in `HARVEST_OPTIONS` in
+shared layout is in `templates/harvester.html`. For a new page, also add the
+harvester to `HARVESTERS` in `dashboard/harvester_list.py`, which fills the home page's list. If the harvester has options, list them in `HARVEST_OPTIONS` in
 `routers/jobs.py` and add a form in `templates/options/`.
 
 The staged ArcGIS dataset curation workflow has its own **ArcGIS Curation

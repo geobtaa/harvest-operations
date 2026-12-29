@@ -152,7 +152,6 @@ def test_pipeline_command_uses_socrata_script_and_flags() -> None:
 
 def test_socrata_curation_page_exposes_browser_workflow() -> None:
     html = Path("static/socrata-curation-pipeline.html").read_text(encoding="utf-8")
-    dashboard_html = Path("static/task-dashboard.html").read_text(encoding="utf-8")
 
     assert "socrata_curation_pipeline" in html
     assert "/jobs/socrata-curation-pipeline/jobs" in html
@@ -176,4 +175,3 @@ def test_socrata_curation_page_exposes_browser_workflow() -> None:
         assert f"runStage('{stage}')" in html
     assert "runStage('postprocess')" not in html
     assert html.count('class="run-button"') == 9
-    assert "/static/socrata-curation-pipeline.html" in dashboard_html

@@ -141,7 +141,6 @@ def test_oai_pipeline_command_can_scope_one_set() -> None:
 
 def test_oai_page_exposes_job_editor_and_staged_pipeline() -> None:
     html = Path("static/oai-qdc.html").read_text(encoding="utf-8")
-    dashboard_html = Path("static/task-dashboard.html").read_text(encoding="utf-8")
 
     assert "/jobs/oai-pmh/jobs" in html
     assert "/jobs/oai-pmh/yaml" in html
@@ -153,4 +152,3 @@ def test_oai_page_exposes_job_editor_and_staged_pipeline() -> None:
     for stage in ("validate", "identify", "discover", "download", "harvest", "all"):
         assert f"runStage('{stage}')" in html
         assert f'data-stage-card="{stage}"' in html
-    assert "/static/oai-qdc.html" in dashboard_html

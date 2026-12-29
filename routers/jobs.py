@@ -257,9 +257,3 @@ async def view_harvest_workflow_report_archive(workflow: str):
         return HTMLResponse(content=dashboard_job.render_workflow_report_archive(workflow))
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-@router.get("/jobs/harvest-task-dashboard/frequent-harvesters")
-async def frequent_harvesters():
-    job_cfg = load_job_config("harvest-task-dashboard")
-    return HarvestTaskDashboardJob(job_cfg).build_frequent_harvesters()
