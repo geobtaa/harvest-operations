@@ -18,6 +18,10 @@ def format_sse_message(message: str) -> str:
     return "".join(f"data: {line}\n" for line in lines) + "\n"
 
 
+def is_running(job_id: str) -> bool:
+    return job_id in _running
+
+
 def stream_script(job_id: str, script: str, *arguments: str) -> StreamingResponse:
     """Stream a script's printed messages. DONE is always the last message."""
     return StreamingResponse(

@@ -94,6 +94,7 @@
     if (results) results.hidden = true;
     setStatus(form, "running", "Running…");
     running += 1;
+    form.dispatchEvent(new CustomEvent("run-started", {bubbles: true}));
 
     let finished = false;
     let failed = false;
@@ -122,6 +123,7 @@
       setStatus(form, failed ? "error" : "success", `${failed ? "Failed" : "Completed"} at ${time}`);
       button.disabled = false;
       running -= 1;
+      form.dispatchEvent(new CustomEvent("run-finished", {bubbles: true}));
     }
   }
 

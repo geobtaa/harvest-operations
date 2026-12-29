@@ -1,29 +1,29 @@
 # OAI-PMH source jobs
 
-The OAI-PMH browser page treats each university repository as a source-scoped
+The OAI-PMH page of the dashboard treats each university repository as a source-scoped
 YAML job. Existing `type: oai_qdc` jobs in `config/` remain available, and new
 jobs can be created from `config/templates/oai_pmh.yaml` without changing
 Python code.
 
 The staged workflow is:
 
-1. **Validate** checks the YAML, endpoint, request settings, and output fields
+1. **Check Settings** (`validate`) checks the YAML, endpoint, request settings, and output fields
    without contacting the repository. An empty `sets` list is valid for initial
    discovery, but Download and Build outputs still require a selected set.
-2. **Identify** calls the OAI-PMH `Identify` and `ListMetadataFormats` verbs,
+2. **Check Connection** (`identify`) calls the OAI-PMH `Identify` and `ListMetadataFormats` verbs,
    records the repository's protocol details, and confirms the configured
    metadata prefix is advertised.
-3. **Discover sets** calls `ListSets`, prints every exact `setSpec` and title in
+3. **List Collections** (`discover`) calls `ListSets`, prints every exact `setSpec` and title in
    the browser log, and writes `discovered_sets.csv` inside the source's
    download directory. Copy the rows you want into the YAML `sets` list.
-4. **Download XML** follows every `ListRecords` resumption token. A complete
+4. **Download Records** (`download`) follows every `ListRecords` resumption token. A complete
    set is staged before it replaces the prior local snapshot, so an interrupted
    request cannot mix old and new pages. Retrying an interrupted Download first
    validates its endpoint, format, set, date window, page sequence, and token
    chain. It then reuses matching completed sets and resumes incomplete staging
    at the next token. A normal new Download still refreshes completed snapshots.
-5. **Build outputs** runs the normal harvester against the local XML snapshot.
-   **Download + build outputs** performs both steps in sequence.
+5. **Build Output Files** (`harvest`) runs the normal harvester against the local XML snapshot.
+   **Download and Build** (`all`) performs both steps in sequence.
 
 Job status is stored as `job-status.json` inside `oai_download_dir`. It records
 the YAML checksum and each stage's start, completion, failure, scope, and output

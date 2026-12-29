@@ -4,8 +4,8 @@ Part of the [improvement plan](../improvement-plan.md).
 
 **Status:** The harvester pages were finished on 2026-12-28 (steps 1, 2, and 4 below, and
 the PGC and Hyrax pages), and so was the home page. The
-curation pages were combined on 2026-12-29. Next are the OAI-PMH page and a page for the
-single-portal ArcGIS review.
+curation pages were combined and the OAI-PMH page was rebuilt on 2026-12-29. Next is a
+page for the single-portal ArcGIS review.
 
 ## What was there before
 

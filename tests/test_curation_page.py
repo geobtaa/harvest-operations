@@ -39,7 +39,7 @@ in_one_source = pytest.mark.parametrize("source", ["arcgis"], indirect=True)
 
 
 def create(source, job_id="duluth-2027"):
-    request = curation.CreateCurationJobRequest(job_id=job_id)
+    request = curation.CreateJobRequest(job_id=job_id)
     return asyncio.run(curation.create_curation_job(request, source))
 
 
@@ -48,7 +48,7 @@ def load(source, job_id="duluth-2027"):
 
 
 def save(source, content, sha256, job_id="duluth-2027"):
-    request = curation.SaveCurationJobRequest(
+    request = curation.SaveJobRequest(
         job_id=job_id, content=content, expected_sha256=sha256
     )
     return asyncio.run(curation.save_curation_yaml(request, source))

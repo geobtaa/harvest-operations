@@ -4,29 +4,34 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-import hashlib
 import json
 import logging
 import os
 from pathlib import Path
-import re
 import shutil
-import tempfile
 from typing import Any, AsyncIterator
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
-from pydantic import BaseModel
 import yaml
 
 from routers.harvester_pages import templates
+from routers.run_stream import format_sse_message
+from routers.yaml_jobs import (
+    CreateJobRequest,
+    SaveJobRequest,
+    load_job_yaml,
+    replace_job_config,
+    validate_job_id,
+    write_new_job_config,
+    yaml_content_sha256,
+)
 
 router = APIRouter()
 LOGGER = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CURATION_ROOT = REPO_ROOT / "curation"
-JOB_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 PIPELINE_STAGES = frozenset(
     {
         "validate",
@@ -118,35 +123,6 @@ def get_source(source_id: str) -> CurationSource:
     return SOURCES[source_id]
 
 
-class CreateCurationJobRequest(BaseModel):
-    job_id: str
-
-
-class SaveCurationJobRequest(BaseModel):
-    job_id: str
-    content: str
-    expected_sha256: str
-
-
-def format_sse_message(message: str) -> str:
-    """Format text as a Server-Sent Events message."""
-    lines = str(message).splitlines() or [""]
-    return "".join(f"data: {line}\n" for line in lines) + "\n"
-
-
-def validate_job_id(job_id: str) -> str:
-    cleaned_job_id = job_id.strip()
-    if not JOB_ID_PATTERN.fullmatch(cleaned_job_id):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Job ID must start with a letter or number and contain only "
-                "letters, numbers, periods, underscores, or hyphens."
-            ),
-        )
-    return cleaned_job_id
-
-
 def job_config_path(source: CurationSource, job_id: str) -> Path:
     cleaned_job_id = validate_job_id(job_id)
     config_path = (source.jobs_root / f"{cleaned_job_id}.yaml").resolve()
@@ -168,10 +144,6 @@ def resolve_job_config(source: CurationSource, job_id: str) -> Path:
     return config_path
 
 
-def yaml_content_sha256(content: str) -> str:
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()
-
-
 def validate_job_yaml_content(content: str, job_id: str) -> dict[str, Any]:
     try:
         config = yaml.safe_load(content) or {}
@@ -189,49 +161,6 @@ def validate_job_yaml_content(content: str, job_id: str) -> dict[str, Any]:
             detail=f"job.id must remain '{job_id}' to match the YAML filename.",
         )
     return config
-
-
-def write_new_job_config(config_path: Path, content: str) -> None:
-    """Create a job without overwriting a file created by another request."""
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        descriptor = os.open(
-            config_path,
-            os.O_WRONLY | os.O_CREAT | os.O_EXCL,
-            0o644,
-        )
-    except FileExistsError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail=f"A curation job named '{config_path.stem}' already exists.",
-        ) from exc
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(content)
-    except OSError:
-        config_path.unlink(missing_ok=True)
-        raise
-
-
-def replace_job_config(config_path: Path, content: str) -> None:
-    """Atomically replace a job file after its conflict check succeeds."""
-    temporary_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=config_path.parent,
-            prefix=f".{config_path.stem}-",
-            suffix=".yaml.tmp",
-            delete=False,
-        ) as handle:
-            handle.write(content)
-            temporary_path = Path(handle.name)
-        temporary_path.chmod(0o644)
-        os.replace(temporary_path, config_path)
-    finally:
-        if temporary_path is not None and temporary_path.exists():
-            temporary_path.unlink()
 
 
 def record_existing_manifest_config_sha256(config_path: Path, config_sha256: str) -> None:
@@ -256,23 +185,6 @@ def record_existing_manifest_config_sha256(config_path: Path, config_sha256: str
     temporary_path = manifest_path.with_suffix(".json.tmp")
     temporary_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     temporary_path.replace(manifest_path)
-
-
-def load_job_yaml(config_path: Path) -> dict[str, Any]:
-    try:
-        with config_path.open(encoding="utf-8") as handle:
-            config = yaml.safe_load(handle) or {}
-    except (OSError, yaml.YAMLError) as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Could not read {config_path.name}: {exc}",
-        ) from exc
-    if not isinstance(config, dict):
-        raise HTTPException(
-            status_code=400,
-            detail=f"{config_path.name} must contain a YAML mapping.",
-        )
-    return config
 
 
 def resolve_config_relative_path(value: str, config_path: Path) -> Path:
@@ -365,7 +277,7 @@ async def list_curation_jobs(source: CurationSource = Depends(get_source)):
 
 @router.post("/jobs/curation/{source_id}/jobs", status_code=201)
 async def create_curation_job(
-    request: CreateCurationJobRequest, source: CurationSource = Depends(get_source)
+    request: CreateJobRequest, source: CurationSource = Depends(get_source)
 ):
     job_id = validate_job_id(request.job_id)
     config_path = job_config_path(source, job_id)
@@ -411,7 +323,7 @@ async def load_curation_yaml(
 
 @router.put("/jobs/curation/{source_id}/yaml")
 async def save_curation_yaml(
-    request: SaveCurationJobRequest, source: CurationSource = Depends(get_source)
+    request: SaveJobRequest, source: CurationSource = Depends(get_source)
 ):
     job_id = validate_job_id(request.job_id)
     config_path = resolve_job_config(source, job_id)

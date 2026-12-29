@@ -23,7 +23,7 @@ oai_request:
 
 oai_download_dir: inputs/oai-downloads/<job-id>
 
-# Run Discover sets first, then add one row per repository set. Use __all__ as
+# Run List Collections first, then add one row per repository set. Use __all__ as
 # the set value when the repository has no set hierarchy or the whole
 # repository should be harvested.
 sets: []

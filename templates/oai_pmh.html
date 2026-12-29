@@ -1,0 +1,136 @@
+{% from "macros.html" import page_head %}
+{# One stage of the pipeline. The script fills in the hidden fields from the choices above. #}
+{% macro stage(name, button) %}
+<form class="run-form" data-stage="{{ name }}" data-stream="/jobs/oai-pmh/run-stream">
+  <input type="hidden" name="job_id" />
+  <input type="hidden" name="stage" value="{{ name }}" />
+  <input type="hidden" name="set_spec" value="__all__" />
+  <button type="submit" disabled>{{ button }}</button>
+  <span class="run-status" data-state="idle" role="status">Not run yet</span>
+  <p class="task-error" data-last-error hidden></p>
+  <pre class="run-log" aria-label="Messages" hidden></pre>
+  <div class="run-results" hidden></div>
+</form>
+{% endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+{{ page_head("OAI-PMH Harvester") }}
+<body>
+  <header class="page-header">
+    <a href="/">← Harvest Task Dashboard</a>
+    <h1>OAI-PMH Harvester</h1>
+    <p class="lede">Harvests map collections from university libraries that share their records through OAI-PMH. Each library has its own settings file.</p>
+    <p class="page-links">
+      <a href="https://github.com/geobtaa/harvest-operations/blob/main/harvesters/oai_pmh_jobs.md">Guide</a>
+    </p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Before you run</h2>
+      <ul>
+        <li>For a library that is not in the list, start with <a href="#settings">Library settings</a> below.</li>
+        <li>Large collections can take a long time, because each page of records is requested separately.</li>
+        <li>Keep this page open until the run is finished. Closing it stops the harvest, unless files are already being saved. The next download continues from where it stopped.</li>
+      </ul>
+    </section>
+
+    <section class="panel panel--run">
+      <h2>Run the harvester</h2>
+      <div class="option-grid fields library-choices">
+        <label>Library
+          <select id="job-select" disabled><option value="">Loading…</option></select>
+        </label>
+        <label>Collections
+          <select id="set-select" disabled><option value="__all__">All collections</option></select>
+        </label>
+      </div>
+      <p id="job-warning" class="warning" role="status" hidden></p>
+      <dl id="job-facts" class="facts" hidden></dl>
+      {{ stage("all", "Download and Build") }}
+      <details>
+        <summary>Run one part at a time</summary>
+        <ol class="steps">
+          <li>
+            <h3>Download</h3>
+            <p>Saves the library's records on this computer, replacing the last download.</p>
+            {{ stage("download", "Download Records") }}
+          </li>
+          <li>
+            <h3>Build</h3>
+            <p>Makes the output files from the saved records, without contacting the library.</p>
+            {{ stage("harvest", "Build Output Files") }}
+          </li>
+        </ol>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>What to do next</h2>
+      <ol>
+        <li>Read the messages above for errors, and check that the counts look reasonable.</li>
+        <li>If the results include a “needs review” file, settle those records first. The other “reconciliation” files show how the harvest was matched to the existing records.</li>
+        <li>For Michigan, follow the <a href="https://github.com/geobtaa/harvest-operations/blob/main/enrichments/README.md">enrichment steps</a> before uploading.</li>
+        <li>Compare with the records already in the Geoportal before uploading. This harvester does not make lists of new or unpublished records unless <code>build_uploads: true</code> is in the library's settings.</li>
+        <li>Update the Harvest record: set Last Harvested, remove the finished <code>queue:</code> and <code>due:</code> tags, and sync it. Then close the GitHub issue.</li>
+      </ol>
+    </section>
+
+    <details id="settings" class="panel">
+      <summary>Library settings: add a library, or check and change one</summary>
+      <ol class="steps">
+        <li>
+          <h3>Add a new library</h3>
+          <p>Skip this step for a library that is already in the list.</p>
+          <form id="new-job" class="fields">
+            <label>Short name, such as <code>umd-library</code>
+              <input id="new-job-id" type="text" autocomplete="off" required
+                pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" title="Letters, numbers, periods, underscores, and hyphens" />
+            </label>
+
+            <button type="submit">Create Settings File</button>
+            <span id="new-job-status" class="run-status" role="status" hidden></span>
+          </form>
+        </li>
+        <li>
+          <h3>Edit the settings</h3>
+          <p id="editor-help">Choose a library at the top of the page first.</p>
+          <textarea id="yaml-editor" class="yaml-editor" aria-label="Library settings" spellcheck="false" disabled></textarea>
+          <button id="save-yaml" type="button" disabled>Save</button>
+          <button id="reload-yaml" type="button" disabled>Discard Changes</button>
+          <span id="editor-status" class="run-status" data-state="idle" role="status">Nothing to save</span>
+          <p id="editor-error" class="task-error" hidden></p>
+        </li>
+        <li>
+          <h3>Check the settings</h3>
+          <p>Looks for missing or mistyped settings, without contacting the library.</p>
+          {{ stage("validate", "Check Settings") }}
+        </li>
+        <li>
+          <h3>Check the connection</h3>
+          <p>Asks the library's server for its name and confirms that it offers the record format in the settings.</p>
+          {{ stage("identify", "Check Connection") }}
+        </li>
+        <li>
+          <h3>List the collections</h3>
+          <p>Lists every collection the server offers. Copy the ones you want into <code>sets</code> in the settings, then save and check again.</p>
+          {{ stage("discover", "List Collections") }}
+        </li>
+      </ol>
+    </details>
+
+    <details class="panel">
+      <summary>Files and settings</summary>
+      <ul>
+        <li>Settings: <code>config/&lt;library&gt;.yaml</code>. New ones start from <code>config/templates/oai_pmh.yaml</code>.</li>
+        <li>Downloaded records and the last run of each step: <code>inputs/oai-downloads/&lt;library&gt;/</code></li>
+        <li><code>outputs/YYYY-MM-DD_&lt;library&gt;_primary.csv</code>: all harvested records.</li>
+        <li><code>outputs/YYYY-MM-DD_&lt;library&gt;_distributions.csv</code>: the links for those records.</li>
+        <li>A run of one collection adds its name to these files, so it does not replace the full harvest.</li>
+      </ul>
+    </details>
+  </main>
+  <script src="/static/oai-pmh.js"></script>
+  <script src="/static/run-job.js"></script>
+</body>
+</html>

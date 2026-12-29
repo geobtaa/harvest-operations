@@ -73,9 +73,13 @@ HARVEST_WORKFLOW_STATIC_PAGES = {
         "label": "HDX Harvester",
         "url": "/harvesters/hdx",
     },
+    "py_oai_pmh": {
+        "label": "OAI-PMH Harvester",
+        "url": "/harvesters/oai-pmh",
+    },
     "py_oai_qdc": {
-        "label": "OAI QDC Harvester",
-        "url": "/static/oai-qdc.html",
+        "label": "OAI-PMH Harvester",
+        "url": "/harvesters/oai-pmh",
     },
     "py_ogm_aardvark": {
         "label": "OpenGeoMetadata Aardvark Harvester",
