@@ -16,6 +16,7 @@ import pytest
 from harvesters.base import BaseHarvester
 from routers import jobs, run_stream
 from scripts import run_harvest
+from scripts.build_uploads import run_build_uploads
 from scripts.run_harvest import create_arcgis_test_input_csv
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -345,3 +346,19 @@ def test_harvest_can_be_stopped_only_before_it_saves(tmp_path, saving) -> None:
     assert output.exists() is saving
     assert status == (0 if saving else 143)
     assert time.monotonic() - started < 15
+
+
+def test_the_page_shows_why_the_upload_files_were_not_made(monkeypatch, tmp_path, capsys) -> None:
+    for day in ("2026-01-01", "2026-01-02"):
+        (tmp_path / f"{day}_sample_primary.csv").write_text("Title\nNo ID column\n")
+
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setattr(run_harvest, "keep_mac_awake", lambda: None)
+    monkeypatch.setattr(run_harvest.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(sys, "argv", ["run_harvest", "sample"])
+    monkeypatch.setattr(
+        run_harvest, "run_harvest", lambda *_: run_build_uploads("sample", tmp_path)
+    )
+
+    assert run_harvest.main() == 1
+    assert "ERROR: UploadError: Missing 'ID' column" in capsys.readouterr().out

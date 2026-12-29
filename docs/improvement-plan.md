@@ -2,18 +2,29 @@
 
 Review date: 2026-12-28
 
-## Where things stand
+## What is left
 
-The basic design is working. Every harvester uses the same base class, the newer
-ones follow the template closely, and 713 of 719 tests pass. The clutter comes
-from three places:
+Everything else in this plan was finished by 2026-12-29.
+
+| Work | Waiting for |
+| --- | --- |
+| [Portal outages](improvement-plan/bugs.md#1-a-portal-outage-is-treated-as-deleted-records) that look like deleted records | The GBL Admin replacement |
+| [Second harvests on the same day](improvement-plan/bugs.md#2-a-second-run-on-the-same-day-replaces-the-upload-file) that replace the first upload files | The GBL Admin replacement |
+| [The PASDA harvester](improvement-plan/harvesters.md#later-the-largest-files), which is 4,632 lines | The harvester refactor |
+| [The PASDA registry file](improvement-plan/bugs.md#smaller-items), which is nearing GitHub's size limit | The harvester refactor, or sooner if it grows quickly |
+
+## Where things stood
+
+At the review, the basic design was working. Every harvester used the same base class,
+the newer ones followed the template closely, and 713 of 719 tests passed. The clutter
+came from three places:
 
 - Code that was copied instead of shared.
 - Older harvesters written before the current rules.
 - Dashboard pages built one at a time.
 
-The review also found a few bugs that can affect which records get published or
-unpublished. Those come first.
+The review also found a few bugs that could affect which records get published or
+unpublished. Those came first.
 
 ## The plan
 
@@ -33,7 +44,7 @@ continue between steps.
 ### 1. Fix the bugs that affect uploads
 
 **Status:** Partly on hold. The last three fixes below, and the shared upload and
-report code, are on the `housekeeping` branch. The first two are on hold until the
+report code, were finished on 2026-12-28. The first two are on hold until the
 planned GBL Admin changes are settled, because GBL Admin may be a better place to
 handle them. A working version is saved on the `unpublishing-review` branch.
 
@@ -50,16 +61,14 @@ handle them. A working version is saved on the `unpublishing-review` branch.
 
 ### 2. Make the tests trustworthy
 
-**Status:** Done on the `housekeeping` branch on 2026-12-28. GitHub starts running
-the tests once the workflow files are in a pull request. The [test guide](tests.md)
-lists the test categories and what GitHub runs.
+**Status:** Done on 2026-12-28. The [test guide](tests.md) lists the test categories
+and what GitHub runs.
 
 Fix the 6 failing tests, then have GitHub run the tests on every pull request.
-Nothing runs them automatically today.
 
 ### 3. Tidy unused code and document scripts
 
-**Status:** Done on the `housekeeping` branch on 2026-12-28.
+**Status:** Done on 2026-12-28.
 
 - Delete a short list of functions and files that nothing uses.
 - Keep all of the one-off scripts, and document what each one does.
