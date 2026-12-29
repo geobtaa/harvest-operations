@@ -12,6 +12,8 @@ from urllib.parse import quote, urlencode
 import pandas as pd
 import requests
 
+from dashboard.page_templates import render_saved_page
+from dashboard.triage_page import build_triage
 from harvesters.standalone_websites import count_broken_links
 
 
@@ -63,7 +65,6 @@ DEFAULT_SOCRATA_REPORTS_DIR = "reports/socrata"
 DEFAULT_CKAN_REPORTS_DIR = "reports/ckan"
 DEFAULT_STANDALONE_WEBSITES_REPORTS_DIR = "reports/standalone-websites"
 DEFAULT_PUBLIC_DASHBOARD_SITE_BASE_PATH = "/harvest-operations"
-TRIAGE_TITLE_MAX_LENGTH = 72
 VALID_DASHBOARD_TASKS = {"all", "source_csvs", "triage", "reports", "lists"}
 LEGACY_DATED_DASHBOARD_REPORT_PATTERN = re.compile(
     r"^\d{4}-\d{2}-\d{2}_harvest-task-dashboard"
@@ -268,14 +269,13 @@ class HarvestTaskDashboardJob:
     ) -> str:
         """Build one of the PAGES. Saving a page and showing it both come here."""
         if name == "review":
-            return self._render_dashboard_html(
-                self._build_task_dataframe(harvest_df, websites_df), section_mode="review"
+            task_df = self._build_task_dataframe(harvest_df, websites_df)
+            return render_saved_page(
+                "triage.html", title=PAGES[name].title, **build_triage(self, task_df)
             )
         if name == "todo":
             task_df = self._build_task_dataframe(harvest_df, websites_df)
-            return self._render_dashboard_html(
-                self._filter_todo_tasks(task_df), section_mode="todo"
-            )
+            return self._render_todo_html(self._filter_todo_tasks(task_df))
         if name == "retrospective":
             return self._render_retrospective_html(self._filter_harvest_view(harvest_df))
         if name == "institutions":
@@ -1716,18 +1716,8 @@ class HarvestTaskDashboardJob:
         html_parts.extend(["</body>", "</html>"])
         return "\n".join(html_parts)
 
-    def _render_dashboard_html(
-        self,
-        task_df: pd.DataFrame,
-        section_mode: str = "review",
-    ) -> str:
-        report_title = PAGES[section_mode].title
-        sections = self._build_dashboard_sections(task_df, section_mode=section_mode)
-        if section_mode == "review":
-            body_class = ' class="triage-view triage-view--review"'
-        else:
-            body_class = ' class="triage-view"'
-
+    def _render_todo_html(self, task_df: pd.DataFrame) -> str:
+        report_title = PAGES["todo"].title
         html_parts = [
             "<!DOCTYPE html>",
             "<html lang=\"en\">",
@@ -1859,37 +1849,18 @@ class HarvestTaskDashboardJob:
             "    @media (max-width: 840px) { body { padding: 0 0.7rem 2rem; } .workflow-header { align-items: flex-start; flex-direction: column; } .tag-cheat-sheet dl { grid-template-columns: 1fr; gap: 0.2rem; } .tag-cheat-sheet dd { margin-bottom: 0.35rem; } .workload-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } .triage-toc { position: static; } .triage-area-heading { scroll-margin-top: 1rem; } table, thead, tbody, th, td, tr { display: block; } thead { display: none; } tbody tr { padding: 0.45rem 0.7rem; } td { border-bottom: none; padding: 0.25rem 0; } td::before { content: attr(data-label); display: block; color: var(--muted); font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.1rem; } .actions, .triage-view--review .task-column, .triage-view--review .timing-column, .triage-view--review .admin-notes, .triage-view--review .actions { width: auto; min-width: 0; } .actions { padding-top: 0.25rem; } }",
             "  </style>",
             "</head>",
-            f"<body{body_class}>",
+            '<body class="triage-view">',
         ]
 
-        if section_mode == "review":
-            subtitle = (
-                "Choose work here by Accrual Periodicity. Monthly, quarterly, annual, and "
-                "other scheduled records need reharvesting; irregular records need review. "
-                "Update the Harvest record with a queue tag and due date, sync it, and rerun "
-                "Triage to add it to To do."
-            )
-        else:
-            subtitle = (
-                "For each queued task, open the Harvest record first, then create or open "
-                "its GitHub issue. When complete, update Last Harvested, remove the Tags, "
-                "sync, and rerun Triage."
-            )
         html_parts.extend(
             [
                 f"  <h1>{escape(report_title)}</h1>",
-                f"  <p class=\"muted\">{subtitle}</p>",
+                "  <p class=\"muted\">For each queued task, open the Harvest record first, then create or open "
+                "its GitHub issue. When complete, update Last Harvested, remove the Tags, "
+                "sync, and rerun Triage.</p>",
             ]
         )
-        if section_mode == "review":
-            html_parts.extend(
-                [
-                    self._render_triage_table_of_contents(sections),
-                    self._render_dashboard_tag_cheat_sheet(),
-                ]
-            )
-
-        if not sections:
+        if task_df.empty:
             html_parts.extend(
                 [
                     "  <p>No harvest tasks were found in the input file.</p>",
@@ -1899,226 +1870,51 @@ class HarvestTaskDashboardJob:
             )
             return "\n".join(html_parts)
 
-        rendered_triage_group = ""
-        triage_harvest_count, triage_review_count = self._triage_group_counts(sections)
-        for due_label, workflow_groups in sections:
-            if section_mode == "review":
-                triage_group = "Reviews" if due_label == "Irregular reviews" else "Harvests"
-                if triage_group != rendered_triage_group:
-                    is_review_group = triage_group == "Reviews"
-                    group_count = triage_review_count if is_review_group else triage_harvest_count
-                    group_id = "triage-reviews" if is_review_group else "triage-harvests"
-                    group_class = (
-                        "triage-area-heading triage-area-heading--reviews"
-                        if is_review_group
-                        else "triage-area-heading"
-                    )
-                    group_description = (
-                        "Irregular records, with scheduled reviews ordered before as-needed reviews."
-                        if is_review_group
-                        else "Scheduled reharvest cycles and records that need a periodicity."
-                    )
-                    html_parts.extend(
-                        [
-                            f'  <header id="{group_id}" class="{group_class}">',
-                            f"    <h2>{triage_group} ({group_count})</h2>",
-                            f"    <p>{group_description}</p>",
-                            "  </header>",
-                        ]
-                    )
-                    if not is_review_group:
-                        html_parts.append(self._render_triage_overview(sections))
-                    rendered_triage_group = triage_group
-            total_in_section = sum(len(group) for _, group in workflow_groups)
-            section_class = self._section_class_name(due_label)
-            section_id = self._triage_section_id(due_label) if section_mode == "review" else ""
-            section_id_attribute = f' id="{escape(section_id, quote=True)}"' if section_id else ""
-            action_heading = "Update Harvest record" if section_mode == "review" else "Actions"
+        task_df = task_df.assign(
+            __section_date_display=task_df["Tag Due Date"],
+            __tag_due_sort=pd.to_datetime(task_df["Tag Due Date"], errors="coerce"),
+        ).sort_values(["__tag_due_sort", "Tag Due Date", "Title"])
+        html_parts.extend(
+            [
+                "  <section class=\"due-section section-pill--due\">",
+                "    <div class=\"section-header\">",
+                f"      <h2>To do ({len(task_df)})</h2>",
+                "    </div>",
+                "    <div class=\"workflow-block\">",
+                "      <table>",
+                "        <thead>",
+                "          <tr>",
+                "            <th class=\"task-column\">Task</th>",
+                "            <th class=\"timing-column\">Timing</th>",
+                "            <th class=\"actions\">Harvest record</th>",
+                "            <th class=\"actions\">GitHub issues</th>",
+                "          </tr>",
+                "        </thead>",
+                "        <tbody>",
+            ]
+        )
+        for _, row in task_df.iterrows():
             html_parts.extend(
                 [
-                    f"  <section{section_id_attribute} class=\"due-section {section_class}\">",
-                    "    <div class=\"section-header\">",
-                    f"      <h2>{escape(due_label)} ({total_in_section})</h2>",
-                    "    </div>",
+                    "          <tr>",
+                    f"            <td data-label=\"Task\">{self._render_task_cell(row, include_harvest_record=False)}</td>",
+                    f"            <td data-label=\"Timing\">{self._render_timing_cell(row, 'To do')}</td>",
+                    f"            <td class=\"actions\" data-label=\"Harvest record\">{self._render_harvest_record_action_link(row)}</td>",
+                    f"            <td class=\"actions\" data-label=\"GitHub issues\"><div class=\"todo-issue-actions\">{self._render_issue_links(row)}</div></td>",
+                    "          </tr>",
                 ]
             )
-            for workflow_name, workflow_group in workflow_groups:
-                html_parts.extend(
-                    [
-                        "    <div class=\"workflow-block\">",
-                        *(
-                            [
-                                "      <div class=\"workflow-header\">",
-                                f"        <h3>{escape(workflow_name)}</h3>",
-                                f"        <div class=\"workflow-meta\">{len(workflow_group)} task{'s' if len(workflow_group) != 1 else ''}</div>",
-                                "      </div>",
-                            ]
-                            if workflow_name
-                            else []
-                        ),
-                        "      <table>",
-                        "        <thead>",
-                        "          <tr>",
-                        "            <th class=\"task-column\">Task</th>",
-                        "            <th class=\"timing-column\">Timing</th>",
-                        *(
-                            ["            <th class=\"admin-notes\">Admin notes</th>"]
-                            if section_mode == "review"
-                            else []
-                        ),
-                        *(
-                            [
-                                "            <th class=\"actions\">Harvest record</th>",
-                                "            <th class=\"actions\">GitHub issues</th>",
-                            ]
-                            if section_mode == "todo"
-                            else [f"            <th class=\"actions\">{action_heading}</th>"]
-                        ),
-                        "          </tr>",
-                        "        </thead>",
-                        "        <tbody>",
-                    ]
-                )
-                for _, row in workflow_group.iterrows():
-                    if section_mode == "todo":
-                        harvest_record_html = self._render_harvest_record_action_link(row)
-                        issue_html = self._render_issue_links(row)
-                    else:
-                        action_html = self._render_harvest_record_action_link(row, label="Update")
-                    if section_mode == "todo":
-                        html_parts.extend(
-                            [
-                                "          <tr>",
-                                f"            <td data-label=\"Task\">{self._render_task_cell(row, include_harvest_record=False)}</td>",
-                                f"            <td data-label=\"Timing\">{self._render_timing_cell(row, due_label)}</td>",
-                                f"            <td class=\"actions\" data-label=\"Harvest record\">{harvest_record_html}</td>",
-                                f"            <td class=\"actions\" data-label=\"GitHub issues\"><div class=\"todo-issue-actions\">{issue_html}</div></td>",
-                                "          </tr>",
-                            ]
-                        )
-                    else:
-                        admin_note_cell = (
-                            f'            <td class="admin-notes" data-label="Admin notes">'
-                            f"{self._render_admin_note_cell(row)}</td>"
-                        )
-                        html_parts.extend(
-                            [
-                                "          <tr>",
-                                f"            <td class=\"task-column\" data-label=\"Task\">{self._render_task_cell(row, include_harvest_record=False, truncate_title=True)}</td>",
-                                f"            <td class=\"timing-column\" data-label=\"Timing\">{self._render_triage_timing_cell(row)}</td>",
-                                admin_note_cell,
-                                f"            <td class=\"actions\" data-label=\"{escape(action_heading)}\">{action_html}</td>",
-                                "          </tr>",
-                            ]
-                        )
-                html_parts.extend(
-                    [
-                        "        </tbody>",
-                        "      </table>",
-                        "    </div>",
-                    ]
-                )
-            html_parts.append("  </section>")
-
-        html_parts.extend(["</body>", "</html>"])
-        return "\n".join(html_parts)
-
-    def _build_dashboard_sections(
-        self,
-        task_df: pd.DataFrame,
-        section_mode: str = "review",
-    ) -> list[tuple[str, list[tuple[str, pd.DataFrame]]]]:
-        if task_df.empty:
-            return []
-
-        working_df = task_df.copy()
-        self._ensure_columns(
-            working_df,
+        html_parts.extend(
             [
-                "Due Date",
-                "Review Date",
-                "Schedule Due Date",
-                "Tag Due Date",
-                "Review Status",
-                "Schedule Due Status",
-                "Tag Due Status",
-                "Accrual Periodicity",
-                "Effective Harvest Workflow",
-                "Title",
-            ],
-        )
-        working_df["__due_sort"] = pd.to_datetime(working_df["Due Date"], errors="coerce")
-        working_df["__review_sort"] = pd.to_datetime(working_df.get("Review Date", ""), errors="coerce")
-        working_df["__schedule_due_sort"] = pd.to_datetime(
-            working_df["Schedule Due Date"], errors="coerce"
-        )
-        working_df["__tag_due_sort"] = pd.to_datetime(working_df["Tag Due Date"], errors="coerce")
-
-        if section_mode == "review":
-            triage_group = working_df.loc[
-                ~working_df["Tag Due Status"].isin(["Due", "Scheduled"])
-                & ~working_df["Effective Harvest Workflow"].isin(
-                    {"py_arcgis_hub", "py_socrata", "py_ckan"}
-                )
-            ].copy()
-            if triage_group.empty:
-                return []
-
-            review_status = triage_group.get("Review Status", pd.Series("", index=triage_group.index))
-            schedule_status = triage_group.get(
-                "Schedule Due Status", pd.Series("", index=triage_group.index)
-            )
-            is_irregular = triage_group["Accrual Periodicity"].map(
-                lambda value: self._normalize_periodicity(value) == "irregular"
-            )
-            triage_group["__triage_group"] = "Periodicity needs attention"
-            triage_group.loc[
-                ~is_irregular & (schedule_status == "Scheduled"), "__triage_group"
-            ] = "Reharvest upcoming"
-            triage_group.loc[
-                ~is_irregular & (schedule_status == "Due"), "__triage_group"
-            ] = "Reharvest due"
-            triage_group.loc[is_irregular, "__triage_group"] = "Irregular reviews"
-            triage_group["__triage_sort"] = triage_group["__schedule_due_sort"]
-            triage_group.loc[is_irregular, "__triage_sort"] = triage_group.loc[
-                is_irregular, "__review_sort"
+                "        </tbody>",
+                "      </table>",
+                "    </div>",
+                "  </section>",
+                "</body>",
+                "</html>",
             ]
-            triage_group["__section_date_display"] = triage_group["Review Date"].where(
-                is_irregular & triage_group["Review Date"].map(self._clean_value).astype(bool),
-                triage_group["Schedule Due Date"],
-            )
-            triage_group["__review_status_sort"] = review_status.map(
-                {"Due": 0, "Scheduled": 1, "No Review": 2}
-            ).fillna(2)
-            group_order = (
-                "Reharvest due",
-                "Reharvest upcoming",
-                "Periodicity needs attention",
-                "Irregular reviews",
-            )
-            sections = []
-            for label in group_order:
-                status_group = triage_group.loc[
-                    triage_group["__triage_group"] == label
-                ].sort_values(
-                    by=["__review_status_sort", "__triage_sort", "Title"],
-                    ascending=[True, True, True],
-                    na_position="last",
-                )
-                if not status_group.empty:
-                    sections.append(
-                        (label, self._group_triage_by_periodicity(status_group))
-                    )
-            return sections
-
-        todo_group = working_df.copy()
-        todo_group["__section_date_display"] = todo_group["Tag Due Date"]
-        todo_group = todo_group.sort_values(
-            by=["__tag_due_sort", "Tag Due Date", "Title"],
-            ascending=[True, True, True],
-            na_position="last",
         )
-        return [("To do", [("", todo_group)])]
+        return "\n".join(html_parts)
 
     def _filter_todo_tasks(self, task_df: pd.DataFrame) -> pd.DataFrame:
         if task_df.empty:
@@ -2128,41 +1924,6 @@ class HarvestTaskDashboardJob:
         self._ensure_columns(working_df, ["Tag Due Status"])
         todo_mask = working_df["Tag Due Status"].isin(["Due", "Scheduled"])
         return working_df.loc[todo_mask].copy()
-
-    def _group_triage_by_periodicity(
-        self,
-        section_df: pd.DataFrame,
-    ) -> list[tuple[str, pd.DataFrame]]:
-        grouped_df = section_df.copy()
-        grouped_df["__periodicity_group"] = grouped_df["Accrual Periodicity"].map(
-            self._periodicity_group_label
-        )
-        periodicity_groups = [
-            (group_label, group)
-            for group_label, group in grouped_df.groupby(
-                "__periodicity_group",
-                sort=False,
-                dropna=False,
-            )
-        ]
-        periodicity_groups.sort(
-            key=lambda item: self._periodicity_group_sort_key(item[0])
-        )
-        return periodicity_groups
-
-    def _section_class_name(self, label: str) -> str:
-        section_classes = {
-            "Triage": "section-pill--reviews",
-            "Review Due": "section-pill--reviews",
-            "Review Scheduled": "section-pill--reviews",
-            "Reharvest due": "section-pill--due",
-            "Reharvest upcoming": "section-pill--scheduled",
-            "Irregular reviews": "section-pill--reviews",
-            "To be reviewed": "section-pill--reviews",
-            "To be harvested": "section-pill--due",
-            "To do": "section-pill--due",
-        }
-        return section_classes.get(label, "section-pill--no-schedule")
 
     def _render_retrospective_action_cell(self, row: pd.Series | dict[str, Any]) -> str:
         action_type = self._clean_value(row.get("Type", "")) or "Reviewed"
@@ -2238,25 +1999,8 @@ class HarvestTaskDashboardJob:
         self,
         row: pd.Series | dict[str, Any],
         include_harvest_record: bool = True,
-        truncate_title: bool = False,
     ) -> str:
-        full_display_name = self._build_display_name(row)
-        visible_display_name = (
-            self._truncate_text(full_display_name, TRIAGE_TITLE_MAX_LENGTH)
-            if truncate_title
-            else full_display_name
-        )
-        display_name = escape(visible_display_name)
-        title_attributes = ""
-        if visible_display_name != full_display_name:
-            escaped_full_display_name = escape(full_display_name, quote=True)
-            title_attributes = (
-                f' class="task-name task-name--truncated" '
-                f'title="{escaped_full_display_name}" '
-                f'aria-label="{escaped_full_display_name}"'
-            )
-        else:
-            title_attributes = ' class="task-name"'
+        display_name = escape(self._build_display_name(row))
         task_id = self._clean_value(row.get("ID", ""))
         identifier = self._clean_value(row.get("Identifier", ""))
         identifier_html = self._render_identifier_links(identifier)
@@ -2267,7 +2011,7 @@ class HarvestTaskDashboardJob:
             else ""
         )
 
-        task_parts = [f"<div{title_attributes}>{display_name}</div>"]
+        task_parts = [f'<div class="task-name">{display_name}</div>']
         if include_harvest_record:
             harvest_record_html = self._render_record_link(task_id, self._harvest_record_url(task_id))
             task_parts.append(f'<div class="task-meta">Harvest record: {harvest_record_html}</div>')
@@ -2278,16 +2022,6 @@ class HarvestTaskDashboardJob:
             ]
         )
         return "".join(task_parts)
-
-    def _render_admin_note_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        admin_note = self._first_non_empty(
-            row.get("Admin Note", ""),
-            row.get("Admin Notes", ""),
-            row.get("Website Admin Note", ""),
-        )
-        if not admin_note:
-            return '<span class="muted">—</span>'
-        return f'<div class="admin-note">{escape(admin_note)}</div>'
 
     def _render_admin_record_list_task_cell(self, row: pd.Series | dict[str, Any]) -> str:
         display_name = escape(self._build_display_name(row))
@@ -2387,210 +2121,6 @@ class HarvestTaskDashboardJob:
             f"{tag_line}"
         )
 
-    def _render_triage_timing_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        last_harvested = self._clean_value(row.get("Last Harvested", "")) or "Not yet harvested"
-        last_reviewed = self._clean_value(row.get("Last Reviewed", "")) or "Not yet reviewed"
-        periodicity = self._clean_value(row.get("Accrual Periodicity", "")) or "Not provided"
-        normalized_periodicity = self._normalize_periodicity(periodicity)
-
-        if normalized_periodicity == "irregular":
-            review_interval = self._review_interval_years(row)
-            review_date = self._clean_value(row.get("Review Date", ""))
-            review_status = self._clean_value(row.get("Review Status", ""))
-            if review_interval is not None and review_date and review_status == "Due":
-                parsed_review_date = pd.to_datetime(review_date, errors="coerce")
-                review_label = (
-                    "Review due today"
-                    if not pd.isna(parsed_review_date) and parsed_review_date.normalize() == self.today
-                    else "Review overdue"
-                )
-                primary_line = (
-                    f'<div class="review-flag review-flag--due">'
-                    f'{escape(review_label)} · {escape(review_date)}</div>'
-                )
-            elif review_interval is not None and review_date and review_status == "Scheduled":
-                primary_line = (
-                    f'<div class="review-flag review-flag--upcoming">'
-                    f'Next Review · {escape(review_date)}</div>'
-                )
-            else:
-                primary_line = '<div class="triage-work-date">Review as needed</div>'
-
-            interval_line = ""
-            if review_interval is not None:
-                year_label = "year" if review_interval == 1 else "years"
-                interval_line = (
-                    f'<div class="timing-meta">Review interval: every '
-                    f'{review_interval} {year_label}</div>'
-                )
-            return (
-                f"{primary_line}"
-                f'<div class="timing-meta">Last reviewed: {escape(last_reviewed)}</div>'
-                f'<div class="timing-meta">Last harvested: {escape(last_harvested)}</div>'
-                f"{interval_line}"
-            )
-
-        schedule_date = self._clean_value(row.get("Schedule Due Date", ""))
-        schedule_status = self._clean_value(row.get("Schedule Due Status", ""))
-        if schedule_date:
-            date_class = " triage-work-date--due" if schedule_status == "Due" else ""
-            primary_line = (
-                f'<div class="triage-work-date{date_class}">'
-                f'Next reharvest: {escape(schedule_date)}</div>'
-            )
-        else:
-            primary_line = '<div class="triage-work-date">Set a periodicity</div>'
-        return (
-            f"{primary_line}"
-            f'<div class="timing-meta">Last harvested: {escape(last_harvested)}</div>'
-            f'<div class="timing-meta">Reharvest interval: {escape(periodicity)}</div>'
-        )
-
-    def _render_dashboard_tag_cheat_sheet(self) -> str:
-        return "\n".join(
-            [
-                '  <aside class="tag-cheat-sheet" aria-labelledby="tag-cheat-sheet-heading">',
-                '    <h2 id="tag-cheat-sheet-heading">Dashboard tag cheat sheet</h2>',
-                "    <p>Add these in the Harvest record’s Tags field. Separate multiple tags with a pipe, comma, or semicolon.</p>",
-                "    <dl>",
-                "      <dt><code>queue:pending_harvest</code></dt><dd>Queue a reharvest.</dd>",
-                "      <dt><code>queue:pending_updates</code></dt><dd>Queue a Harvest record update.</dd>",
-                "      <dt><code>queue:pending_review</code></dt><dd>Queue a review.</dd>",
-                "      <dt><code>due:YYYY-MM-DD</code></dt><dd>Set the due date for queued work; <code>harvest_due:YYYY-MM-DD</code> is also accepted. Without a date, queued work is due today.</dd>",
-                "      <dt><code>review:Ny</code></dt><dd>Review an irregular record every N years, such as <code>review:2y</code>. Triage highlights upcoming and overdue reviews.</dd>",
-                "    </dl>",
-                "  </aside>",
-            ]
-        )
-
-    def _render_triage_overview(
-        self,
-        sections: list[tuple[str, list[tuple[str, pd.DataFrame]]]],
-    ) -> str:
-        section_frames = {
-            label: pd.concat(
-                [group for _, group in workflow_groups],
-                ignore_index=True,
-            )
-            for label, workflow_groups in sections
-            if workflow_groups
-        }
-        due_count = len(section_frames.get("Reharvest due", pd.DataFrame()))
-        upcoming_df = section_frames.get("Reharvest upcoming", pd.DataFrame())
-        upcoming_dates = pd.to_datetime(
-            upcoming_df.get("Schedule Due Date", pd.Series(dtype=str)),
-            errors="coerce",
-        )
-        next_30_cutoff = self.today + pd.Timedelta(days=30)
-        next_90_cutoff = self.today + pd.Timedelta(days=90)
-        next_30_count = int((upcoming_dates <= next_30_cutoff).sum())
-        next_90_count = int(
-            ((upcoming_dates > next_30_cutoff) & (upcoming_dates <= next_90_cutoff)).sum()
-        )
-        current_count = int((upcoming_dates > next_90_cutoff).sum())
-        harvest_total = due_count + next_30_count + next_90_count + current_count
-
-        attention_count = len(section_frames.get("Periodicity needs attention", pd.DataFrame()))
-
-        buckets = [
-            ("due", "Due now", due_count),
-            ("soon", "Next 30 days", next_30_count),
-            ("next", "31–90 days", next_90_count),
-            ("current", "Current", current_count),
-        ]
-        bar_parts = []
-        legend_parts = []
-        for class_name, label, count in buckets:
-            if count:
-                bar_parts.append(
-                    f'<div class="workload-segment workload-segment--{class_name}" '
-                    f'style="flex-grow: {count}" aria-hidden="true">{count}</div>'
-                )
-            legend_parts.append(
-                f'<li><span class="workload-key workload-key--{class_name}" '
-                f'aria-hidden="true"></span><span><strong>{count}</strong> {escape(label)}</span></li>'
-            )
-        if not bar_parts:
-            bar_parts.append(
-                '<div class="workload-segment workload-segment--current" '
-                'style="flex-grow: 1" aria-hidden="true">0</div>'
-            )
-
-        chart_label = (
-            f"{harvest_total} scheduled reharvest records: {due_count} due now, "
-            f"{next_30_count} in the next 30 days, {next_90_count} in 31 to 90 days, "
-            f"and {current_count} current with no reharvest needed in the next 90 days."
-        )
-        attention_text = (
-            f" {attention_count} additional record{' needs' if attention_count == 1 else 's need'} "
-            "a periodicity set."
-            if attention_count
-            else ""
-        )
-        return "\n".join(
-            [
-                '  <section class="triage-overview" aria-labelledby="triage-overview-heading">',
-                '    <h2 id="triage-overview-heading">Harvest cycle workload</h2>',
-                f'    <p class="triage-overview-intro">{harvest_total} scheduled reharvest record{"s" if harvest_total != 1 else ""}.{attention_text}</p>',
-                f'    <div class="workload-bar" role="img" aria-label="{escape(chart_label, quote=True)}">',
-                *[f"      {part}" for part in bar_parts],
-                "    </div>",
-                '    <ul class="workload-legend">',
-                *[f"      {part}" for part in legend_parts],
-                "    </ul>",
-                "  </section>",
-            ]
-        )
-
-    def _render_triage_table_of_contents(
-        self,
-        sections: list[tuple[str, list[tuple[str, pd.DataFrame]]]],
-    ) -> str:
-        harvest_count, review_count = self._triage_group_counts(sections)
-        links = [
-            f'<a class="triage-toc-group" href="#triage-harvests">Harvests '
-            f'<span class="triage-toc-count">({harvest_count})</span></a>'
-        ]
-        for label, workflow_groups in sections:
-            if label == "Irregular reviews":
-                continue
-            count = sum(len(group) for _, group in workflow_groups)
-            section_id = self._triage_section_id(label)
-            links.append(
-                f'<a href="#{escape(section_id, quote=True)}">{escape(label)} '
-                f'<span class="triage-toc-count">({count})</span></a>'
-            )
-        links.append(
-            f'<a class="triage-toc-group" href="#triage-reviews">Reviews '
-            f'<span class="triage-toc-count">({review_count})</span></a>'
-        )
-        return "\n".join(
-            [
-                '  <nav class="triage-toc" aria-label="Triage sections">',
-                "    <strong>Jump to</strong>",
-                *[f"    {link}" for link in links],
-                "  </nav>",
-            ]
-        )
-
-    def _triage_group_counts(
-        self,
-        sections: list[tuple[str, list[tuple[str, pd.DataFrame]]]],
-    ) -> tuple[int, int]:
-        harvest_count = 0
-        review_count = 0
-        for label, workflow_groups in sections:
-            count = sum(len(group) for _, group in workflow_groups)
-            if label == "Irregular reviews":
-                review_count += count
-            else:
-                harvest_count += count
-        return harvest_count, review_count
-
-    def _triage_section_id(self, label: str) -> str:
-        slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
-        return f"triage-{slug}"
-
     def _render_record_metadata_cell(self, row: pd.Series | dict[str, Any]) -> str:
         if self._clean_value(row.get("Hide Record Metadata", "")).lower() in {
             "1",
@@ -2682,7 +2212,6 @@ class HarvestTaskDashboardJob:
     def _render_harvest_record_action_link(
         self,
         row: pd.Series | dict[str, Any],
-        label: str = "Harvest record",
     ) -> str:
         task_id = self._clean_value(row.get("ID", ""))
         record_url = self._harvest_record_url(task_id)
@@ -2691,7 +2220,7 @@ class HarvestTaskDashboardJob:
         restricted_glyph = self._restricted_login_glyph(record_url)
         return (
             f'<a class="action-link" href="{escape(record_url, quote=True)}" '
-            f'target="_blank" rel="noreferrer">{escape(label)}</a>{restricted_glyph}'
+            f'target="_blank" rel="noreferrer">Harvest record</a>{restricted_glyph}'
         )
 
     def _restricted_login_glyph(self, url: str | None) -> str:
@@ -2922,17 +2451,6 @@ class HarvestTaskDashboardJob:
                     r"^\s*Harvest record for\s+", "", value, flags=re.IGNORECASE
                 ) or value
         return "Unnamed task"
-
-    def _truncate_text(self, value: str, max_length: int) -> str:
-        cleaned_value = self._clean_value(value)
-        if len(cleaned_value) <= max_length:
-            return cleaned_value
-
-        candidate = cleaned_value[: max_length - 1].rstrip()
-        word_boundary = candidate.rfind(" ")
-        if word_boundary >= max_length // 2:
-            candidate = candidate[:word_boundary].rstrip()
-        return f"{candidate}…"
 
     def _periodicity_group_label(self, value: str) -> str:
         cleaned_value = self._clean_value(value)

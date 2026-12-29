@@ -26,7 +26,7 @@ Each step is one commit.
 | 1 | Remove unused code | None | Done 2026-12-29 |
 | 2 | Retire the pages with no links | Those pages go away | Done 2026-12-29 |
 | 3 | Describe each page once, and have each button build only its own pages | None | Done 2026-12-29 |
-| 4 | Use one template and one set of styles, matching the rest of the dashboard | Pages look different | |
+| 4 | Use one template and one set of styles, matching the rest of the dashboard | Pages look different | Triage done 2026-12-29 |
 | 5 | Split what is left into smaller files | None | |
 
 ### Step 2: what was retired
@@ -47,6 +47,14 @@ appeared in those files, so that code is gone too.
 `PAGES` in `dashboard/harvest_task_dashboard.py` lists every page with its title, the
 button that saves it, and its file name. Saving a page and showing it on screen now use
 the same code. File names are no longer in the settings files.
+
+### Step 4: how the new pages are built
+
+- `templates/saved_page.html` is the shared layout, and each page has its own template,
+  such as `templates/triage.html`.
+- `static/task-pages.css` has the extra styles. Each saved page carries a copy of its
+  styles, because it is also published on the public site.
+- `dashboard/triage_page.py` works out what Triage shows.
 
 ### Step 5: the smaller files
 

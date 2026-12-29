@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 import pandas as pd
 import pytest
@@ -247,83 +248,70 @@ def test_harvest_task_dashboard_triage_groups_only_unqueued_individual_records(
         }
     )
 
-    triage_tasks = job._build_task_dataframe(
-        job._load_csv(harvest_records_path),
-        job._load_csv(websites_path),
-            )
-    triage_html = job._render_dashboard_html(
-        triage_tasks,
-        section_mode="review",
-    )
+    triage_html = job.render_dashboard_view(report_type="review")
 
-    assert "Reharvest due (2)" in triage_html
-    assert "Reharvest upcoming (1)" in triage_html
-    assert "Irregular reviews (3)" in triage_html
-    assert "Individual Due Record" in triage_html
-    assert "An Exceptionally Long Individual Annual Due Record Title That Needs…" in triage_html
-    assert "Individual Scheduled Record" in triage_html
-    assert "Individual Unscheduled Record" in triage_html
-    assert "<h3>Monthly</h3>" in triage_html
-    assert "<h3>Annual</h3>" in triage_html
-    assert "<h3>Irregular</h3>" in triage_html
-    assert triage_html.index("<h3>Monthly</h3>") < triage_html.index("<h3>Annual</h3>")
-    assert '<th class="admin-notes">Admin notes</th>' in triage_html
-    assert '<th class="actions">Update Harvest record</th>' in triage_html
+    # Each harvest and review appears once, under its own heading and group.
+    headings = [
+        'id="triage-harvests"',
+        "Harvests (3)</h2>",
+        "Reharvest due (2)</h3>",
+        "Monthly <span",
+        "Individual Due Record",
+        "Annual <span",
+        "An Exceptionally Long Individual Annual Due Record Title That Needs…",
+        "Reharvest upcoming (1)</h3>",
+        "Individual Scheduled Record",
+        'id="triage-reviews"',
+        "Reviews (3)</h2>",
+        "Review due <span",
+        "Review overdue · 2026-04-01",
+        "Review scheduled <span",
+        "Next review · 2026-08-01",
+        "Review as needed <span",
+        "Individual Unscheduled Record",
+    ]
+    main = triage_html[triage_html.index('id="triage-harvests"') :]
+    places = [main.find(heading) for heading in headings]
+    assert -1 not in places
+    assert places == sorted(places)
+
+    assert "3 scheduled reharvest records." in triage_html
+    for part in ("<strong>2</strong> Due now", "<strong>1</strong> Next 30 days"):
+        assert part in triage_html
+    for section in ("harvests", "reharvest-due", "reharvest-upcoming", "reviews"):
+        assert f'href="#triage-{section}"' in triage_html
+        assert f'id="triage-{section}"' in triage_html
     assert "Confirm source changes before assigning this task." in triage_html
-    assert "Dashboard tag cheat sheet" in triage_html
-    assert "Harvest cycle workload" in triage_html
-    assert "3 scheduled reharvest records" in triage_html
-    assert "<strong>2</strong> Due now" in triage_html
-    assert "<strong>1</strong> Next 30 days" in triage_html
-    assert "<strong>0</strong> Current" in triage_html
-    assert "--current: #2e7d32;" in triage_html
-    assert ".workload-segment--current { background: var(--current); color: #ffffff; }" in triage_html
-    assert '<nav class="triage-toc" aria-label="Triage sections">' in triage_html
-    assert ".triage-toc strong { margin-right: 0.2rem; font-size: 1.08rem; }" in triage_html
-    assert "font-size: 0.94rem; font-weight: 700;" in triage_html
-    assert 'href="#triage-harvests">Harvests' in triage_html
-    assert 'href="#triage-reviews">Reviews' in triage_html
-    assert 'href="#triage-reharvest-due">Reharvest due' in triage_html
-    assert 'href="#triage-reharvest-upcoming">Reharvest upcoming' in triage_html
-    assert '<header id="triage-harvests" class="triage-area-heading">' in triage_html
-    assert "<h2>Harvests (3)</h2>" in triage_html
-    assert '<header id="triage-reviews" class="triage-area-heading triage-area-heading--reviews">' in triage_html
-    assert "<h2>Reviews (3)</h2>" in triage_html
-    assert 'id="triage-reharvest-due"' in triage_html
-    assert 'id="triage-irregular-reviews"' in triage_html
-    assert triage_html.index('<header id="triage-harvests"') < triage_html.index(
-        '<header id="triage-reviews"'
-    )
-    assert triage_html.index('<header id="triage-harvests"') < triage_html.index(
-        '<section class="triage-overview"'
-    )
-    assert triage_html.index('<section class="triage-overview"') < triage_html.index(
-        'id="triage-reharvest-due"'
-    )
-    assert triage_html.index("Reharvest due (2)") < triage_html.index(
-        "Reharvest upcoming (1)"
-    )
-    assert triage_html.index("Reharvest upcoming (1)") < triage_html.index(
-        "Irregular reviews (3)"
-    )
-    assert "queue:pending_harvest" in triage_html
-    assert "harvest_due:YYYY-MM-DD" in triage_html
-    assert "review:Ny" in triage_html
-    assert 'class="review-flag review-flag--due">Review overdue · 2026-04-01' in triage_html
-    assert 'class="review-flag review-flag--upcoming">Next Review · 2026-08-01' in triage_html
-    assert "Review as needed" in triage_html
-    assert '<span class="status-pill' not in triage_html
-    assert ">Update</a>" in triage_html
-    assert ".triage-view--review .action-link { border-color: var(--accent); border-radius: 6px; background-color: var(--accent); color: #ffffff; }" in triage_html
-    assert 'class="task-name task-name--truncated"' in triage_html
+    for tag in ("queue:pending_harvest", "harvest_due:YYYY-MM-DD", "review:Ny"):
+        assert tag in triage_html
     assert (
         'title="An Exceptionally Long Individual Annual Due Record Title That Needs '
         'To Be Shortened For A Balanced Triage Table"'
     ) in triage_html
-    assert "Queued To Do Record" not in triage_html
-    assert "ArcGIS Hub Record" not in triage_html
-    assert "Socrata Record" not in triage_html
-    assert "CKAN Record" not in triage_html
+    for hidden in ("Queued To Do Record", "ArcGIS Hub Record", "Socrata Record", "CKAN Record"):
+        assert hidden not in triage_html
+
+
+def test_triage_page_works_away_from_the_dashboard(tmp_path: Path) -> None:
+    """The saved copy is also published, so it cannot need the dashboard's own files."""
+    records, websites = tmp_path / "records.csv", tmp_path / "websites.csv"
+    pd.DataFrame(
+        [{"ID": "one", "Title": "Maps & <b>Plans</b>", "Accrual Periodicity": "Annual"}]
+    ).to_csv(records, index=False)
+    pd.DataFrame(columns=["ID", "Harvest Workflow"]).to_csv(websites, index=False)
+    job = HarvestTaskDashboardJob(
+        {"harvest_records_csv": str(records), "websites_csv": str(websites)}
+    )
+    html = job.render_dashboard_view(report_type="review")
+
+    assert "Maps &amp; &lt;b&gt;Plans&lt;/b&gt;" in html
+    assert ".jump-links {" in html and ".card {" in html
+    assert not re.search(r'(?:href|src)="/', html)
+
+    pd.DataFrame(columns=["ID", "Title"]).to_csv(records, index=False)
+    empty = job.render_dashboard_view(report_type="review")
+    assert "There are no harvests to triage." in empty
+    assert "There are no reviews to triage." in empty
 
 
 @pytest.mark.parametrize(
@@ -1269,9 +1257,7 @@ def test_harvest_task_dashboard_splits_review_and_todo_views(
     assert "Total Tasks" not in review_html
     assert "Reviews due" not in review_html
     assert "Harvests due" not in review_html
-    assert 'class="summary"' not in review_html
-    assert '<th class="actions">Update Harvest record</th>' in review_html
-    assert 'class="action-link" href="https://geomg.lib.umn.edu/admin/documents/calendar-due/edit" target="_blank" rel="noreferrer">Update</a>' in review_html
+    assert 'href="https://geomg.lib.umn.edu/admin/documents/calendar-due/edit" target="_blank" rel="noreferrer">Update</a>' in review_html
 
     assert "Harvest Tasks To Do" in todo_html
     assert "To do (2)" in todo_html
@@ -1359,7 +1345,7 @@ def test_harvest_task_dashboard_creates_reviews_section_for_due_irregular_review
     assert biennial_review["Review Status"] == "Scheduled"
     assert biennial_review["Due Status"] == "No Schedule"
 
-    assert "Irregular reviews (2)" in triage_html
+    assert "Reviews (2)" in triage_html
     assert triage_html.index("Annual Review Task") < triage_html.index("Biennial Review Task")
     assert "2026-03-15" in triage_html
     assert "Annual Review Task" not in todo_html
@@ -1411,7 +1397,7 @@ def test_irregular_review_uses_latest_provenance_review_date(tmp_path: Path) -> 
     assert task["Review Date"] == "2028-10-08"
     assert task["Review Status"] == "Scheduled"
     assert "Last reviewed: 2026-10-08" in review_html
-    assert "Next Review · 2028-10-08" in review_html
+    assert "Next review · 2028-10-08" in review_html
 
 
 def test_harvest_task_dashboard_routes_pending_harvest_rows_to_the_to_do_page(

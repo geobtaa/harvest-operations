@@ -1,0 +1,65 @@
+/* Extra styles for the pages saved in reports/, which carry a copy of this and dashboard.css. */
+.detail { color: var(--muted); font-size: 0.88rem; }
+.jump-links {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.jump-links a {
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.jump-links a:hover { border-color: var(--ink); }
+.jump-links .jump-group { background: #e1eef6; font-weight: 700; }
+[id^="triage-"] { scroll-margin-top: 4rem; }
+section[id^="triage-"] > section { margin-bottom: 1.4rem; }
+
+.records { table-layout: fixed; line-height: 1.35; }
+.records th, .records td { vertical-align: top; }
+.records thead th:nth-child(1) { width: 34%; }
+.records thead th:nth-child(2) { width: 25%; }
+.records thead th:nth-child(4) { width: 9.5rem; }
+.records td { overflow-wrap: anywhere; }
+.records .note { white-space: pre-wrap; }
+.timing { font-weight: 700; }
+.timing--due { color: var(--danger); }
+.timing--upcoming { color: #7a4a20; }
+.record-button {
+  display: inline-block;
+  padding: 0.2rem 0.9rem;
+  border: 1px solid var(--success);
+  border-radius: 999px;
+  background: #dff0df;
+  color: #1d1d1d;
+  text-decoration: none;
+}
+.record-button:hover { border-color: var(--ink); }
+
+.triage-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0 1rem; align-items: start; }
+.workload { display: flex; font-weight: 700; text-align: center; }
+.workload div { min-width: 2rem; padding: 0.4rem 0; }
+.workload--due { background: var(--danger); color: #fff; }
+.workload--soon { background: #e0a878; color: var(--ink); }
+.workload--next { background: #fdeee0; color: var(--ink); }
+.workload--current { background: var(--success); color: #fff; }
+.card .workload-key { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 1rem; margin-top: 0.7rem; padding: 0; list-style: none; }
+.workload-key span { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; border: 1px solid var(--line); }
+.tag-help { --edge: #d9b44a; --tint: #fdf6e0; }
+.tag-help dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.9rem; margin: 0; font-size: 0.92rem; }
+.tag-help dd { margin: 0; }
+@media (max-width: 760px) {
+  .triage-top, .tag-help dl { grid-template-columns: minmax(0, 1fr); }
+  .tag-help dd { margin-bottom: 0.4rem; }
+  .jump-links { position: static; }
+  .records .note:empty { display: none; }
+}
