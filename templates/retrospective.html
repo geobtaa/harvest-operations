@@ -1,0 +1,49 @@
+{% extends "saved_page.html" %}
+{% from "record_macros.html" import record_links %}
+{% block intro %}Recorded harvest tasks, newest first. This is not a complete history, and may only show the most recent task for a source.{% endblock %}
+{% block content %}
+{% if months %}
+<nav aria-label="Months">
+  <table class="month-index">
+    <thead><tr><th>Year</th>{% for month in month_names %}<th><abbr title="{{ month }}">{{ month[:3] }}</abbr></th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for year in years %}
+      <tr>
+        <th scope="row">{{ year.year }}</th>
+        {% for month in year.months %}
+        <td>{% if month.count %}<a href="#{{ month.id }}" aria-label="{{ month_names[loop.index0] }} {{ year.year }}: {{ month.count }} action{{ "s" if month.count != 1 }}">{{ month.count }}</a>{% endif %}</td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</nav>
+{% endif %}
+<main class="card card--purple">
+  {% if months %}
+  <table class="harvesters records records--actions">
+    <thead><tr><th>Date</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
+    {% for month in months %}
+    <tbody id="{{ month.id }}">
+      <tr><th colspan="4" scope="rowgroup">{{ month.label }} <span class="muted">({{ month.actions | length }} action{{ "s" if month.actions | length != 1 }})</span></th></tr>
+      {% for action in month.actions %}
+      <tr>
+        <td>{{ action.date.strftime("%Y-%m-%d") }}</td>
+        <td><span class="action action--{{ action.tone }}">{{ action.type }}</span></td>
+        <td>
+          <strong>{% if action.url %}<a href="{{ action.url }}">{{ action.name }}</a>{% else %}{{ action.name }}{% endif %}</strong>
+          {% if action.links %}
+          {{ record_links(action.links) }}
+          {% endif %}
+        </td>
+        <td class="note">{{ action.details }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>No recorded tasks were found.</p>
+  {% endif %}
+</main>
+{% endblock %}

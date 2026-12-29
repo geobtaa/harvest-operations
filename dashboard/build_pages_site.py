@@ -38,13 +38,6 @@ STANDARD_REPORT_TYPES = {
         "latest_href": "latest/standalone-websites/",
         "archive_segment": "standalone-websites",
     },
-    "due": {
-        "suffix": "harvest-task-dashboard-due.html",
-        "label": "Due-only tasks",
-        "description": "Only tasks that are currently due.",
-        "latest_href": "latest/due/",
-        "archive_segment": "due",
-    },
     "review": {
         "suffix": "harvest-task-dashboard-review.html",
         "label": "Triage",

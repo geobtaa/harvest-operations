@@ -1,0 +1,18 @@
+{# Parts shared by the pages saved in reports/. #}
+{% macro restricted() %}<span title="Restricted login required" aria-label="restricted login required">🔒</span>{% endmacro %}
+{% macro record_cells(record, name) %}
+<td>
+  <strong{% if name != record.full_name %} title="{{ record.full_name }}" aria-label="{{ record.full_name }}"{% endif %}>{{ name }}</strong>
+  <div class="detail">Identifier: {% for item in record.identifiers %}<a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ item.label }}</a>{{ ", " if not loop.last }}{% else %}None{% endfor %}{% if record.code %} · Geoportal: <a href="{{ record.code_url }}" target="_blank" rel="noreferrer">{{ record.code }}</a>{% endif %}</div>
+</td>
+<td>
+  <span class="timing{% if record.state %} timing--{{ record.state }}{% endif %}">{{ record.timing }}</span>
+  {% for detail in record.details %}
+  <div class="detail">{{ detail }}</div>
+  {% endfor %}
+</td>
+{% endmacro %}
+{% macro record_button(record, label) %}
+{% if record.record_url %}<a class="record-button" href="{{ record.record_url }}" target="_blank" rel="noreferrer">{{ label }}</a> {{ restricted() }}{% else %}<span class="muted">None</span>{% endif %}
+{% endmacro %}
+{% macro record_links(links) %}<div class="detail">{% for item in links if item.text %}{{ " · " if not loop.first }}{{ item.label }}: <a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ item.text }}</a>{% if item.restricted %} {{ restricted() }}{% endif %}{% endfor %}</div>{% endmacro %}

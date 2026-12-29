@@ -1,0 +1,78 @@
+{% extends "saved_page.html" %}
+{% from "record_macros.html" import record_cells, record_button %}
+{% macro records_table(groups) %}
+<table class="harvesters records">
+  <thead><tr><th>Record</th><th>Timing</th><th>Admin notes</th><th>Harvest record</th></tr></thead>
+  {% for group in groups %}
+  <tbody>
+    <tr><th colspan="4" scope="rowgroup">{{ group.label }} <span class="muted">({{ group.records | length }})</span></th></tr>
+    {% for record in group.records %}
+    <tr>
+      {{ record_cells(record, record.name) }}
+      <td class="note">{{ record.note }}</td>
+      <td>{{ record_button(record, "Update") }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+{% endmacro %}
+{% block intro %}Choose work here. Scheduled records need reharvesting, and irregular records need review. Add a queue tag and due date to the Harvest record, sync it, and rerun Triage to move it to To do.{% endblock %}
+{% block content %}
+<nav class="jump-links" aria-label="Triage sections">
+  <a class="jump-group" href="#triage-harvests">Harvests ({{ harvest_count }})</a>
+  {% for section in harvest_sections %}
+  <a href="#{{ section.id }}">{{ section.label }} ({{ section.count }})</a>
+  {% endfor %}
+  <a class="jump-group" href="#triage-reviews">Reviews ({{ review_count }})</a>
+</nav>
+<main>
+  <div class="triage-top">
+    {% set scheduled = workload | sum(attribute="count") %}
+    <section class="card card--blue">
+      <h2>Harvest cycle workload</h2>
+      <p>{{ scheduled }} scheduled reharvest record{{ "" if scheduled == 1 else "s" }}.{% if attention_count %} {{ attention_count }} more need{{ "s" if attention_count == 1 }} a periodicity.{% endif %}</p>
+      <div class="workload" aria-hidden="true">
+        {% for part in workload if part.count %}
+        <div class="workload--{{ part.kind }}" style="flex-grow: {{ part.count }}">{{ part.count }}</div>
+        {% endfor %}
+      </div>
+      <ul class="workload-key">
+        {% for part in workload %}
+        <li><span class="workload--{{ part.kind }}"></span><strong>{{ part.count }}</strong> {{ part.label }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    <section class="card tag-help">
+      <h2>Tag cheat sheet</h2>
+      <p>Add these to the Tags field of the Harvest record. Separate tags with a pipe, comma, or semicolon.</p>
+      <dl>
+        <dt><code>queue:pending_harvest</code></dt><dd>Queue a reharvest.</dd>
+        <dt><code>queue:pending_updates</code></dt><dd>Queue a Harvest record update.</dd>
+        <dt><code>queue:pending_review</code></dt><dd>Queue a review.</dd>
+        <dt><code>due:YYYY-MM-DD</code></dt><dd>Set the due date for queued work. Without one, it is due today. <code>harvest_due:YYYY-MM-DD</code> also works.</dd>
+        <dt><code>review:Ny</code></dt><dd>Review an irregular record every N years, such as <code>review:2y</code>.</dd>
+      </dl>
+    </section>
+  </div>
+  <section id="triage-harvests" class="card card--green">
+    <h2>Harvests ({{ harvest_count }})</h2>
+    {% for section in harvest_sections %}
+    <section id="{{ section.id }}">
+      <h3>{{ section.label }} ({{ section.count }})</h3>
+      {{ records_table(section.groups) }}
+    </section>
+    {% else %}
+    <p>There are no harvests to triage.</p>
+    {% endfor %}
+  </section>
+  <section id="triage-reviews" class="card card--purple">
+    <h2>Reviews ({{ review_count }})</h2>
+    {% if review_groups %}
+    {{ records_table(review_groups) }}
+    {% else %}
+    <p>There are no reviews to triage.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

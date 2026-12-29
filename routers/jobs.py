@@ -7,7 +7,7 @@ import re
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 import yaml
 
 from harvesters.arcgis import ArcGISHarvester
@@ -197,8 +197,7 @@ async def stream_job(job_id: str, request: Request):
 
 @router.get("/jobs/harvest-task-dashboard/view", response_class=HTMLResponse)
 async def view_harvest_task_dashboard(
-    embedded: bool = Query(default=False),
-    report: str = Query(default="full"),
+    report: str = Query(default="review"),
     workflow: str = Query(default=""),
     report_date: str = Query(default=""),
 ):
@@ -207,7 +206,6 @@ async def view_harvest_task_dashboard(
     try:
         return HTMLResponse(
             content=dashboard_job.render_dashboard_view(
-                embedded=embedded,
                 report_type=report,
                 workflow=workflow,
                 report_date=report_date,
@@ -222,6 +220,12 @@ async def view_report_file(filename: str):
     return file_response("reports", filename)
 
 
+@router.get("/harvest-operations/{report_date}/workflows/{workflow}/")
+async def open_public_site_report(report_date: str, workflow: str):
+    """The Retrospective links to reports at their public site address. Open the saved copy."""
+    return RedirectResponse(f"/reports/{report_date}_harvest-task-dashboard-{workflow}.html")
+
+
 @router.get("/outputs/{filename:path}")
 async def download_output_file(filename: str):
     return file_response("outputs", filename)
@@ -233,20 +237,6 @@ def file_response(folder: str, filename: str) -> FileResponse:
     if root not in path.parents or not path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(path)
-
-
-@router.get("/jobs/harvest-task-dashboard/workflow-queue")
-async def harvest_task_dashboard_workflow_queue():
-    job_cfg = load_job_config("harvest-task-dashboard")
-    dashboard_job = HarvestTaskDashboardJob(job_cfg)
-    try:
-        return dashboard_job.build_workflow_queue()
-    except FileNotFoundError as exc:
-        missing_file = exc.filename or str(exc)
-        raise HTTPException(
-            status_code=400,
-            detail=f"Missing dashboard input file: {missing_file}",
-        ) from exc
 
 
 @router.get("/jobs/harvest-task-dashboard/reports/{workflow}", response_class=HTMLResponse)

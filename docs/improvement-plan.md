@@ -24,7 +24,7 @@ unpublished. Those come first.
 | 3 | Tidy unused code and document scripts | Small | [Unused code](improvement-plan/unused-code.md) |
 | 4 | Align the harvesters | Medium | [Harvesters](improvement-plan/harvesters.md) |
 | 5 | Refresh the dashboard | Medium | [Dashboard](improvement-plan/dashboard.md) |
-| 6 | Split the largest files | Large, optional | [Harvesters](improvement-plan/harvesters.md#later-the-largest-files) |
+| 6 | Simplify the largest files | Large, optional | [Task dashboard](improvement-plan/task-dashboard.md), [other files](improvement-plan/harvesters.md#later-the-largest-files) |
 
 Each step can be its own pull request, or several small ones. Harvests can
 continue between steps.
@@ -84,10 +84,18 @@ Nothing runs them automatically today.
 - Add pages for tasks that currently need the terminal. *Done 2026-12-29: PGC,
   Oregon Digital, and Check an ArcGIS Portal.*
 
-### 6. Split the largest files (optional)
+### 6. Simplify the largest files (optional)
 
-The task dashboard and PASDA files are 4,600 to 5,300 lines each, and two curation
-files are over 2,200. They work, so leave them until the steps above are done.
+**Status:** Started on 2026-12-29 with the [task dashboard](improvement-plan/task-dashboard.md).
+
+1. Remove unused code. *Done 2026-12-29.*
+2. Retire the pages that nothing links to. *Done 2026-12-29.*
+3. Describe each page once, and have each button build only its own pages. *Done
+   2026-12-29.*
+4. Use one template and one set of styles, matching the rest of the dashboard.
+5. Split what is left into smaller files.
+
+The PASDA file and two curation files are also large. They work, so they can wait.
 
 ## Ground rules
 

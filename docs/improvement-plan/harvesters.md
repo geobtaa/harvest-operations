@@ -113,7 +113,7 @@ Portal. Keep them, with a note saying so.
 
 | File | Lines | Suggested split |
 | --- | --- | --- |
-| `dashboard/harvest_task_dashboard.py` | 5,251 | Data, page building, and GitHub issues |
+| `dashboard/harvest_task_dashboard.py` | 1,788 | See the [task dashboard plan](task-dashboard.md) |
 | `harvesters/pasda.py` | 4,640 | XML parsing, file matching, and registry |
 | `curation/src/curation/mncommons_curation_pipeline.py` | 2,456 | Shared curation steps |
 | `curation/src/curation/arcgis_curation_pipeline.py` | 2,259 | Shared curation steps |

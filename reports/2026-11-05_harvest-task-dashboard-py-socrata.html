@@ -1,157 +1,440 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Socrata Harvest Report - 2026-11-05</title>
   <style>
-    :root {
-      color-scheme: light;
-      --ink: #17324d;
-      --muted: #5b6b7d;
-      --line: #d7e1ec;
-      --line-strong: #bfd0e2;
-      --panel: #ffffff;
-      --panel-soft: #f6f9fc;
-      --bg: #eef3f8;
-      --accent: #1f6fb2;
-      --accent-soft: #dcecff;
-      --success: #0f766e;
-      --success-soft: #d8f3ee;
-      --error: #b42318;
-      --error-soft: #fee4e2;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 1.5rem auto; max-width: 1180px; padding: 0 1rem 2.5rem; font-family: "Segoe UI", sans-serif; line-height: 1.35; color: var(--ink); }
-    h1, h2, p { margin-top: 0; }
-    h1 { margin-bottom: 0.4rem; }
-    h2 { margin-bottom: 0.9rem; }
-    a { color: var(--accent); }
-    .restricted-login-glyph { display: inline-block; margin-left: 0.25rem; font-size: 0.86em; vertical-align: text-top; }
-    .muted { color: var(--muted); }
-    code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }
-    .source-box, .status-box, .section-box { border: 1px solid var(--line); border-radius: 16px; padding: 1rem; }
-    .source-box { margin: 1rem 0 1.4rem; }
-    .source-box ul { margin: 0.5rem 0 0; padding-left: 1.15rem; }
-    .status-box { margin: 1.25rem 0 1.4rem; border-color: var(--success); }
-    .status-label { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
-    .status-value { display: block; margin-top: 0.35rem; font-size: 1.65rem; font-weight: 700; color: var(--success); }
-    .section-box { padding: 0; overflow: hidden; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem; border-bottom: 1px solid var(--line); }
-    .section-meta { color: var(--muted); font-size: 0.82rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
-    th, td { padding: 0.6rem 0.75rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
-    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
-    tbody tr:last-child td { border-bottom: none; }
-    tbody tr.report-error { border-left: 3px solid var(--error); }
-    tfoot th, tfoot td { border-top: 2px solid var(--line-strong); font-weight: 700; }
-    .task-name { font-weight: 700; margin-bottom: 0.2rem; }
-    .task-meta, .detail-meta { color: var(--muted); font-size: 0.82rem; margin-top: 0.18rem; }
-    .task-meta code, .detail-meta code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }
-    .run-pill { display: inline-flex; align-items: center; padding: 0.16rem 0.5rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-    .run-pill--success { color: var(--success); }
-    .run-pill--error { color: var(--error); }
-    .run-pill--unknown { color: var(--muted); }
-    .number-cell { text-align: right; white-space: nowrap; }
-    @media (max-width: 840px) { body { padding: 0 0.7rem 2rem; } .section-header { align-items: flex-start; flex-direction: column; } table, thead, tbody, th, td, tr { display: block; } thead { display: none; } tbody tr { padding: 0.45rem 0.7rem; } td { border-bottom: none; padding: 0.25rem 0; } td::before { content: attr(data-label); display: block; color: var(--muted); font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.1rem; } }
+/* Shared styles for the harvester pages. */
+:root {
+  color-scheme: light;
+  --ink: #17324d;
+  --muted: #5f6f82;
+  --link: #3d6d8d;
+  --line: #d7e1ec;
+  --success: #4c6f56;
+  --danger: #a34434;
+  --border-green: #abc7ae;
+  --border-orange: #e0b08b;
+}
+* { box-sizing: border-box; }
+body {
+  max-width: 1140px;
+  margin: 1rem auto;
+  padding: 0 1rem 2rem;
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+}
+a { color: var(--link); }
+h1 { margin: 0.6rem 0 0.3rem; }
+h2 { margin: 0 0 0.6rem; font-size: 1.2rem; }
+code { overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+
+.lede { margin: 0; color: var(--muted); font-size: 1.05rem; }
+.page-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.6rem 0 0; }
+.panel { margin-top: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--line); }
+.panel--run { border: 4px solid var(--border-green); }
+.panel ul, .panel ol { margin: 0; padding-left: 1.3rem; }
+.panel li { margin: 0.3rem 0; }
+.panel summary { cursor: pointer; font-weight: 700; }
+
+button {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--success);
+  border-radius: 999px;
+  background: #dff0df;
+  color: #1d1d1d;
+  cursor: pointer;
+  font: inherit;
+}
+button:hover { border-color: var(--ink); }
+button:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.run-status {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f7f9fb;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.run-status[data-state="running"] { border-color: var(--border-orange); background: #fff7e8; color: #7a4a20; }
+.run-status[data-state="success"] { border-color: var(--border-green); background: #edf7ef; color: #315f3e; }
+.run-status[data-state="error"] { border-color: var(--danger); background: #fff0ed; color: #8b3d31; }
+.run-log {
+  height: 20rem;
+  margin: 1rem 0 0;
+  padding: 0.8rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: #f7f9fb;
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-log .log-error { color: #8b3d31; font-weight: 700; }
+.run-results { margin-top: 1rem; }
+.run-results h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+.result-counts { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 0.8rem; }
+.result-counts div { padding: 0.4rem 0.8rem; border: 1px solid var(--line); }
+.result-counts dt { color: var(--muted); font-size: 0.85rem; }
+.result-counts dd { margin: 0; font-size: 1.3rem; font-weight: 700; }
+
+fieldset { margin: 0 0 1rem; padding: 0.8rem 1rem; border: 1px solid var(--line); }
+legend { font-weight: 700; }
+.option-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
+fieldset .option-grid { margin: 0.6rem 0 0; }
+.run-form label, .fields label { display: block; }
+.run-form input:not([type="checkbox"]), .run-form select, .fields input, .fields select {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  margin-top: 0.2rem;
+  padding: 0.45rem;
+  border: 1px solid #a9b8c7;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.run-form .check-option { margin: 0 0 1rem; }
+
+/* The settings editor on the OAI-PMH page */
+.library-choices { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+.library-choices select { max-width: none; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 1rem; margin: 0 0 1rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.warning { padding: 0.5rem 0.8rem; border-left: 6px solid #d9b44a; background: #fdf6e0; }
+.panel details { margin-top: 1rem; }
+.panel summary + * { margin-top: 0.8rem; }
+.panel .steps { padding: 0; }
+.panel .steps > li { margin: 0; padding: 0.7rem 0 0.7rem 2.6rem; }
+.steps .run-log { height: auto; max-height: 20rem; }
+.fields label + button { margin-top: 0.6rem; }
+.steps h3 { margin: 0; font-size: 1rem; }
+.steps p { margin: 0 0 0.5rem; }
+.yaml-editor {
+  display: block;
+  width: 100%;
+  min-height: 26rem;
+  margin: 0.6rem 0;
+  padding: 0.7rem;
+  border: 1px solid #a9b8c7;
+  font: 0.88rem/1.4 ui-monospace, Menlo, monospace;
+  resize: vertical;
+  tab-size: 2;
+}
+
+/* Home page, and the harvester list that it opens */
+.home p { margin: 0 0 0.5rem; }
+.muted { color: var(--muted); }
+.home-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+.home-header h1 { margin: 0; font-size: 1.7rem; }
+.priorities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.2rem;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.9rem;
+  border-left: 6px solid #d9b44a;
+  background: #fdf6e0;
+  font-size: 0.92rem;
+}
+.priorities > a { font-weight: 700; }
+.home-columns { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(18rem, 1fr); gap: 0 1rem; align-items: start; }
+
+.card { --edge: var(--line); --tint: #f7f9fb; margin-top: 0.9rem; padding: 0 1rem 0.7rem; border: 2px solid var(--edge); }
+.card--green { --edge: #8fb996; --tint: #e3f1e5; }
+.card--blue { --edge: #8db4cc; --tint: #e1eef6; }
+.card--orange { --edge: #e0a878; --tint: #fdeee0; }
+.card--purple { --edge: #b99fc9; --tint: #f1e8f6; }
+.card h2 { margin: 0 -1rem 0.7rem; padding: 0.4rem 1rem; background: var(--tint); font-size: 1.1rem; }
+.card-button {
+  display: block;
+  margin-bottom: 0.7rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.card-button:hover { border-color: var(--ink); }
+.card h3 { margin: 0 0 0.2rem; font-size: 1rem; }
+.card ul { margin: 0 0 0.5rem; padding-left: 1.2rem; }
+.card .page-links { margin: 0.4rem 0 0; }
+main.card { padding-top: 0.8rem; }
+
+.task { margin-bottom: 0.4rem; }
+.task button { padding: 0.35rem 1rem; }
+.task-error { margin: 0.4rem 0 0; color: var(--danger); font-weight: 700; }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps > li {
+  position: relative;
+  padding: 0.55rem 0 0.3rem 2.6rem;
+  border-top: 1px solid var(--line);
+  counter-increment: step;
+}
+.steps > li:first-child { padding-top: 0; border-top: 0; }
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--success);
+  color: #fff;
+  font-weight: 700;
+}
+.card .harvester-links { padding: 0; list-style: none; }
+.harvester-links li { display: flex; flex-wrap: wrap; gap: 0 0.6rem; padding: 0.1rem 0; }
+.harvester-links .muted { margin-left: auto; font-size: 0.88rem; }
+.harvester-links .pill { align-self: center; font-size: 0.78rem; }
+.pill {
+  display: inline-block;
+  padding: 0.05rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: #f7f9fb;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.pill--success, .pill--complete { background: #edf7ef; color: #315f3e; }
+.pill--warning, .pill--waiting { background: #fff7e8; color: #7a4a20; }
+.pill--active, .pill--planned { background: #e6eff8; color: #24557c; }
+.harvesters { width: 100%; border-collapse: collapse; }
+.harvesters th, .harvesters td { padding: 0.45rem 0.6rem; border-top: 1px solid var(--line); text-align: left; }
+.harvesters thead th { border-top: 0; color: var(--muted); font-size: 0.85rem; }
+.harvesters tbody th { background: #f7f9fb; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.8rem 1.2rem; }
+.columns .page-links { gap: 0.2rem 0.9rem; }
+@media (max-width: 760px) {
+  .home-columns, .library-choices { grid-template-columns: minmax(0, 1fr); }
+  .harvesters thead { display: none; }
+  .harvesters tr, .harvesters td, .harvesters th { display: block; }
+  .harvesters tr { padding: 0.4rem 0; border-top: 1px solid var(--line); }
+  .harvesters td { border: 0; padding: 0.1rem 0.6rem; }
+}
+
+/* Extra styles for the pages saved in reports/, which carry a copy of this and dashboard.css. */
+.detail { color: var(--muted); font-size: 0.88rem; }
+.jump-links {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.jump-links a {
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.jump-links a:hover { border-color: var(--ink); }
+.jump-links .jump-group { background: #e1eef6; font-weight: 700; }
+.institution-index { margin: 1rem 0; }
+.institution-index h2 { margin: 0.9rem 0 0.2rem; font-size: 1rem; }
+.institution-index ul { columns: 3 17rem; column-gap: 2rem; margin: 0; padding: 0; list-style: none; }
+.institution-index li { break-inside: avoid; padding: 0.15rem 0; }
+[id^="triage-"] { scroll-margin-top: 4rem; }
+section[id^="triage-"] > section { margin-bottom: 1.4rem; }
+
+.records { table-layout: fixed; line-height: 1.35; }
+.records th, .records td { vertical-align: top; }
+.records thead th:nth-child(1) { width: 34%; }
+.records thead th:nth-child(2) { width: 25%; }
+.records thead th:nth-child(4) { width: 9.5rem; }
+.records--todo thead th:nth-child(1) { width: 28%; }
+.records--todo thead th:nth-child(2) { width: auto; }
+.records--todo thead th:nth-child(3) { width: 11rem; }
+.records--todo thead th:nth-child(4) { width: 13rem; }
+.records--list thead th:nth-child(1) { width: auto; }
+.records--list thead th:nth-child(n+2) { width: 9.5rem; }
+.records--list tbody { scroll-margin-top: 1rem; }
+.records--actions thead th:nth-child(1) { width: 7rem; }
+.records--actions thead th:nth-child(2) { width: 7.5rem; }
+.records--actions thead th:nth-child(3) { width: auto; }
+.records--actions thead th:nth-child(4) { width: 27%; }
+.action { padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.85rem; font-weight: 700; text-transform: capitalize; }
+.action--harvest { background: #fdeee0; color: #7a4a20; }
+.action--review { background: #e3f1e5; color: #315f3e; }
+.action--ingest { background: #e1eef6; color: #24557c; }
+.action--other { background: #f1e8f6; color: #63427a; }
+.month-index { width: 100%; margin: 1rem 0; border-collapse: collapse; table-layout: fixed; font-size: 0.92rem; text-align: center; }
+.month-index th, .month-index td { padding: 0; border: 1px solid var(--line); }
+.month-index abbr { text-decoration: none; }
+.month-index a { display: block; background: #f1e8f6; }
+.records--report thead th:nth-child(1) { width: auto; }
+.records--report thead th:nth-child(n+2), .records--reports thead th:nth-child(n) { width: 7.5rem; }
+.records--reports thead th:last-child { width: auto; }
+.records .number { text-align: right; }
+.error-message { margin-top: 0.2rem; color: var(--danger); font-size: 0.88rem; }
+.report-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.6rem; margin: 1rem 0; }
+.report-totals div { padding: 0.5rem 0.8rem; background: #e1eef6; }
+.report-totals .report-totals--errors { background: #f9e4e0; }
+.report-totals dt { color: var(--muted); font-size: 0.88rem; }
+.report-totals dd { margin: 0; font-size: 1.3rem; font-weight: 700; }
+.issue-links a { display: block; margin-bottom: 0.4rem; }
+.records td { overflow-wrap: anywhere; }
+.records .note { white-space: pre-wrap; }
+.timing { font-weight: 700; }
+.timing--due { color: var(--danger); }
+.timing--upcoming { color: #7a4a20; }
+.record-button {
+  display: inline-block;
+  padding: 0.2rem 0.9rem;
+  border: 1px solid var(--success);
+  border-radius: 999px;
+  background: #dff0df;
+  color: #1d1d1d;
+  text-decoration: none;
+}
+.record-button:hover { border-color: var(--ink); }
+
+.triage-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 0 1rem; align-items: start; }
+.workload { display: flex; font-weight: 700; text-align: center; }
+.workload div { min-width: 2rem; padding: 0.4rem 0; }
+.workload--due { background: var(--danger); color: #fff; }
+.workload--soon { background: #e0a878; color: var(--ink); }
+.workload--next { background: #fdeee0; color: var(--ink); }
+.workload--current { background: var(--success); color: #fff; }
+.card .workload-key { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2rem 1rem; margin-top: 0.7rem; padding: 0; list-style: none; }
+.workload-key span { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.4rem; border: 1px solid var(--line); }
+.tag-help { --edge: #d9b44a; --tint: #fdf6e0; }
+.tag-help dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.9rem; margin: 0; font-size: 0.92rem; }
+.tag-help dd { margin: 0; }
+@media (max-width: 760px) {
+  .triage-top, .tag-help dl { grid-template-columns: minmax(0, 1fr); }
+  .tag-help dd { margin-bottom: 0.4rem; }
+  .jump-links { position: static; }
+  .month-index { font-size: 0.7rem; }
+  .month-index td a { padding: 0.25rem 0; }
+  .records .note:empty { display: none; }
+  .records .number { text-align: left; }
+  .records td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+}
+
   </style>
 </head>
-<body>
-  <h1>Socrata Harvest Report - 2026-11-05</h1>
-  <p class="muted">This report summarizes the Socrata harvest run for the date shown below.</p>
-  <div class="status-box">
-    <span class="status-label">Harvest report date</span>
-    <strong class="status-value">2026-11-05</strong>
-  </div>
-  <section class="section-box">
-    <div class="section-header">
-      <h2>Socrata Harvest Results</h2>
-      <div class="section-meta">9 records</div>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Harvest Record</th>
-          <th>Harvest Run</th>
-          <th class="number-cell">Total Records Found</th>
-          <th class="number-cell">New Records</th>
-          <th class="number-cell">Unpublished Records</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td data-label="Harvest Record"><div class="task-name">City of Bloomington, Indiana Open Data Portal</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_01c-01/edit" target="_blank" rel="noreferrer"><code>harvest_01c-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/01c-01" target="_blank" rel="noreferrer"><code>01c-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=01c-01" target="_blank" rel="noreferrer"><code>01c-01</code></a></div></td>
-          <td data-label="Harvest Run"><span class="run-pill run-pill--success">success</span></td>
-          <td class="number-cell" data-label="Total Records Found">282</td>
-          <td class="number-cell" data-label="New Records">1</td>
-          <td class="number-cell" data-label="Unpublished Records">0</td>
-        </tr>
-        <tr>
-          <td data-label="Harvest Record"><div class="task-name">City of Chicago Data Portal</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12c-01/edit" target="_blank" rel="noreferrer"><code>harvest_12c-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/12c-01" target="_blank" rel="noreferrer"><code>12c-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12c-01" target="_blank" rel="noreferrer"><code>12c-01</code></a></div></td>
-          <td data-label="Harvest Run"><span class="run-pill run-pill--success">success</span></td>
-          <td class="number-cell" data-label="Total Records Found">1138</td>
-          <td class="number-cell" data-label="New Records">0</td>
-          <td class="number-cell" data-label="Unpublished Records">0</td>
-        </tr>
-        <tr>
-          <td data-label="Harvest Record"><div class="task-name">Cook County Open Data</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12b-17031-2/edit" target="_blank" rel="noreferrer"><code>harvest_12b-17031-2</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/12b-17031-2" target="_blank" rel="noreferrer"><code>12b-17031-2</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12b-17031-2" target="_blank" rel="noreferrer"><code>12b-17031-2</code></a></div></td>
-          <td data-label="Harvest Run"><span class="run-pill run-pill--success">success</span></td>
-          <td class="number-cell" data-label="Total Records Found">627</td>
-          <td class="number-cell" data-label="New Records">0</td>
-          <td class="number-cell" data-label="Unpublished Records">0</td>
-        </tr>
-        <tr>
-          <td data-label="Harvest Record"><div class="task-name">Howard County Open Data</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_04b-24027/edit" target="_blank" rel="noreferrer"><code>harvest_04b-24027</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/04b-24027" target="_blank" rel="noreferrer"><code>04b-24027</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04b-24027" target="_blank" rel="noreferrer"><code>04b-24027</code></a></div></td>
-          <td data-label="Harvest Run"><span class="run-pill run-pill--success">success</span></td>
-          <td class="number-cell" data-label="Total Records Found">587</td>
-          <td class="number-cell" data-label="New Records">0</td>
-          <td class="number-cell" data-label="Unpublished Records">0</td>
-        </tr>
-        <tr>
-          <td data-label="Harvest Record"><div class="task-name">Open Data Cincinnati, Ohio</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_11c-01/edit" target="_blank" rel="noreferrer"><code>harvest_11c-01</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/11c-01" target="_blank" rel="noreferrer"><code>11c-01</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=11c-01" target="_blank" rel="noreferrer"><code>11c-01</code></a></div></td>
-          <td data-label="Harvest Run"><span class="run-pill run-pill--success">success</span></td>
-          <td class="number-cell" data-label="Total Records Found">135</td>
-          <td class="number-cell" data-label="New Records">0</td>
-          <td class="number-cell" data-label="Unpublished Records">0</td>
-        </tr>
-        <tr>
-          <td data-label="Harvest Record"><div class="task-name">Open Data Pennsylvania</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_08a-05/edit" target="_blank" rel="noreferrer"><code>harvest_08a-05</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/08a-05" target="_blank" rel="noreferrer"><code>08a-05</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=08a-05" target="_blank" rel="noreferrer"><code>08a-05</code></a></div></td>
-          <td data-label="Harvest Run"><span class="run-pill run-pill--success">success</span></td>
-          <td class="number-cell" data-label="Total Records Found">462</td>
-          <td class="number-cell" data-label="New Records">4</td>
-          <td class="number-cell" data-label="Unpublished Records">0</td>
-        </tr>
-        <tr>
-          <td data-label="Harvest Record"><div class="task-name">Prince George&#x27;s County Open Data Portal</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_04b-24033/edit" target="_blank" rel="noreferrer"><code>harvest_04b-24033</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/04b-24033" target="_blank" rel="noreferrer"><code>04b-24033</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04b-24033" target="_blank" rel="noreferrer"><code>04b-24033</code></a></div></td>
-          <td data-label="Harvest Run"><span class="run-pill run-pill--success">success</span></td>
-          <td class="number-cell" data-label="Total Records Found">164</td>
-          <td class="number-cell" data-label="New Records">0</td>
-          <td class="number-cell" data-label="Unpublished Records">0</td>
-        </tr>
-        <tr>
-          <td data-label="Harvest Record"><div class="task-name">State of Illinois Data Portal</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_02a-03/edit" target="_blank" rel="noreferrer"><code>harvest_02a-03</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/02a-03" target="_blank" rel="noreferrer"><code>02a-03</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=02a-03" target="_blank" rel="noreferrer"><code>02a-03</code></a></div></td>
-          <td data-label="Harvest Run"><span class="run-pill run-pill--success">success</span></td>
-          <td class="number-cell" data-label="Total Records Found">397</td>
-          <td class="number-cell" data-label="New Records">0</td>
-          <td class="number-cell" data-label="Unpublished Records">0</td>
-        </tr>
-        <tr>
-          <td data-label="Harvest Record"><div class="task-name">Macoupin Data</div><div class="task-meta">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_02b-17117/edit" target="_blank" rel="noreferrer"><code>harvest_02b-17117</code></a><span class="restricted-login-glyph" title="Restricted login required" aria-label="restricted login required">🔒</span></div><div class="task-meta">Identifier: <a href="https://geo.btaa.org/resources/02b-17117" target="_blank" rel="noreferrer"><code>02b-17117</code></a></div><div class="task-meta">Geoportal link: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=02b-17117" target="_blank" rel="noreferrer"><code>02b-17117</code></a></div></td>
-          <td data-label="Harvest Run"><span class="run-pill run-pill--success">success</span></td>
-          <td class="number-cell" data-label="Total Records Found">46</td>
-          <td class="number-cell" data-label="New Records">0</td>
-          <td class="number-cell" data-label="Unpublished Records">0</td>
-        </tr>
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row">Total</th>
-          <td></td>
-          <td class="number-cell" data-label="Total Records Found">3838</td>
-          <td class="number-cell" data-label="New Records">5</td>
-          <td class="number-cell" data-label="Unpublished Records">0</td>
-        </tr>
-      </tfoot>
-    </table>
-  </section>
+<body class="home">
+  <header>
+    <a href="../../../">← Harvest Task Dashboard</a>
+    <h1>Socrata Harvest Report - 2026-11-05</h1>
+    <p class="lede">Results of the harvest on 2026-11-05. Names and links come from the current Harvest records.</p>
+  </header>
+<dl class="report-totals">
+  <div><dt>Portals</dt><dd>9</dd></div>
+  <div><dt>Harvested</dt><dd>9</dd></div>
+  <div><dt>Total Records Found</dt><dd>3,838</dd></div>
+  <div><dt>New Records</dt><dd>5</dd></div>
+  <div><dt>Unpublished Records</dt><dd>0</dd></div>
+</dl>
+<main class="card card--blue">
+  <table class="harvesters records records--report">
+    <thead><tr><th>Portal</th><th class="number">Total Records Found</th><th class="number">New Records</th><th class="number">Unpublished Records</th></tr></thead>
+    <tbody>
+      <tr><th colspan="4" scope="rowgroup">Harvested <span class="muted">(9)</span></th></tr>
+      <tr>
+        <td>
+          <strong>City of Bloomington, Indiana Open Data Portal</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_01c-01/edit" target="_blank" rel="noreferrer">harvest_01c-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/01c-01" target="_blank" rel="noreferrer">01c-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=01c-01" target="_blank" rel="noreferrer">01c-01</a></div>
+        </td>
+        <td class="number" data-label="Total Records Found">282</td>
+        <td class="number" data-label="New Records">1</td>
+        <td class="number" data-label="Unpublished Records">0</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>City of Chicago Data Portal</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12c-01/edit" target="_blank" rel="noreferrer">harvest_12c-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/12c-01" target="_blank" rel="noreferrer">12c-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12c-01" target="_blank" rel="noreferrer">12c-01</a></div>
+        </td>
+        <td class="number" data-label="Total Records Found">1,138</td>
+        <td class="number" data-label="New Records">0</td>
+        <td class="number" data-label="Unpublished Records">0</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Cook County Open Data</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_12b-17031-2/edit" target="_blank" rel="noreferrer">harvest_12b-17031-2</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/12b-17031-2" target="_blank" rel="noreferrer">12b-17031-2</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=12b-17031-2" target="_blank" rel="noreferrer">12b-17031-2</a></div>
+        </td>
+        <td class="number" data-label="Total Records Found">627</td>
+        <td class="number" data-label="New Records">0</td>
+        <td class="number" data-label="Unpublished Records">0</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Howard County Open Data</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_04b-24027/edit" target="_blank" rel="noreferrer">harvest_04b-24027</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/04b-24027" target="_blank" rel="noreferrer">04b-24027</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04b-24027" target="_blank" rel="noreferrer">04b-24027</a></div>
+        </td>
+        <td class="number" data-label="Total Records Found">587</td>
+        <td class="number" data-label="New Records">0</td>
+        <td class="number" data-label="Unpublished Records">0</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Open Data Cincinnati, Ohio</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_11c-01/edit" target="_blank" rel="noreferrer">harvest_11c-01</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/11c-01" target="_blank" rel="noreferrer">11c-01</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=11c-01" target="_blank" rel="noreferrer">11c-01</a></div>
+        </td>
+        <td class="number" data-label="Total Records Found">135</td>
+        <td class="number" data-label="New Records">0</td>
+        <td class="number" data-label="Unpublished Records">0</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Open Data Pennsylvania</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_08a-05/edit" target="_blank" rel="noreferrer">harvest_08a-05</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/08a-05" target="_blank" rel="noreferrer">08a-05</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=08a-05" target="_blank" rel="noreferrer">08a-05</a></div>
+        </td>
+        <td class="number" data-label="Total Records Found">462</td>
+        <td class="number" data-label="New Records">4</td>
+        <td class="number" data-label="Unpublished Records">0</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Prince George&#39;s County Open Data Portal</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_04b-24033/edit" target="_blank" rel="noreferrer">harvest_04b-24033</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/04b-24033" target="_blank" rel="noreferrer">04b-24033</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04b-24033" target="_blank" rel="noreferrer">04b-24033</a></div>
+        </td>
+        <td class="number" data-label="Total Records Found">164</td>
+        <td class="number" data-label="New Records">0</td>
+        <td class="number" data-label="Unpublished Records">0</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>State of Illinois Data Portal</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_02a-03/edit" target="_blank" rel="noreferrer">harvest_02a-03</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/02a-03" target="_blank" rel="noreferrer">02a-03</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=02a-03" target="_blank" rel="noreferrer">02a-03</a></div>
+        </td>
+        <td class="number" data-label="Total Records Found">397</td>
+        <td class="number" data-label="New Records">0</td>
+        <td class="number" data-label="Unpublished Records">0</td>
+      </tr>
+      <tr>
+        <td>
+          <strong>Macoupin Data</strong>
+          <div class="detail">Harvest record: <a href="https://geomg.lib.umn.edu/admin/documents/harvest_02b-17117/edit" target="_blank" rel="noreferrer">harvest_02b-17117</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span> · Identifier: <a href="https://geo.btaa.org/resources/02b-17117" target="_blank" rel="noreferrer">02b-17117</a> · Geoportal: <a href="https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=02b-17117" target="_blank" rel="noreferrer">02b-17117</a></div>
+        </td>
+        <td class="number" data-label="Total Records Found">46</td>
+        <td class="number" data-label="New Records">0</td>
+        <td class="number" data-label="Unpublished Records">0</td>
+      </tr>
+    </tbody>
+  </table>
+</main>
 </body>
 </html>

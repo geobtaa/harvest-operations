@@ -22,5 +22,4 @@ never checked. It also defines extra methods that `AGENTS.md` no longer allows.
 3. Add a `page:` section to its settings file, using another harvester's as a model. Its
    page is then `/harvesters/<name of the settings file>`. The old page in `pages/` has the
    text.
-4. Add it to `HARVESTERS` in `dashboard/harvester_list.py`, which lists it on the home page. For ISGS, also restore
-   `py_isgs` in `HARVEST_WORKFLOW_STATIC_PAGES` in `dashboard/harvest_task_dashboard.py`.
+4. Add it to `HARVESTERS` in `dashboard/harvester_list.py`, which lists it on the home page.

@@ -1,7 +1,7 @@
 # Test guide
 
 The tests check that harvests, uploads, and pages still work after a change. There
-are 793, and all of them together take well under a minute.
+are 794, and all of them together take well under a minute.
 
 ## Categories
 
@@ -12,7 +12,7 @@ are 793, and all of them together take well under a minute.
 | `metadata` | Shared cleanup of dates, places, subjects, and creators | 109 | Vital | Every pull request |
 | `dashboard` | Task dashboard reports and GitHub issue syncing | 39 | Useful | Every pull request |
 | `occasional` | Harvesters that run once in a while, such as uMedia and OAI-PMH | 100 | Useful | Every pull request |
-| `pages` | Web pages and the addresses their buttons call | 64 | Useful | Every pull request |
+| `pages` | Web pages and the addresses their buttons call | 65 | Useful | Every pull request |
 | `curation` | Everything in `curation/tests/` | 144 | Useful | Only when `curation/`, `harvesters/`, or `utils/` changes |
 | `one_off` | One-off scripts in `scripts/` | 69 | Low | Never |
 

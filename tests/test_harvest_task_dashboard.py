@@ -1,19 +1,11 @@
 from pathlib import Path
+import re
 
 import pandas as pd
 import pytest
 
-from dashboard.harvest_task_dashboard import (
-    HARVEST_WORKFLOW_STATIC_PAGES,
-    HarvestTaskDashboardJob,
-)
-
-
-def test_harvest_task_dashboard_links_ckan_workflow_to_static_page() -> None:
-    assert HARVEST_WORKFLOW_STATIC_PAGES["py_ckan"] == {
-        "label": "CKAN Harvester",
-        "url": "/harvesters/ckan",
-    }
+from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
+from dashboard.retrospective_page import harvest_report_actions
 
 
 def test_review_due_issue_template_is_available() -> None:
@@ -76,7 +68,7 @@ def test_harvest_task_dashboard_lists_and_renders_historical_workflow_reports(
             "websites_csv": str(websites_path),
             "arcgis_reports_dir": str(reports_dir),
             "dedicated_workflow_views": ["py_arcgis_hub"],
-            "output_dashboard_html": str(tmp_path / "harvest-task-dashboard.html"),
+            "pages_dir": str(tmp_path),
             "today": "2026-07-01",
         }
     )
@@ -87,7 +79,7 @@ def test_harvest_task_dashboard_lists_and_renders_historical_workflow_reports(
         report_date="2026-05-01",
     )
 
-    assert "ArcGIS Hubs Harvest Report Reports" in archive_html
+    assert "ArcGIS Hubs Harvest Reports" in archive_html
     assert archive_html.index("2026-06-01") < archive_html.index("2026-05-01")
     assert "workflow=py_arcgis_hub&amp;report_date=2026-05-01" in archive_html
     assert "ArcGIS Hubs Harvest Report - 2026-05-01" in historical_report_html
@@ -118,22 +110,20 @@ def test_dated_report_membership_survives_registry_changes(
         {"ID": "harvest_18a-01", "Code": "18a-01", "Title": "New USC portal"},
     ])
     job = HarvestTaskDashboardJob({})
-    html = job._render_combined_workflow_html(
-        records, workflow, historical_report_path=report_path,
-    )
+    html = job._render_harvest_report(records, workflow, report_path)
     assert "Original portal" in html
     assert "Removed portal" in html
     assert "Historical failure" in html
     assert "New USC portal" not in html
-    assert "2 records" in html
+    assert "<dt>Portals</dt><dd>2</dd>" in html
+    # Portals with errors are listed first.
+    assert html.index("Removed portal") < html.index("Original portal")
     assert ">7</td>" in html
 
-    empty_html = job._render_combined_workflow_html(
-        records.iloc[:0], workflow, historical_report_path=report_path,
-    )
+    empty_html = job._render_harvest_report(records.iloc[:0], workflow, report_path)
     assert "Original portal" in empty_html
     assert "Removed portal" in empty_html
-    assert "2 records" in empty_html
+    assert "<dt>Portals</dt><dd>2</dd>" in empty_html
 
 
 def test_harvest_task_dashboard_adds_standalone_link_checks_to_retrospective(
@@ -153,7 +143,7 @@ def test_harvest_task_dashboard_adds_standalone_link_checks_to_retrospective(
         }
     )
 
-    retrospective_html = job._render_retrospective_html(pd.DataFrame())
+    retrospective_html = job._render_page("retrospective", pd.DataFrame(), pd.DataFrame())
 
     assert "Standalone Website Link Check Report - 2026-07-13" in retrospective_html
     assert "Sites Checked: 102; Broken Links: 13" in retrospective_html
@@ -257,122 +247,86 @@ def test_harvest_task_dashboard_triage_groups_only_unqueued_individual_records(
         }
     )
 
-    triage_tasks = job._build_task_dataframe(
-        job._load_csv(harvest_records_path),
-        job._load_csv(websites_path),
-        consolidate_workflows=False,
-    )
-    triage_html = job._render_dashboard_html(
-        triage_tasks,
-        report_title="Collections Triage",
-        section_mode="review",
-    )
+    triage_html = job.render_dashboard_view(report_type="review")
 
-    assert "Reharvest due (2)" in triage_html
-    assert "Reharvest upcoming (1)" in triage_html
-    assert "Irregular reviews (3)" in triage_html
-    assert "Individual Due Record" in triage_html
-    assert "An Exceptionally Long Individual Annual Due Record Title That Needs…" in triage_html
-    assert "Individual Scheduled Record" in triage_html
-    assert "Individual Unscheduled Record" in triage_html
-    assert "<h3>Monthly</h3>" in triage_html
-    assert "<h3>Annual</h3>" in triage_html
-    assert "<h3>Irregular</h3>" in triage_html
-    assert triage_html.index("<h3>Monthly</h3>") < triage_html.index("<h3>Annual</h3>")
-    assert '<th class="admin-notes">Admin notes</th>' in triage_html
-    assert '<th class="actions">Update Harvest record</th>' in triage_html
+    # Each harvest and review appears once, under its own heading and group.
+    headings = [
+        'id="triage-harvests"',
+        "Harvests (3)</h2>",
+        "Reharvest due (2)</h3>",
+        "Monthly <span",
+        "Individual Due Record",
+        "Annual <span",
+        "An Exceptionally Long Individual Annual Due Record Title That Needs…",
+        "Reharvest upcoming (1)</h3>",
+        "Individual Scheduled Record",
+        'id="triage-reviews"',
+        "Reviews (3)</h2>",
+        "Review due <span",
+        "Review overdue · 2026-04-01",
+        "Review scheduled <span",
+        "Next review · 2026-08-01",
+        "Review as needed <span",
+        "Individual Unscheduled Record",
+    ]
+    main = triage_html[triage_html.index('id="triage-harvests"') :]
+    places = [main.find(heading) for heading in headings]
+    assert -1 not in places
+    assert places == sorted(places)
+
+    assert "3 scheduled reharvest records." in triage_html
+    for part in ("<strong>2</strong> Due now", "<strong>1</strong> Next 30 days"):
+        assert part in triage_html
+    for section in ("harvests", "reharvest-due", "reharvest-upcoming", "reviews"):
+        assert f'href="#triage-{section}"' in triage_html
+        assert f'id="triage-{section}"' in triage_html
     assert "Confirm source changes before assigning this task." in triage_html
-    assert "Dashboard tag cheat sheet" in triage_html
-    assert "Harvest cycle workload" in triage_html
-    assert "3 scheduled reharvest records" in triage_html
-    assert "<strong>2</strong> Due now" in triage_html
-    assert "<strong>1</strong> Next 30 days" in triage_html
-    assert "<strong>0</strong> Current" in triage_html
-    assert "--current: #2e7d32;" in triage_html
-    assert ".workload-segment--current { background: var(--current); color: #ffffff; }" in triage_html
-    assert '<nav class="triage-toc" aria-label="Triage sections">' in triage_html
-    assert ".triage-toc strong { margin-right: 0.2rem; font-size: 1.08rem; }" in triage_html
-    assert "font-size: 0.94rem; font-weight: 700;" in triage_html
-    assert 'href="#triage-harvests">Harvests' in triage_html
-    assert 'href="#triage-reviews">Reviews' in triage_html
-    assert 'href="#triage-reharvest-due">Reharvest due' in triage_html
-    assert 'href="#triage-reharvest-upcoming">Reharvest upcoming' in triage_html
-    assert '<header id="triage-harvests" class="triage-area-heading">' in triage_html
-    assert "<h2>Harvests (3)</h2>" in triage_html
-    assert '<header id="triage-reviews" class="triage-area-heading triage-area-heading--reviews">' in triage_html
-    assert "<h2>Reviews (3)</h2>" in triage_html
-    assert 'id="triage-reharvest-due"' in triage_html
-    assert 'id="triage-irregular-reviews"' in triage_html
-    assert triage_html.index('<header id="triage-harvests"') < triage_html.index(
-        '<header id="triage-reviews"'
-    )
-    assert triage_html.index('<header id="triage-harvests"') < triage_html.index(
-        '<section class="triage-overview"'
-    )
-    assert triage_html.index('<section class="triage-overview"') < triage_html.index(
-        'id="triage-reharvest-due"'
-    )
-    assert triage_html.index("Reharvest due (2)") < triage_html.index(
-        "Reharvest upcoming (1)"
-    )
-    assert triage_html.index("Reharvest upcoming (1)") < triage_html.index(
-        "Irregular reviews (3)"
-    )
-    assert "queue:pending_harvest" in triage_html
-    assert "harvest_due:YYYY-MM-DD" in triage_html
-    assert "review:Ny" in triage_html
-    assert 'class="review-flag review-flag--due">Review overdue · 2026-04-01' in triage_html
-    assert 'class="review-flag review-flag--upcoming">Next Review · 2026-08-01' in triage_html
-    assert "Review as needed" in triage_html
-    assert '<span class="status-pill' not in triage_html
-    assert ">Update</a>" in triage_html
-    assert ".triage-view--review .action-link { border-color: var(--accent); border-radius: 6px; background-color: var(--accent); color: #ffffff; }" in triage_html
-    assert 'class="task-name task-name--truncated"' in triage_html
+    for tag in ("queue:pending_harvest", "harvest_due:YYYY-MM-DD", "review:Ny"):
+        assert tag in triage_html
     assert (
         'title="An Exceptionally Long Individual Annual Due Record Title That Needs '
         'To Be Shortened For A Balanced Triage Table"'
     ) in triage_html
-    assert "Queued To Do Record" not in triage_html
-    assert "ArcGIS Hub Record" not in triage_html
-    assert "Socrata Record" not in triage_html
-    assert "CKAN Record" not in triage_html
+    for hidden in ("Queued To Do Record", "ArcGIS Hub Record", "Socrata Record", "CKAN Record"):
+        assert hidden not in triage_html
+
+
+def test_triage_page_works_away_from_the_dashboard(tmp_path: Path) -> None:
+    """The saved copy is also published, so it cannot need the dashboard's own files."""
+    records, websites = tmp_path / "records.csv", tmp_path / "websites.csv"
+    pd.DataFrame(
+        [{"ID": "one", "Title": "Maps & <b>Plans</b>", "Accrual Periodicity": "Annual"}]
+    ).to_csv(records, index=False)
+    pd.DataFrame(columns=["ID", "Harvest Workflow"]).to_csv(websites, index=False)
+    job = HarvestTaskDashboardJob(
+        {"harvest_records_csv": str(records), "websites_csv": str(websites)}
+    )
+    html = job.render_dashboard_view(report_type="review")
+
+    assert "Maps &amp; &lt;b&gt;Plans&lt;/b&gt;" in html
+    assert ".jump-links {" in html and ".card {" in html
+    assert not re.search(r'(?:href|src)="/', html)
+
+    pd.DataFrame(columns=["ID", "Title"]).to_csv(records, index=False)
+    empty = job.render_dashboard_view(report_type="review")
+    assert "There are no harvests to triage." in empty
+    assert "There are no reviews to triage." in empty
 
 
 @pytest.mark.parametrize(
-    ("dashboard_task", "expected_keys", "unexpected_keys"),
+    ("dashboard_task", "expected_pages"),
     [
-        (
-            "source_csvs",
-            {"workflow_inputs"},
-            {"dashboard_html", "review_dashboard_html", "records_dashboard_html"},
-        ),
-        (
-            "triage",
-            {"review_dashboard_html", "todo_dashboard_html", "due_dashboard_html"},
-            {"dashboard_html", "records_dashboard_html", "workflow_inputs"},
-        ),
-        (
-            "reports",
-            {"dashboard_html", "retrospective_dashboard_html"},
-            {"review_dashboard_html", "records_dashboard_html", "workflow_inputs"},
-        ),
-        (
-            "lists",
-            {
-                "records_dashboard_html",
-                "institution_dashboard_html",
-                "map_collections_dashboard_html",
-                "standalone_dashboard_html",
-            },
-            {"dashboard_html", "review_dashboard_html", "workflow_inputs"},
-        ),
+        ("source_csvs", set()),
+        ("triage", {"review", "todo"}),
+        ("reports", {"retrospective"}),
+        ("lists", {"institutions", "map-collections", "standalone"}),
     ],
 )
 def test_harvest_task_dashboard_runs_only_the_selected_task_group(
     tmp_path: Path,
     dashboard_task: str,
-    expected_keys: set[str],
-    unexpected_keys: set[str],
+    expected_pages: set[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     harvest_records_path = tmp_path / "harvest-records.csv"
     websites_path = tmp_path / "websites.csv"
@@ -392,29 +346,30 @@ def test_harvest_task_dashboard_runs_only_the_selected_task_group(
         websites_path, index=False
     )
 
+    built = []
+    render_page = HarvestTaskDashboardJob._render_page
+
+    def record_page(job, name, *args):
+        built.append(name)
+        return render_page(job, name, *args)
+
+    monkeypatch.setattr(HarvestTaskDashboardJob, "_render_page", record_page)
     results = HarvestTaskDashboardJob(
         {
             "dashboard_task": dashboard_task,
             "harvest_records_csv": str(harvest_records_path),
             "websites_csv": str(websites_path),
-            "output_tasks_csv": str(tmp_path / "reports/tasks.csv"),
-            "output_dashboard_html": str(tmp_path / "reports/dashboard.html"),
-            "output_due_dashboard_html": str(tmp_path / "reports/dashboard-due.html"),
-            "output_review_dashboard_html": str(tmp_path / "reports/dashboard-review.html"),
-            "output_todo_dashboard_html": str(tmp_path / "reports/dashboard-todo.html"),
-            "output_retrospective_dashboard_html": str(
-                tmp_path / "reports/dashboard-retrospective.html"
-            ),
+            "pages_dir": str(tmp_path / "reports"),
             "output_workflow_dir": str(tmp_path / "workflow-inputs"),
             "today": "2026-04-01",
         }
     ).harvest_pipeline()
 
     assert results["dashboard_task"] == dashboard_task
-    assert expected_keys <= results.keys()
-    assert not (unexpected_keys & results.keys())
-    for key in expected_keys - {"workflow_inputs"}:
-        assert Path(results[key]).is_file()
+    assert set(results["pages"]) == set(built) == expected_pages
+    assert all(Path(path).is_file() for path in results["pages"].values())
+    assert ("workflow_inputs" in results) == (dashboard_task == "source_csvs")
+    assert ("harvest_reports" in results) == (dashboard_task == "reports")
 
 
 def test_reports_task_removes_legacy_dated_dashboard_snapshots(tmp_path: Path) -> None:
@@ -500,11 +455,7 @@ def test_reports_task_removes_legacy_dated_dashboard_snapshots(tmp_path: Path) -
             "dashboard_task": "reports",
             "harvest_records_csv": str(harvest_records_path),
             "websites_csv": str(websites_path),
-            "output_tasks_csv": str(reports_dir / "harvest-task-dashboard.csv"),
-            "output_dashboard_html": str(reports_dir / "harvest-task-dashboard.html"),
-            "output_retrospective_dashboard_html": str(
-                reports_dir / "harvest-task-dashboard-retrospective.html"
-            ),
+            "pages_dir": str(reports_dir),
             "arcgis_reports_dir": str(arcgis_reports_dir),
             "dedicated_workflow_views": ["py_arcgis_hub"],
             "today": "2026-04-10",
@@ -522,92 +473,6 @@ def test_reports_task_removes_legacy_dated_dashboard_snapshots(tmp_path: Path) -
     assert regenerated_workflow.exists()
     assert "ArcGIS Hubs Harvest Report - 2026-03-15" in regenerated_workflow.read_text(
         encoding="utf-8"
-    )
-
-
-def test_workflow_queue_consolidates_ckan_as_monthly_process(tmp_path: Path) -> None:
-    harvest_records_path = tmp_path / "harvest-records.csv"
-    websites_path = tmp_path / "websites.csv"
-    reports_dir = tmp_path / "reports"
-    reports_dir.mkdir()
-
-    pd.DataFrame(
-        [
-            {
-                "ID": "harvest_07c-02",
-                "Title": "Harvest record for Ann Arbor Data Catalog",
-                "Identifier": "07c-02",
-                "Harvest Workflow": "py_ckan",
-                "Last Harvested": "",
-                "Accrual Periodicity": "Quarterly",
-                "Tags": "queue:pending_updates",
-            },
-            {
-                "ID": "harvest_08f-01",
-                "Title": "Harvest record for Western Pennsylvania Regional Data Center Open Data",
-                "Identifier": "08f-01",
-                "Harvest Workflow": "py_ckan",
-                "Last Harvested": "2026-03-31",
-                "Accrual Periodicity": "Quarterly",
-                "Tags": "",
-            },
-            {
-                "ID": "harvest_10c-01",
-                "Title": "Harvest record for City of Milwaukee Open Data",
-                "Identifier": "10c-01",
-                "Harvest Workflow": "py_ckan",
-                "Last Harvested": "",
-                "Accrual Periodicity": "Quarterly",
-                "Tags": "queue:pending_harvest",
-            },
-        ]
-    ).to_csv(harvest_records_path, index=False)
-    pd.DataFrame(
-        [
-            {"ID": "07c-02", "Title": "Ann Arbor Data Catalog", "Harvest Workflow": "py_ckan"},
-            {
-                "ID": "08f-01",
-                "Title": "Western Pennsylvania Regional Data Center Open Data",
-                "Harvest Workflow": "py_ckan",
-            },
-            {"ID": "10c-01", "Title": "Milwaukee Open Data", "Harvest Workflow": "py_ckan"},
-        ]
-    ).to_csv(websites_path, index=False)
-    pd.DataFrame(
-        [
-            {
-                "Code": "TOTAL",
-                "Identifier": "",
-                "Harvest Run": "success: 3; error: 0",
-                "Total Records Found": "42",
-            },
-        ]
-    ).to_csv(reports_dir / "2026-05-29_ckan_report.csv", index=False)
-
-    job = HarvestTaskDashboardJob(
-        {
-            "harvest_records_csv": str(harvest_records_path),
-            "websites_csv": str(websites_path),
-            "output_workflow_dir": str(tmp_path / "harvest-workflow-inputs"),
-            "ckan_reports_dir": str(reports_dir),
-            "today": "2026-05-29",
-        }
-    )
-
-    workflow_queue = job.build_workflow_queue()
-    ckan_workflows = [
-        workflow
-        for workflow in workflow_queue["workflows"]
-        if workflow["workflow"] == "py_ckan"
-    ]
-
-    assert len(ckan_workflows) == 1
-    assert ckan_workflows[0]["label"] == "CKAN Harvester"
-    assert ckan_workflows[0]["queue_count"] == 1
-    assert ckan_workflows[0]["due_now_count"] == 0
-    assert ckan_workflows[0]["next_due_date"] == "2026-06-29"
-    assert ckan_workflows[0]["workflow_input_csv"].endswith(
-        "harvest-workflow-inputs/py-ckan.csv"
     )
 
 
@@ -831,12 +696,7 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
             "websites_csv": str(websites_path),
             "code_schema_map_csv": str(code_schema_map_path),
             "geoportal_api_facet_url": "https://example.com/api/v1/search/facets/b1g_code_s",
-            "output_tasks_csv": str(outputs_dir / "harvest-task-dashboard.csv"),
-            "output_dashboard_html": str(outputs_dir / "harvest-task-dashboard.html"),
-            "output_due_dashboard_html": str(outputs_dir / "harvest-task-dashboard-due.html"),
-            "output_retrospective_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-retrospective.html"
-            ),
+            "pages_dir": str(outputs_dir),
             "output_workflow_dir": str(outputs_dir / "harvest-workflow-inputs"),
             "arcgis_reports_dir": str(outputs_dir),
             "socrata_reports_dir": str(outputs_dir),
@@ -868,77 +728,28 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
 
     results = job.harvest_pipeline()
 
-    task_df = pd.read_csv(results["task_csv"], dtype=str).fillna("")
-    dashboard_html = Path(results["dashboard_html"]).read_text(encoding="utf-8")
-    public_dashboard_html = Path(results["public_dashboard_html"]).read_text(encoding="utf-8")
-    due_dashboard_html = Path(results["due_dashboard_html"]).read_text(encoding="utf-8")
-    public_due_dashboard_html = Path(results["public_due_dashboard_html"]).read_text(
+    review_dashboard_html = Path(results["pages"]["review"]).read_text(encoding="utf-8")
+    todo_dashboard_html = Path(results["pages"]["todo"]).read_text(encoding="utf-8")
+    institution_dashboard_html = Path(results["pages"]["institutions"]).read_text(
         encoding="utf-8"
     )
-    review_dashboard_html = Path(results["review_dashboard_html"]).read_text(encoding="utf-8")
-    public_review_dashboard_html = Path(results["public_review_dashboard_html"]).read_text(
+    map_collections_dashboard_html = Path(results["pages"]["map-collections"]).read_text(
         encoding="utf-8"
     )
-    todo_dashboard_html = Path(results["todo_dashboard_html"]).read_text(encoding="utf-8")
-    public_todo_dashboard_html = Path(results["public_todo_dashboard_html"]).read_text(
+    retrospective_dashboard_html = Path(results["pages"]["retrospective"]).read_text(
         encoding="utf-8"
     )
-    records_dashboard_html = Path(results["records_dashboard_html"]).read_text(encoding="utf-8")
-    public_records_dashboard_html = Path(results["public_records_dashboard_html"]).read_text(
-        encoding="utf-8"
-    )
-    institution_dashboard_html = Path(results["institution_dashboard_html"]).read_text(
-        encoding="utf-8"
-    )
-    public_institution_dashboard_html = Path(
-        results["public_institution_dashboard_html"]
-    ).read_text(encoding="utf-8")
-    map_collections_dashboard_html = Path(results["map_collections_dashboard_html"]).read_text(
-        encoding="utf-8"
-    )
-    public_map_collections_dashboard_html = Path(
-        results["public_map_collections_dashboard_html"]
-    ).read_text(encoding="utf-8")
-    retrospective_dashboard_html = Path(results["retrospective_dashboard_html"]).read_text(
-        encoding="utf-8"
-    )
-    public_retrospective_dashboard_html = Path(
-        results["public_retrospective_dashboard_html"]
-    ).read_text(encoding="utf-8")
-    dedicated_dashboard_outputs = results["dedicated_dashboard_html"]
-    public_dedicated_dashboard_outputs = results["public_dedicated_dashboard_html"]
+    dedicated_dashboard_outputs = results["harvest_reports"]
     arcgis_dashboard_output_html = Path(
         dedicated_dashboard_outputs["py_arcgis_hub"]
     ).read_text(encoding="utf-8")
     socrata_dashboard_output_html = Path(
         dedicated_dashboard_outputs["py_socrata"]
     ).read_text(encoding="utf-8")
-    public_arcgis_dashboard_output_html = Path(
-        public_dedicated_dashboard_outputs["py_arcgis_hub"]
-    ).read_text(encoding="utf-8")
-    public_socrata_dashboard_output_html = Path(
-        public_dedicated_dashboard_outputs["py_socrata"]
-    ).read_text(encoding="utf-8")
     arcgis_dashboard_html = job.render_dashboard_view(workflow="py_arcgis_hub")
-    public_arcgis_dashboard_html = job.render_dashboard_view(workflow="py_arcgis_hub", public=True)
     socrata_dashboard_html = job.render_dashboard_view(workflow="py_socrata")
-    public_socrata_dashboard_html = job.render_dashboard_view(workflow="py_socrata", public=True)
-    records_view_html = job.render_dashboard_view(report_type="records")
-    public_records_view_html = job.render_dashboard_view(report_type="records", public=True)
     institution_view_html = job.render_dashboard_view(report_type="institutions")
-    public_institution_view_html = job.render_dashboard_view(
-        report_type="institutions",
-        public=True,
-    )
     map_collections_view_html = job.render_dashboard_view(report_type="map-collections")
-    public_map_collections_view_html = job.render_dashboard_view(
-        report_type="map_collections",
-        public=True,
-    )
-    arcgis_due_dashboard_html = job.render_dashboard_view(
-        report_type="due",
-        workflow="py_arcgis_hub",
-    )
     review_view_html = job.render_dashboard_view(report_type="review")
     todo_view_html = job.render_dashboard_view(report_type="todo")
     arcgis_retrospective_html = job.render_dashboard_view(
@@ -949,96 +760,19 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
         report_type="retrospective",
         workflow="py_socrata",
     )
-    workflow_queue = job.build_workflow_queue()
 
-    arcgis_task = task_df.loc[task_df["ID"] == "py_arcgis_hub"].iloc[0]
-    socrata_task = task_df.loc[task_df["ID"] == "py_socrata"].iloc[0]
-    geology_index = task_df.loc[task_df["ID"] == "task-3"].iloc[0]
-
-    assert len(task_df.loc[task_df["Effective Harvest Workflow"] == "py_arcgis_hub"]) == 1
-    assert arcgis_task["Title"] == "Scan ArcGIS Hubs"
-    assert arcgis_task["Due Date"] == "2026-03-15"
-    assert arcgis_task["Due Status"] == "Due"
-    assert arcgis_task["Website Name"] == "2 websites"
-    assert arcgis_task["Website Match Count"] == "2"
-    assert arcgis_task["Effective Harvest Workflow"] == "py_arcgis_hub"
-
-    assert len(task_df.loc[task_df["Effective Harvest Workflow"] == "py_socrata"]) == 1
-    assert socrata_task["Title"] == "Scan Socrata Sites"
-    assert socrata_task["Due Date"] == "2026-03-30"
-    assert socrata_task["Due Status"] == "Due"
-    assert socrata_task["Website Name"] == "2 websites"
-    assert socrata_task["Website Match Count"] == "2"
-
-    assert geology_index["Due Date"] == ""
-    assert geology_index["Due Status"] == "No Schedule"
-
-    assert "2026-03-30" in dashboard_html
-    assert "Scan Socrata Sites" not in dashboard_html
-    assert "To be harvested (1)" in dashboard_html
-    assert "To be reviewed (1)" in dashboard_html
-    assert "Geology Index" in dashboard_html
-    assert "py_socrata" not in dashboard_html
-    assert "https://geomg.lib.umn.edu/admin/documents?f%5Bb1g_websitePlatform_s%5D%5B%5D=Socrata&amp;f%5Bgbl_resourceClass_sm%5D%5B%5D=Series&amp;rows=20&amp;sort=score+desc" not in dashboard_html
-    assert "https://geo.btaa.org/resources/site-5" in dashboard_html
-    assert "restricted-login-glyph" in dashboard_html
-    assert "🔒" in dashboard_html
-    assert "https://github.com/geobtaa/harvest-operations/issues/new" in dashboard_html
-    assert "template=harvest-task.md" in dashboard_html
-    assert "Create issue" in dashboard_html
-    assert "Get Latest Source CSVs" in dashboard_html
-    assert "f%5Bb1g_publication_state_s%5D%5B%5D=draft" in dashboard_html
-    assert "Workflow Run Queue" in dashboard_html
-    assert "Open ArcGIS Harvester" in dashboard_html
-    assert "/harvesters/arcgis" in dashboard_html
-    assert "Open Socrata Harvester" in dashboard_html
-    assert "/harvesters/socrata" in dashboard_html
-    assert "Open PASDA Harvester" in dashboard_html
-    assert "within the next month" in dashboard_html
-    assert dashboard_html == public_dashboard_html
-    assert due_dashboard_html == public_due_dashboard_html
-    assert review_dashboard_html == public_review_dashboard_html
-    assert todo_dashboard_html == public_todo_dashboard_html
     assert review_dashboard_html == review_view_html
     assert todo_dashboard_html == todo_view_html
-    assert "Create issue" in public_dashboard_html
-    assert "Get Latest Source CSVs" in public_dashboard_html
-    assert "Workflow Run Queue" in public_dashboard_html
-    assert "https://geo.btaa.org/resources/site-5" in public_dashboard_html
-    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05f-01" in public_dashboard_html
-    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=27d-01" in public_arcgis_dashboard_html
-    assert "https://geomg.lib.umn.edu/admin/documents/task-1/edit" in public_arcgis_dashboard_html
-    assert "https://geo.btaa.org/resources/site-1" in public_arcgis_dashboard_html
-    assert "Reviews due" in dashboard_html
-    assert "Harvests due" in dashboard_html
-    assert "Harvest Records" in records_dashboard_html
-    assert records_dashboard_html == records_view_html
-    assert public_records_dashboard_html == public_records_view_html
+    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=27d-01" in arcgis_dashboard_html
+    assert "https://geomg.lib.umn.edu/admin/documents/task-1/edit" in arcgis_dashboard_html
+    assert "https://geo.btaa.org/resources/site-1" in arcgis_dashboard_html
     assert institution_dashboard_html == institution_view_html
-    assert public_institution_dashboard_html == public_institution_view_html
     assert map_collections_dashboard_html == map_collections_view_html
-    assert public_map_collections_dashboard_html == public_map_collections_view_html
-    assert "Harvest Task Retrospective" in public_retrospective_dashboard_html
-    assert "County Parcels" not in records_dashboard_html
-    assert "Scan Socrata Sites" not in records_dashboard_html
-    assert "py_socrata" not in records_dashboard_html
-    assert "Actions" not in records_dashboard_html
-    assert "Weekly" in records_dashboard_html
-    assert "Irregular" in records_dashboard_html
-    assert "Parcel Fabric" in records_dashboard_html
-    assert "Geology Index" in records_dashboard_html
-    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05f-01" in records_dashboard_html
-    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05f-01" in public_records_dashboard_html
-    assert "https://geo.btaa.org/resources/site-5" in records_dashboard_html
-    assert "Create issue" not in records_dashboard_html
-    assert "Get Latest Source CSVs" not in records_dashboard_html
-    assert records_dashboard_html.index("Parcel Fabric") < records_dashboard_html.index("Geology Index")
-    assert "Transit Stops" not in records_dashboard_html
-    assert "Building Permits" not in records_dashboard_html
+    assert "Harvest Task Retrospective" in retrospective_dashboard_html
     assert "Harvest Records by Institution" in institution_dashboard_html
     assert "Get Latest Source CSVs" not in institution_dashboard_html
-    assert "Table of Contents" in institution_dashboard_html
-    assert "Geoportal item counts are loaded from the development metadata API facet." in (
+    assert 'aria-label="Institutions"' in institution_dashboard_html
+    assert "development metadata API" in (
         institution_dashboard_html
     )
     assert "University of Minnesota" in institution_dashboard_html
@@ -1052,19 +786,18 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert 'id="other"' in institution_dashboard_html
     assert '<div class="date-line">' not in institution_dashboard_html
     assert "No schedule" not in institution_dashboard_html
-    assert "Geoportal items: 12" in institution_dashboard_html
-    assert "Geoportal items: 3" in institution_dashboard_html
-    assert "Geoportal items: Not available" in institution_dashboard_html
+    assert 'data-label="Geoportal items">12</td>' in institution_dashboard_html
+    assert 'data-label="Geoportal items">3</td>' in institution_dashboard_html
+    assert 'data-label="Geoportal items">Not available</td>' in institution_dashboard_html
     assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=27d-01" in institution_dashboard_html
     assert "https://geomg.lib.umn.edu/admin/documents/task-1/edit" in institution_dashboard_html
-    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05f-01" in public_institution_dashboard_html
-    assert "https://geomg.lib.umn.edu/admin/documents/task-1/edit" in public_institution_dashboard_html
+    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05f-01" in institution_dashboard_html
     assert institution_dashboard_html.index("Transit Stops") < institution_dashboard_html.index("County Parcels")
     assert institution_dashboard_html.index("County Parcels") < institution_dashboard_html.index("Building Permits")
     assert "Map Collections" in map_collections_dashboard_html
     assert "Get Latest Source CSVs" not in map_collections_dashboard_html
-    assert "Subject includes Maps" in map_collections_dashboard_html
-    assert "Table of Contents" in map_collections_dashboard_html
+    assert "Maps as a Subject" in map_collections_dashboard_html
+    assert 'aria-label="Institutions"' in map_collections_dashboard_html
     assert "County Parcels" in map_collections_dashboard_html
     assert "Road Centerlines" in map_collections_dashboard_html
     assert "Parcel Fabric" in map_collections_dashboard_html
@@ -1072,31 +805,21 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "Building Permits" not in map_collections_dashboard_html
     assert "Geology Index" not in map_collections_dashboard_html
     assert "Count by Code:" not in map_collections_dashboard_html
-    assert "Periodicity:" not in map_collections_dashboard_html
-    assert "Geoportal items: 12" in map_collections_dashboard_html
-    assert "Geoportal items: 3" in map_collections_dashboard_html
+    assert "Periodicity" not in map_collections_dashboard_html
+    assert 'data-label="Geoportal items">12</td>' in map_collections_dashboard_html
+    assert 'data-label="Geoportal items">3</td>' in map_collections_dashboard_html
     assert "https://geomg.lib.umn.edu/admin/documents/task-1/edit" in map_collections_dashboard_html
     assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=27d-01" in (
-        public_map_collections_dashboard_html
+        map_collections_dashboard_html
     )
     assert "https://geomg.lib.umn.edu/admin/documents/task-1/edit" in (
-        public_map_collections_dashboard_html
+        map_collections_dashboard_html
     )
     assert fetch_calls == 1
-    assert "Harvest Tasks Due Now" in due_dashboard_html
     assert "Collections Triage" in review_dashboard_html
     assert "Harvest Tasks To Do" in todo_dashboard_html
-    assert "Get Latest Source CSVs" not in due_dashboard_html
-    assert "Reviews due" in due_dashboard_html
-    assert "Harvests due" in due_dashboard_html
-    assert "Scheduled" not in due_dashboard_html
-    assert "No Schedule" not in due_dashboard_html
-    assert "Scan Socrata Sites" not in due_dashboard_html
-    assert "Parcel Fabric" not in due_dashboard_html
-    assert "Geology Index" not in due_dashboard_html
     assert "Geology Index" in review_dashboard_html
-    assert "No harvest tasks were found" in todo_dashboard_html
-    assert "Harvest Task Retrospective" in retrospective_dashboard_html
+    assert "Nothing is queued." in todo_dashboard_html
     assert "Get Latest Source CSVs" not in retrospective_dashboard_html
     assert "ArcGIS Hubs Harvest Report - 2026-03-30" in retrospective_dashboard_html
     assert "Socrata Harvest Report - 2026-03-30" in retrospective_dashboard_html
@@ -1111,85 +834,55 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert 'href="/harvest-operations/2026-03-30/workflows/py-ckan/"' in (
         retrospective_dashboard_html
     )
-    arcgis_retrospective_row = job._build_harvest_report_retrospective_rows("py_arcgis_hub")[0]
-    arcgis_record_cell = job._render_retrospective_record_cell(arcgis_retrospective_row)
-    assert "Harvest record:" not in arcgis_record_cell
-    assert "Identifier:" not in arcgis_record_cell
+    assert harvest_report_actions(job, "py_arcgis_hub")[0]["links"] == []
     assert "Total Records Found: 39; New Records: 9; Unpublished Records: 2" in (
         retrospective_dashboard_html
     )
     assert "Total Records Found: 18; New Records: 3; Unpublished Records: 1" in (
         retrospective_dashboard_html
     )
-    assert public_retrospective_dashboard_html == retrospective_dashboard_html
     assert "/reports/2026-03-30_harvest-task-dashboard-py-arcgis-hub.html" not in (
-        public_retrospective_dashboard_html
+        retrospective_dashboard_html
     )
-    assert "Scan ArcGIS Hubs" not in dashboard_html
-    assert "py_arcgis_hub" not in dashboard_html
-    assert "Scan ArcGIS Hubs" not in due_dashboard_html
-    assert "Scan Socrata Sites" not in due_dashboard_html
     assert "py_arcgis_hub" not in retrospective_dashboard_html
     assert "py_socrata" not in retrospective_dashboard_html
     assert "py_ckan" not in retrospective_dashboard_html
 
     assert set(dedicated_dashboard_outputs) == {"py_arcgis_hub", "py_socrata"}
-    assert set(public_dedicated_dashboard_outputs) == {"py_arcgis_hub", "py_socrata"}
     assert Path(dedicated_dashboard_outputs["py_arcgis_hub"]).name == (
         "2026-03-30_harvest-task-dashboard-py-arcgis-hub.html"
     )
     assert Path(dedicated_dashboard_outputs["py_socrata"]).name == (
         "2026-03-30_harvest-task-dashboard-py-socrata.html"
     )
-    assert Path(results["records_dashboard_html"]).name == "harvest-task-dashboard-records.html"
-    assert Path(results["review_dashboard_html"]).name == "harvest-task-dashboard-review.html"
-    assert Path(results["todo_dashboard_html"]).name == "harvest-task-dashboard-todo.html"
-    assert Path(results["public_records_dashboard_html"]).name == "harvest-task-dashboard-records.html"
-    assert Path(results["institution_dashboard_html"]).name == (
+    assert Path(results["pages"]["review"]).name == "harvest-task-dashboard-review.html"
+    assert Path(results["pages"]["todo"]).name == "harvest-task-dashboard-todo.html"
+    assert Path(results["pages"]["institutions"]).name == (
         "harvest-task-dashboard-institutions.html"
     )
-    assert Path(results["public_institution_dashboard_html"]).name == (
-        "harvest-task-dashboard-institutions.html"
-    )
-    assert Path(results["map_collections_dashboard_html"]).name == (
+    assert Path(results["pages"]["map-collections"]).name == (
         "harvest-task-dashboard-map-collections.html"
-    )
-    assert Path(results["public_map_collections_dashboard_html"]).name == (
-        "harvest-task-dashboard-map-collections.html"
-    )
-    assert Path(public_dedicated_dashboard_outputs["py_arcgis_hub"]).name == (
-        "2026-03-30_harvest-task-dashboard-py-arcgis-hub.html"
-    )
-    assert Path(public_dedicated_dashboard_outputs["py_socrata"]).name == (
-        "2026-03-30_harvest-task-dashboard-py-socrata.html"
     )
     assert arcgis_dashboard_output_html == arcgis_dashboard_html
-    assert public_arcgis_dashboard_output_html == public_arcgis_dashboard_html
     assert socrata_dashboard_output_html == socrata_dashboard_html
-    assert public_socrata_dashboard_output_html == public_socrata_dashboard_html
     assert "ArcGIS Hubs Harvest Report - 2026-03-30" in arcgis_dashboard_html
     assert "Get Latest Source CSVs" not in arcgis_dashboard_html
-    assert "Harvest report date" in arcgis_dashboard_html
-    assert '<strong class="status-value">2026-03-30</strong>' in arcgis_dashboard_html
-    assert "ArcGIS Hub Harvest Results" in arcgis_dashboard_html
+    assert "Results of the harvest on 2026-03-30." in arcgis_dashboard_html
     assert "Last Harvested" not in arcgis_dashboard_html
     assert "Total Records Found" in arcgis_dashboard_html
     assert "New Records" in arcgis_dashboard_html
     assert "Unpublished Records" in arcgis_dashboard_html
-    assert "Harvest Run" in arcgis_dashboard_html
-    assert 'class="report-error"' in arcgis_dashboard_html
-    assert '<span class="run-pill run-pill--error">error</span>' in arcgis_dashboard_html
+    assert "<dt>Errors</dt><dd>1</dd>" in arcgis_dashboard_html
     assert "[ArcGIS] Failed site-3 - timeout" in arcgis_dashboard_html
     assert "[ArcGIS] Fetched" not in arcgis_dashboard_html
     assert "Endpoint" not in arcgis_dashboard_html
     assert "18" in arcgis_dashboard_html
     assert "21" in arcgis_dashboard_html
-    assert "<th scope=\"row\">Total</th>" in arcgis_dashboard_html
-    assert '<td class="number-cell" data-label="Total Records Found">39</td>' in (
+    assert '<dt>Total Records Found</dt><dd>39</dd>' in (
         arcgis_dashboard_html
     )
-    assert '<td class="number-cell" data-label="New Records">9</td>' in arcgis_dashboard_html
-    assert '<td class="number-cell" data-label="Unpublished Records">2</td>' in (
+    assert '<dt>New Records</dt><dd>9</dd>' in arcgis_dashboard_html
+    assert '<dt>Unpublished Records</dt><dd>2</dd>' in (
         arcgis_dashboard_html
     )
     assert "County Parcels" in arcgis_dashboard_html
@@ -1197,47 +890,19 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "Scan Socrata Sites" not in arcgis_dashboard_html
     assert "https://example.com/arcgis" not in arcgis_dashboard_html
     assert "Socrata Harvest Report - 2026-03-30" in socrata_dashboard_html
-    assert "Socrata Harvest Results" in socrata_dashboard_html
     assert "Transit Stops" in socrata_dashboard_html
     assert "Building Permits" in socrata_dashboard_html
-    assert '<td class="number-cell" data-label="Total Records Found">18</td>' in (
+    assert '<dt>Total Records Found</dt><dd>18</dd>' in (
         socrata_dashboard_html
     )
-    assert '<td class="number-cell" data-label="New Records">3</td>' in socrata_dashboard_html
-    assert '<td class="number-cell" data-label="Unpublished Records">1</td>' in (
+    assert '<dt>New Records</dt><dd>3</dd>' in socrata_dashboard_html
+    assert '<dt>Unpublished Records</dt><dd>1</dd>' in (
         socrata_dashboard_html
     )
     assert "County Parcels" not in socrata_dashboard_html
 
-    assert arcgis_due_dashboard_html == arcgis_dashboard_html
     assert arcgis_retrospective_html == arcgis_dashboard_html
     assert socrata_retrospective_html == socrata_dashboard_html
-
-    assert workflow_queue["harvest_queue_count"] == 3
-    assert workflow_queue["harvest_due_count"] == 2
-    assert workflow_queue["review_due_count"] == 0
-    assert workflow_queue["queue_end_date"] == "2026-04-30"
-    assert [workflow["workflow"] for workflow in workflow_queue["workflows"]] == [
-        "py_arcgis_hub",
-        "py_socrata",
-        "py_pasda",
-    ]
-    assert workflow_queue["workflows"][0]["static_page_url"] == "/harvesters/arcgis"
-    assert workflow_queue["workflows"][0]["queue_count"] == 1
-    assert workflow_queue["workflows"][0]["due_now_count"] == 1
-    assert workflow_queue["workflows"][0]["workflow_input_csv"].endswith(
-        "harvest-workflow-inputs/py-arcgis-hub.csv"
-    )
-    assert workflow_queue["workflows"][1]["static_page_url"] == "/harvesters/socrata"
-    assert workflow_queue["workflows"][2]["static_page_url"] == "/harvesters/pasda"
-    assert workflow_queue["workflows"][2]["next_due_date"] == "2026-04-05"
-    assert workflow_queue["workflows"][2]["due_now_count"] == 0
-    assert workflow_queue["source_downloads"][0]["url"].endswith(
-        "f%5Bgbl_resourceClass_sm%5D%5B%5D=Series"
-    )
-    assert workflow_queue["source_downloads"][1]["url"].endswith(
-        "f%5Bgbl_resourceClass_sm%5D%5B%5D=Websites"
-    )
 
     workflow_inputs = results["workflow_inputs"]
     assert set(workflow_inputs) == {"py_arcgis_hub", "py_pasda", "py_socrata"}
@@ -1312,12 +977,7 @@ def test_harvest_task_dashboard_generates_standalone_websites_report(tmp_path: P
             "harvest_records_csv": str(harvest_records_path),
             "websites_csv": str(websites_path),
             "code_schema_map_csv": str(code_schema_map_path),
-            "output_tasks_csv": str(outputs_dir / "harvest-task-dashboard.csv"),
-            "output_dashboard_html": str(outputs_dir / "harvest-task-dashboard.html"),
-            "output_due_dashboard_html": str(outputs_dir / "harvest-task-dashboard-due.html"),
-            "output_retrospective_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-retrospective.html"
-            ),
+            "pages_dir": str(outputs_dir),
             "output_workflow_dir": str(outputs_dir / "harvest-workflow-inputs"),
             "issue_repositories": [
                 {
@@ -1333,21 +993,15 @@ def test_harvest_task_dashboard_generates_standalone_websites_report(tmp_path: P
 
     results = job.harvest_pipeline()
 
-    standalone_dashboard_html = Path(results["standalone_dashboard_html"]).read_text(
+    standalone_dashboard_html = Path(results["pages"]["standalone"]).read_text(
         encoding="utf-8"
     )
-    public_standalone_dashboard_html = Path(
-        results["public_standalone_dashboard_html"]
-    ).read_text(encoding="utf-8")
     standalone_view_html = job.render_dashboard_view(report_type="standalone")
-    standalone_alias_html = job.render_dashboard_view(report_type="standalone-websites")
 
     assert standalone_dashboard_html == standalone_view_html
-    assert standalone_dashboard_html == standalone_alias_html
-    assert standalone_dashboard_html == public_standalone_dashboard_html
     assert "Standalone Websites by Institution" in standalone_dashboard_html
     assert "Get Latest Source CSVs" not in standalone_dashboard_html
-    assert "Table of Contents" in standalone_dashboard_html
+    assert 'aria-label="Institutions"' in standalone_dashboard_html
     assert "University of Minnesota" in standalone_dashboard_html
     assert "The Ohio State University" in standalone_dashboard_html
     assert "Other" in standalone_dashboard_html
@@ -1361,8 +1015,14 @@ def test_harvest_task_dashboard_generates_standalone_websites_report(tmp_path: P
     assert 'id="university-of-minnesota"' in standalone_dashboard_html
     assert 'id="the-ohio-state-university"' in standalone_dashboard_html
     assert 'id="other"' in standalone_dashboard_html
+    # Universities alphabetically, ignoring "The", then other sources.
+    positions = [
+        standalone_dashboard_html.index(f'href="#{name}"')
+        for name in ("the-ohio-state-university", "university-of-minnesota", "other")
+    ]
+    assert positions == sorted(positions)
     assert "https://geo.btaa.org/catalog/05b-27003" in standalone_dashboard_html
-    assert "https://geo.btaa.org/catalog/11b-39003" in public_standalone_dashboard_html
+    assert "https://geo.btaa.org/catalog/11b-39003" in standalone_dashboard_html
     assert "https://geo.btaa.org/catalog/1000f-0004" in standalone_dashboard_html
     assert "https://github.com/geobtaa/harvest-operations/issues/new" in standalone_dashboard_html
     assert "template=standalone-website.md" in standalone_dashboard_html
@@ -1372,15 +1032,11 @@ def test_harvest_task_dashboard_generates_standalone_websites_report(tmp_path: P
         "https://geomg.lib.umn.edu/admin/documents?q=&amp;f%5Bb1g_code_s%5D%5B%5D=w00_01"
         not in standalone_dashboard_html
     )
-    assert "Create issue on GitHub for new website" in public_standalone_dashboard_html
-    assert "Create issue</a>" in public_standalone_dashboard_html
+    assert "Create issue</a>" in standalone_dashboard_html
     assert "<code>w00_01</code>" not in standalone_dashboard_html
-    assert "Last harvested:" not in standalone_dashboard_html
-    assert "Periodicity:" not in standalone_dashboard_html
-    assert Path(results["standalone_dashboard_html"]).name == (
-        "harvest-task-dashboard-standalone-websites.html"
-    )
-    assert Path(results["public_standalone_dashboard_html"]).name == (
+    assert "Last harvested" not in standalone_dashboard_html
+    assert "Periodicity" not in standalone_dashboard_html
+    assert Path(results["pages"]["standalone"]).name == (
         "harvest-task-dashboard-standalone-websites.html"
     )
 
@@ -1432,12 +1088,7 @@ def test_harvest_task_dashboard_supports_alphanumeric_institution_prefixes(
             "harvest_records_csv": str(harvest_records_path),
             "websites_csv": str(websites_path),
             "code_schema_map_csv": str(code_schema_map_path),
-            "output_tasks_csv": str(outputs_dir / "harvest-task-dashboard.csv"),
-            "output_dashboard_html": str(outputs_dir / "harvest-task-dashboard.html"),
-            "output_due_dashboard_html": str(outputs_dir / "harvest-task-dashboard-due.html"),
-            "output_retrospective_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-retrospective.html"
-            ),
+            "pages_dir": str(outputs_dir),
             "output_workflow_dir": str(outputs_dir / "harvest-workflow-inputs"),
             "today": "2026-04-03",
         }
@@ -1446,6 +1097,14 @@ def test_harvest_task_dashboard_supports_alphanumeric_institution_prefixes(
     institution_html = job.render_dashboard_view(report_type="institutions")
 
     assert "BTAA-GIN curated datasets" in institution_html
+    index_parts = [
+        "BTAA universities</h2>",
+        'href="#indiana-university"',
+        "Other sources</h2>",
+        'href="#btaa-gin-curated-datasets"',
+    ]
+    positions = [institution_html.index(part) for part in index_parts]
+    assert positions == sorted(positions)
     assert "Indiana University" in institution_html
     assert 'href="#btaa-gin-curated-datasets"' in institution_html
     assert "Curated Dataset Set" in institution_html
@@ -1476,12 +1135,7 @@ def test_harvest_task_dashboard_marks_pending_updates_tag_as_due(tmp_path: Path)
         {
             "harvest_records_csv": str(harvest_records_path),
             "websites_csv": str(websites_path),
-            "output_tasks_csv": str(outputs_dir / "harvest-task-dashboard.csv"),
-            "output_dashboard_html": str(outputs_dir / "harvest-task-dashboard.html"),
-            "output_due_dashboard_html": str(outputs_dir / "harvest-task-dashboard-due.html"),
-            "output_retrospective_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-retrospective.html"
-            ),
+            "pages_dir": str(outputs_dir),
             "output_workflow_dir": str(outputs_dir / "harvest-workflow-inputs"),
             "today": "2026-03-30",
         }
@@ -1489,18 +1143,19 @@ def test_harvest_task_dashboard_marks_pending_updates_tag_as_due(tmp_path: Path)
 
     results = job.harvest_pipeline()
 
-    task_df = pd.read_csv(results["task_csv"], dtype=str).fillna("")
-    dashboard_html = Path(results["dashboard_html"]).read_text(encoding="utf-8")
-    due_dashboard_html = Path(results["due_dashboard_html"]).read_text(encoding="utf-8")
+    task_df = job._build_task_dataframe(
+        job._load_csv(harvest_records_path), job._load_csv(websites_path)
+    )
+    triage_html = Path(results["pages"]["review"]).read_text(encoding="utf-8")
+    todo_html = Path(results["pages"]["todo"]).read_text(encoding="utf-8")
 
     pending_task = task_df.loc[task_df["ID"] == "task-pending"].iloc[0]
 
     assert pending_task["Due Date"] == "2026-03-30"
     assert pending_task["Due Status"] == "Due"
-    assert "Pending Updates Task" in dashboard_html
-    assert "To be reviewed (1)" in dashboard_html
-    assert "Pending Updates Task" in due_dashboard_html
-    assert "2026-03-30" in due_dashboard_html
+    assert "Pending Updates Task" in todo_html
+    assert "2026-03-30" in todo_html
+    assert "Pending Updates Task" not in triage_html
 
 
 def test_harvest_task_dashboard_splits_review_and_todo_views(
@@ -1606,35 +1261,29 @@ def test_harvest_task_dashboard_splits_review_and_todo_views(
     assert "Total Tasks" not in review_html
     assert "Reviews due" not in review_html
     assert "Harvests due" not in review_html
-    assert 'class="summary"' not in review_html
-    assert '<th class="actions">Update Harvest record</th>' in review_html
-    assert 'class="action-link" href="https://geomg.lib.umn.edu/admin/documents/calendar-due/edit" target="_blank" rel="noreferrer">Update</a>' in review_html
+    assert 'href="https://geomg.lib.umn.edu/admin/documents/calendar-due/edit" target="_blank" rel="noreferrer">Update</a>' in review_html
 
     assert "Harvest Tasks To Do" in todo_html
-    assert "To do (2)" in todo_html
-    assert "<th class=\"actions\">Harvest record</th>" in todo_html
-    assert "<th class=\"actions\">GitHub issues</th>" in todo_html
+    assert "Due now <span" in todo_html
+    assert todo_html.index("Tag Due Task") < todo_html.index("Scheduled <span")
+    assert todo_html.index("Scheduled <span") < todo_html.index("Tag Future Task")
     assert "Tag Due Task" in todo_html
     assert "Tag Future Task" in todo_html
     assert "Calendar Due Task" not in todo_html
     assert "Calendar Future Task" not in todo_html
     assert "Calendar No Last Harvested Task" not in todo_html
     assert "Harvest record:" not in todo_html
-    assert "<h3>" not in todo_html
     assert "Create Harvest task issue" in todo_html
     assert "Create Review due issue" in todo_html
     assert "template=harvest-task.md" in todo_html
     assert "template=review-due.md" in todo_html
     assert "github.com/geobtaa/harvest-operations/issues/new" in todo_html
-    assert 'class="todo-issue-actions"' in todo_html
-    assert 'class="action-link" href="https://geomg.lib.umn.edu/admin/documents/tag-due/edit" target="_blank" rel="noreferrer">Harvest record</a>' in todo_html
+    assert 'href="https://geomg.lib.umn.edu/admin/documents/tag-due/edit" target="_blank" rel="noreferrer">Open record</a>' in todo_html
     assert todo_html.index(
         'href="https://geomg.lib.umn.edu/admin/documents/tag-due/edit"'
     ) < todo_html.index("Create Harvest task issue")
     assert "Tags: queue:pending_updates" in todo_html
     assert "Tags: queue:pending_updates" not in review_html
-    assert 'class="triage-view"' in todo_html
-    assert "border-radius: 0" in todo_html
 
 
 def test_harvest_task_dashboard_creates_reviews_section_for_due_irregular_review_tags(
@@ -1671,12 +1320,7 @@ def test_harvest_task_dashboard_creates_reviews_section_for_due_irregular_review
         {
             "harvest_records_csv": str(harvest_records_path),
             "websites_csv": str(websites_path),
-            "output_tasks_csv": str(outputs_dir / "harvest-task-dashboard.csv"),
-            "output_dashboard_html": str(outputs_dir / "harvest-task-dashboard.html"),
-            "output_due_dashboard_html": str(outputs_dir / "harvest-task-dashboard-due.html"),
-            "output_retrospective_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-retrospective.html"
-            ),
+            "pages_dir": str(outputs_dir),
             "output_workflow_dir": str(outputs_dir / "harvest-workflow-inputs"),
             "today": "2026-04-01",
         }
@@ -1684,9 +1328,11 @@ def test_harvest_task_dashboard_creates_reviews_section_for_due_irregular_review
 
     results = job.harvest_pipeline()
 
-    task_df = pd.read_csv(results["task_csv"], dtype=str).fillna("")
-    dashboard_html = Path(results["dashboard_html"]).read_text(encoding="utf-8")
-    due_dashboard_html = Path(results["due_dashboard_html"]).read_text(encoding="utf-8")
+    task_df = job._build_task_dataframe(
+        job._load_csv(harvest_records_path), job._load_csv(websites_path)
+    )
+    triage_html = Path(results["pages"]["review"]).read_text(encoding="utf-8")
+    todo_html = Path(results["pages"]["todo"]).read_text(encoding="utf-8")
 
     annual_review = task_df.loc[task_df["ID"] == "review-annual"].iloc[0]
     biennial_review = task_df.loc[task_df["ID"] == "review-biennial"].iloc[0]
@@ -1699,14 +1345,10 @@ def test_harvest_task_dashboard_creates_reviews_section_for_due_irregular_review
     assert biennial_review["Review Status"] == "Scheduled"
     assert biennial_review["Due Status"] == "No Schedule"
 
-    assert "To be reviewed (2)" in dashboard_html
-    assert "Annual Review Task" in dashboard_html
-    assert "2026-03-15" in dashboard_html
-    assert "Biennial Review Task" in dashboard_html
-    assert "To be harvested" not in dashboard_html
-    assert "To be reviewed (1)" in due_dashboard_html
-    assert "Annual Review Task" in due_dashboard_html
-    assert "Biennial Review Task" not in due_dashboard_html
+    assert "Reviews (2)" in triage_html
+    assert triage_html.index("Annual Review Task") < triage_html.index("Biennial Review Task")
+    assert "2026-03-15" in triage_html
+    assert "Annual Review Task" not in todo_html
 
 
 def test_irregular_review_uses_latest_provenance_review_date(tmp_path: Path) -> None:
@@ -1738,20 +1380,7 @@ def test_irregular_review_uses_latest_provenance_review_date(tmp_path: Path) -> 
         {
             "harvest_records_csv": str(harvest_records_path),
             "websites_csv": str(websites_path),
-            "output_tasks_csv": str(outputs_dir / "harvest-task-dashboard.csv"),
-            "output_dashboard_html": str(outputs_dir / "harvest-task-dashboard.html"),
-            "output_due_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-due.html"
-            ),
-            "output_review_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-review.html"
-            ),
-            "output_todo_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-todo.html"
-            ),
-            "output_retrospective_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-retrospective.html"
-            ),
+            "pages_dir": str(outputs_dir),
             "output_workflow_dir": str(outputs_dir / "harvest-workflow-inputs"),
             "today": "2026-10-17",
         }
@@ -1759,17 +1388,19 @@ def test_irregular_review_uses_latest_provenance_review_date(tmp_path: Path) -> 
 
     results = job.harvest_pipeline()
 
-    task = pd.read_csv(results["task_csv"], dtype=str).fillna("").iloc[0]
-    review_html = Path(results["review_dashboard_html"]).read_text(encoding="utf-8")
+    task = job._build_task_dataframe(
+        job._load_csv(harvest_records_path), job._load_csv(websites_path)
+    ).iloc[0]
+    review_html = Path(results["pages"]["review"]).read_text(encoding="utf-8")
 
     assert task["Last Reviewed"] == "2026-10-08"
     assert task["Review Date"] == "2028-10-08"
     assert task["Review Status"] == "Scheduled"
     assert "Last reviewed: 2026-10-08" in review_html
-    assert "Next Review · 2028-10-08" in review_html
+    assert "Next review · 2028-10-08" in review_html
 
 
-def test_harvest_task_dashboard_routes_pending_harvest_rows_to_harvest_section(
+def test_harvest_task_dashboard_routes_pending_harvest_rows_to_the_to_do_page(
     tmp_path: Path,
 ) -> None:
     harvest_records_path = tmp_path / "harvest-records.csv"
@@ -1795,12 +1426,7 @@ def test_harvest_task_dashboard_routes_pending_harvest_rows_to_harvest_section(
         {
             "harvest_records_csv": str(harvest_records_path),
             "websites_csv": str(websites_path),
-            "output_tasks_csv": str(outputs_dir / "harvest-task-dashboard.csv"),
-            "output_dashboard_html": str(outputs_dir / "harvest-task-dashboard.html"),
-            "output_due_dashboard_html": str(outputs_dir / "harvest-task-dashboard-due.html"),
-            "output_retrospective_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-retrospective.html"
-            ),
+            "pages_dir": str(outputs_dir),
             "output_workflow_dir": str(outputs_dir / "harvest-workflow-inputs"),
             "today": "2026-04-01",
         }
@@ -1808,18 +1434,18 @@ def test_harvest_task_dashboard_routes_pending_harvest_rows_to_harvest_section(
 
     results = job.harvest_pipeline()
 
-    task_df = pd.read_csv(results["task_csv"], dtype=str).fillna("")
-    dashboard_html = Path(results["dashboard_html"]).read_text(encoding="utf-8")
-    due_dashboard_html = Path(results["due_dashboard_html"]).read_text(encoding="utf-8")
+    task_df = job._build_task_dataframe(
+        job._load_csv(harvest_records_path), job._load_csv(websites_path)
+    )
+    triage_html = Path(results["pages"]["review"]).read_text(encoding="utf-8")
+    todo_html = Path(results["pages"]["todo"]).read_text(encoding="utf-8")
     pending_harvest_task = task_df.loc[task_df["ID"] == "task-pending-harvest"].iloc[0]
 
     assert pending_harvest_task["Due Date"] == "2026-04-01"
     assert pending_harvest_task["Due Status"] == "Due"
-    assert "Pending Harvest Task" in dashboard_html
-    assert "To be harvested (1)" in dashboard_html
-    assert "To be reviewed" not in dashboard_html
-    assert "Pending Harvest Task" in due_dashboard_html
-    assert "2026-04-01" in due_dashboard_html
+    assert "Pending Harvest Task" in todo_html
+    assert "2026-04-01" in todo_html
+    assert "Pending Harvest Task" not in triage_html
 
 
 def test_harvest_task_dashboard_marks_pending_harvest_rows_due_today() -> None:
@@ -1941,12 +1567,7 @@ def test_harvest_task_dashboard_generates_retrospective_report_with_month_groupi
         {
             "harvest_records_csv": str(harvest_records_path),
             "websites_csv": str(websites_path),
-            "output_tasks_csv": str(outputs_dir / "harvest-task-dashboard.csv"),
-            "output_dashboard_html": str(outputs_dir / "harvest-task-dashboard.html"),
-            "output_due_dashboard_html": str(outputs_dir / "harvest-task-dashboard-due.html"),
-            "output_retrospective_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-retrospective.html"
-            ),
+            "pages_dir": str(outputs_dir),
             "output_workflow_dir": str(outputs_dir / "harvest-workflow-inputs"),
             "arcgis_reports_dir": str(outputs_dir),
             "today": "2026-04-15",
@@ -1955,7 +1576,7 @@ def test_harvest_task_dashboard_generates_retrospective_report_with_month_groupi
 
     results = job.harvest_pipeline()
 
-    retrospective_dashboard_html = Path(results["retrospective_dashboard_html"]).read_text(
+    retrospective_dashboard_html = Path(results["pages"]["retrospective"]).read_text(
         encoding="utf-8"
     )
     retrospective_view_html = job.render_dashboard_view(report_type="retrospective")
@@ -1971,6 +1592,10 @@ def test_harvest_task_dashboard_generates_retrospective_report_with_month_groupi
     assert "Harvested</span>" not in retrospective_dashboard_html
     assert "Reviewed</span>" not in retrospective_dashboard_html
     assert "Months</span>" not in retrospective_dashboard_html
+    assert '<a href="#month-2026-04" aria-label="April 2026: 4 actions">4</a>' in (
+        retrospective_dashboard_html
+    )
+    assert 'id="month-2026-04"' in retrospective_dashboard_html
     assert "4 actions" in retrospective_dashboard_html
     assert "1 action" in retrospective_dashboard_html
     assert "2026-04-12" in retrospective_dashboard_html
@@ -1979,34 +1604,24 @@ def test_harvest_task_dashboard_generates_retrospective_report_with_month_groupi
     assert ">harvest</span>" in retrospective_dashboard_html
     assert ">ingest</span>" in retrospective_dashboard_html
     assert ">augment</span>" in retrospective_dashboard_html
-    assert "border: 1px solid currentColor" in retrospective_dashboard_html
-    assert ".status-pill--harvest { color: var(--action-harvest); background-color: var(--action-harvest-soft); }" in retrospective_dashboard_html
-    assert ".status-pill--review { color: var(--action-review); background-color: var(--action-review-soft); }" in retrospective_dashboard_html
-    assert ".status-pill--ingest { color: var(--action-ingest); background-color: var(--action-ingest-soft); }" in retrospective_dashboard_html
-    assert ".status-pill--other { color: var(--action-other); background-color: var(--action-other-soft); }" in retrospective_dashboard_html
     assert "<th>Workflow</th>" not in retrospective_dashboard_html
     assert 'data-label="Workflow"' not in retrospective_dashboard_html
-    assert 'class="status-pill status-pill--harvest">harvest</span>' in retrospective_dashboard_html
-    assert 'class="status-pill status-pill--review">review</span>' in retrospective_dashboard_html
-    assert 'class="status-pill status-pill--ingest">ingest</span>' in retrospective_dashboard_html
-    assert 'class="status-pill status-pill--other">augment</span>' in retrospective_dashboard_html
-    assert ">completed</div>" in retrospective_dashboard_html
-    assert ">added 365, retired 1</div>" in retrospective_dashboard_html
+    assert 'class="action action--harvest">harvest</span>' in retrospective_dashboard_html
+    assert 'class="action action--review">review</span>' in retrospective_dashboard_html
+    assert 'class="action action--ingest">ingest</span>' in retrospective_dashboard_html
+    assert 'class="action action--other">augment</span>' in retrospective_dashboard_html
+    assert ">completed</td>" in retrospective_dashboard_html
+    assert ">added 365, retired 1</td>" in retrospective_dashboard_html
     assert "harvest / added 365, retired 1" not in retrospective_dashboard_html
-    assert "2026-04-12" in retrospective_dashboard_html
-    assert retrospective_dashboard_html == job.render_dashboard_view(
-        report_type="retrospective", public=True
-    )
-    assert '>Resource Type to &quot;Index maps|Aerial Photographs&quot;</div>' in retrospective_dashboard_html
+    assert retrospective_dashboard_html == job.render_dashboard_view(report_type="retrospective")
+    assert '>Resource Type to &#34;Index maps|Aerial Photographs&#34;</td>' in retrospective_dashboard_html
     assert retrospective_dashboard_html.count(">harvest</span>") >= 2
     assert "Last Harvested field" not in retrospective_dashboard_html
     assert "2026-04-10" not in retrospective_dashboard_html
     assert "2026-03-15" not in retrospective_dashboard_html
     assert "Harvest Task Retrospective" in retrospective_view_html
     assert "ArcGIS Hubs Harvest Report - Unknown date" in arcgis_retrospective_html
-    assert "Harvest report date" in arcgis_retrospective_html
-    assert "ArcGIS Hub Harvest Results" in arcgis_retrospective_html
-    assert "No ArcGIS Hub harvest records were found in the input file." in arcgis_retrospective_html
+    assert "There are no portals to list." in arcgis_retrospective_html
 
 
 def test_harvest_task_issue_body_includes_hidden_task_marker() -> None:
@@ -2060,6 +1675,7 @@ def test_harvest_task_dashboard_links_existing_issue_when_marker_matches(
                 "Code": "04a-01",
                 "Last Harvested": "2026-03-30",
                 "Accrual Periodicity": "monthly",
+                "Tags": "queue:pending_harvest|due:2026-04-30",
             }
         ]
     ).to_csv(harvest_records_path, index=False)
@@ -2070,12 +1686,7 @@ def test_harvest_task_dashboard_links_existing_issue_when_marker_matches(
         {
             "harvest_records_csv": str(harvest_records_path),
             "websites_csv": str(websites_path),
-            "output_tasks_csv": str(outputs_dir / "harvest-task-dashboard.csv"),
-            "output_dashboard_html": str(outputs_dir / "harvest-task-dashboard.html"),
-            "output_due_dashboard_html": str(outputs_dir / "harvest-task-dashboard-due.html"),
-            "output_retrospective_dashboard_html": str(
-                outputs_dir / "harvest-task-dashboard-retrospective.html"
-            ),
+            "pages_dir": str(outputs_dir),
             "output_workflow_dir": str(outputs_dir / "harvest-workflow-inputs"),
             "issue_repositories": [
                 {
@@ -2108,25 +1719,28 @@ def test_harvest_task_dashboard_links_existing_issue_when_marker_matches(
     monkeypatch.setattr(job, "_fetch_existing_issue_index", fake_fetch_existing_issue_index)
 
     results = job.harvest_pipeline()
-    dashboard_html = Path(results["dashboard_html"]).read_text(encoding="utf-8")
-    public_dashboard_html = Path(results["public_dashboard_html"]).read_text(encoding="utf-8")
-    public_view_html = job.render_dashboard_view(public=True)
-    public_retrospective_html = job.render_dashboard_view(report_type="retrospective", public=True)
+    todo_html = Path(results["pages"]["todo"]).read_text(encoding="utf-8")
+    retrospective_html = job.render_dashboard_view(report_type="retrospective")
 
-    assert "Open issue #123" in dashboard_html
-    assert "Harvest record for ORNL LandScan Viewer" not in dashboard_html
-    assert "ORNL LandScan Viewer" in dashboard_html
-    assert "https://github.com/geobtaa/harvest-operations/issues/123" in dashboard_html
-    assert "Create issue" not in dashboard_html
-    assert "Open issue #123" in public_dashboard_html
-    assert "https://github.com/geobtaa/harvest-operations/issues/123" in public_dashboard_html
-    assert "Create issue" not in public_dashboard_html
-    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04a-01" in public_dashboard_html
-    assert "https://geomg.lib.umn.edu/admin/documents/harvest_ornl/edit" in public_dashboard_html
-    assert "https://geo.btaa.org/resources/04a-01" in public_dashboard_html
-    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04a-01" in public_retrospective_html
-    assert "https://geomg.lib.umn.edu/admin/documents/harvest_ornl/edit" in public_retrospective_html
-    assert public_view_html == public_dashboard_html
+    assert "Open issue #123" in todo_html
+    assert "Harvest record for ORNL LandScan Viewer" not in todo_html
+    assert "ORNL LandScan Viewer" in todo_html
+    assert "https://github.com/geobtaa/harvest-operations/issues/123" in todo_html
+    assert "Create Harvest task issue" not in todo_html
+    assert "https://geomg.lib.umn.edu/admin/documents/harvest_ornl/edit" in todo_html
+    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=04a-01" in retrospective_html
+    assert "https://geomg.lib.umn.edu/admin/documents/harvest_ornl/edit" in retrospective_html
+    assert todo_html == job.render_dashboard_view(report_type="todo")
+
+
+def test_retired_reports_are_not_available(tmp_path: Path) -> None:
+    pd.DataFrame(columns=["ID", "Title", "Code"]).to_csv(tmp_path / "empty.csv", index=False)
+    path = str(tmp_path / "empty.csv")
+    job = HarvestTaskDashboardJob({"harvest_records_csv": path, "websites_csv": path})
+
+    for report_type in ("full", "due", "records"):
+        with pytest.raises(ValueError, match="no report named"):
+            job.render_dashboard_view(report_type=report_type)
 
 
 def test_todo_issue_choices_are_hidden_when_a_template_issue_exists(
@@ -2164,8 +1778,11 @@ def test_todo_issue_choices_are_hidden_when_a_template_issue_exists(
         }
 
     monkeypatch.setattr(job, "_fetch_existing_issue_index", fake_fetch_existing_issue_index)
-    issue_html = job._render_issue_links(row, template_choices=True)
+    issue_links = job._issue_links(row)
 
-    assert "Open issue #456" in issue_html
-    assert "Create Harvest task issue" not in issue_html
-    assert "Create Review due issue" not in issue_html
+    assert issue_links == [
+        {
+            "label": "Open issue #456",
+            "url": "https://github.com/geobtaa/harvest-operations/issues/456",
+        }
+    ]

@@ -1,0 +1,55 @@
+{% extends "saved_page.html" %}
+{% from "record_macros.html" import record_links %}
+{% block intro %}{{ intro }}{% endblock %}
+{% block content %}
+{% for issue in new_issues %}
+<p class="page-links"><a class="record-button" href="{{ issue.url }}" target="_blank" rel="noreferrer">{{ issue.label }}</a></p>
+{% endfor %}
+{% if groups %}
+<nav class="institution-index" aria-label="Institutions">
+  {% for heading, members in [
+    ("BTAA universities", groups | selectattr("university") | list),
+    ("Other sources", groups | rejectattr("university") | list),
+  ] if members %}
+  <h2>{{ heading }}</h2>
+  <ul>
+    {% for group in members %}
+    <li><a href="#{{ group.id }}">{{ group.label }}</a> <span class="muted">({{ group.records | length }})</span></li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+</nav>
+{% endif %}
+<main class="card card--blue">
+  {% if groups %}
+  <table class="harvesters records records--list">
+    <thead><tr>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+    {% for group in groups %}
+    <tbody id="{{ group.id }}">
+      <tr><th colspan="{{ columns | length }}" scope="rowgroup">{{ group.label }} <span class="muted">({{ group.records | length }})</span></th></tr>
+      {% for record in group.records %}
+      <tr>
+        <td>
+          <strong>{{ record.name }}</strong>
+          {{ record_links(record.links) }}
+        </td>
+        {% for cell in record.cells %}
+        <td data-label="{{ columns[loop.index] }}">{{ cell }}</td>
+        {% endfor %}
+        {% if record.issues is not none %}
+        <td class="issue-links">
+          {% for issue in record.issues %}
+          <a href="{{ issue.url }}" target="_blank" rel="noreferrer">{{ issue.label }}</a>
+          {% endfor %}
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>There are no records to list.</p>
+  {% endif %}
+</main>
+{% endblock %}
