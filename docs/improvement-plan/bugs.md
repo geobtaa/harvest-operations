@@ -120,6 +120,10 @@ ArcGIS compares against the shared registry. With two people harvesting, the
 
 ## Smaller items
 
+- When a computer went to sleep during a Socrata harvest, every GeoJSON link it could
+  not reach was treated as bad and removed from the registry. *Reported and fixed
+  2026-12-28.* The same loss of connection while portals are being fetched can still
+  report their records as unpublished; that waits for the GBL Admin changes.
 - Socrata keywords lost their spaces the same way ArcGIS keywords did. *Fixed
   2026-12-28.*
 - A second harvest on the same day replaces that day's report, so its "new" and

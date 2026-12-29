@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import random
 import signal
+import subprocess
 import sys
 import tempfile
 import traceback
@@ -102,6 +103,20 @@ def finish_saving_before_stopping(harvester) -> None:
     harvester.write_outputs = write_outputs_without_stopping
 
 
+def keep_mac_awake() -> None:
+    """Stop a Mac from sleeping when idle until this harvest ends."""
+    if sys.platform != "darwin":
+        return
+    try:
+        subprocess.Popen(
+            ["caffeinate", "-i", "-w", str(os.getpid())],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError as exc:
+        print(f"Could not keep the computer awake: {exc}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run one harvest.")
     parser.add_argument("job_id", help="Name of a settings file in config/, such as ckan")
@@ -118,6 +133,7 @@ def main() -> int:
     # Exit normally when asked to stop, so temporary files are removed.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     os.chdir(ROOT)
+    keep_mac_awake()
     try:
         run_harvest(args.job_id, args.test_run, args.date_added_on_or_after)
     except Exception as exc:
