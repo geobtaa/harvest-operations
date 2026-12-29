@@ -73,7 +73,7 @@ def test_static_umedia_page_accepts_an_inclusive_date_added_cutoff() -> None:
     assert 'name="date_added_on_or_after"' in page_html
     assert 'type="date"' in page_html
     assert "date_added" in page_html
-    assert "/run-umedia-stream?" in page_html
+    assert "/jobs/umedia/stream?" in page_html
     assert "new URLSearchParams" in page_html
     assert "Upload deltas are" in page_html
 
@@ -83,13 +83,13 @@ def test_static_ckan_page_runs_stream_endpoint_from_browser() -> None:
 
     assert "/static/ckan.html" in FREQUENT_PAGES
     assert "CKAN Harvester" in page_html
-    assert "/run-ckan-stream" in page_html
+    assert "/jobs/ckan/stream" in page_html
 
 
 def test_static_socrata_page_shows_stream_progress_and_status() -> None:
     page_html = (ROOT / "static" / "socrata.html").read_text(encoding="utf-8")
 
-    assert "/run-socrata-stream" in page_html
+    assert "/jobs/socrata/stream" in page_html
     assert 'id="run-status"' in page_html
     assert 'id="run-button"' in page_html
     assert "Connecting to the Socrata harvest stream" in page_html
@@ -118,8 +118,7 @@ def test_static_pasda_metadata_page_runs_metadata_directory_stream_endpoint() ->
 
     assert "/static/pasda-metadata.html" in FREQUENT_PAGES
     assert "PASDA Metadata Directory Harvester" in page_html
-    assert "/run-pasda-stream" in page_html
-    assert "/run-pasda-portal-stream" not in page_html
+    assert "/jobs/pasda/stream" in page_html
     assert "This can take awhile to run" in page_html
     assert "terminal-style messages" in page_html
     assert "run-status" in page_html

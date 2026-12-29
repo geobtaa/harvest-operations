@@ -41,23 +41,28 @@
     const status = document.getElementById("status");
     const output = document.getElementById("stream-output");
     let eventSource;
+    let runFailed = false;
 
     runButton.addEventListener("click", async () => {
       runButton.disabled = true;
       status.textContent = "Checking standalone website links...";
       output.textContent = "";
+      runFailed = false;
 
       if (eventSource) eventSource.close();
-      eventSource = new EventSource("/run-standalone-websites-stream");
+      eventSource = new EventSource("/jobs/standalone-websites/stream");
 
       eventSource.onmessage = (event) => {
         if (event.data === "DONE") {
-          status.textContent = "Link check complete.";
+          status.textContent = runFailed
+            ? "Link check failed. Review the messages."
+            : "Link check complete.";
           runButton.disabled = false;
           eventSource.close();
           eventSource = null;
           return;
         }
+        runFailed = runFailed || event.data.startsWith("ERROR");
         output.textContent += `${event.data}\n`;
         output.scrollTop = output.scrollHeight;
       };

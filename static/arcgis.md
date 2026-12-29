@@ -180,9 +180,9 @@ last authoritative registry version before rerunning.
 
 ### The browser stream disconnects
 
-Check the server log and the dated output files before rerunning. A disconnected
-browser does not prove the server process stopped, and rerunning on the same day
-can overwrite same-named output files.
+Closing or losing the page stops the harvest, unless it has started saving files; then it
+finishes. Check the server log and the dated output files before rerunning, because
+rerunning on the same day can overwrite same-named output files.
 
 ## Technical pipeline
 

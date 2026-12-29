@@ -30,7 +30,7 @@
   <p>The harvester writes dated output files under <code>outputs/</code>:</p>
   <ul>
     <li><code>outputs/YYYY-MM-DD_socrata_primary.csv</code>: harvested dataset records plus updated harvest-record rows.</li>
-    <li><code>outputs/YYYY-MM-DD_socrata_distributions.csv</code>: distribution links derived from the primary output, with invalid GeoJSON links removed before writing.</li>
+    <li><code>outputs/YYYY-MM-DD_socrata_distributions.csv</code>: distribution links derived from the primary output, with invalid GeoJSON links removed before writing. If a link cannot be checked because the site or the internet connection is down, it is kept if it is already in the registry. A new link is left out, and the next harvest tries it again.</li>
     <li><code>reports/socrata/YYYY-MM-DD_socrata_report.csv</code>: per-harvest-record run status, record counts, and totals.</li>
   </ul>
   <p>When registry uploads are enabled, the harvester compares the current
@@ -41,6 +41,7 @@
     replaces the registries with the current active snapshot.</p>
 
   <h3>Run Socrata Harvester</h3>
+  <p>The harvest keeps a Mac from sleeping when idle, but keep the laptop lid open.</p>
   <button id="run-button" onclick="runHarvester()">Run Harvester</button>
   <p id="run-status" role="status">Ready.</p>
   <pre id="stream-output" aria-live="polite" style="border:1px solid #ccc; padding:1em; margin-top:1em; height:300px; overflow:auto;"></pre>
@@ -69,7 +70,7 @@
       runFailed = false;
       appendMessage(output, "Connecting to the Socrata harvest stream...");
 
-      activeEventSource = new EventSource("/run-socrata-stream");
+      activeEventSource = new EventSource("/jobs/socrata/stream");
 
       activeEventSource.onmessage = function (event) {
         if (event.data === "DONE") {

@@ -34,7 +34,7 @@ def test_every_address_the_pages_call_exists() -> None:
     assert len(called) > 30
     assert {address: page for address, page in called.items() if not exists(address)} == {}
 
-    jobs = {match[1] for a in called if (match := re.fullmatch(r"/jobs/([\w-]+)/run", a))}
+    jobs = {match[1] for a in called if (match := re.fullmatch(r"/jobs/([\w-]+)/(?:run|stream)", a))}
     jobs.discard("harvest-task-x")
     assert jobs
     for job in jobs:

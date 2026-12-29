@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 import csv
+from datetime import date
 import os
 from pathlib import Path
 import yaml
@@ -15,8 +16,11 @@ from harvesters.hdx import HdxHarvester
 from harvesters.chicago_luna import ChicagoLunaHarvester
 from harvesters.hyrax import HyraxHarvester
 from harvesters.oai_qdc import OaiQdcHarvester
+from harvesters.pgc import PgcHarvester
 from harvesters.standalone_websites import StandaloneWebsiteLinkChecker
+from harvesters.umedia import UmediaHarvester
 from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
+from routers.run_stream import stream_script
 
 
 HARVESTER_REGISTRY = {
@@ -31,8 +35,9 @@ HARVESTER_REGISTRY = {
     "hyrax": HyraxHarvester,
     "oai_qdc": OaiQdcHarvester,
     "standalone_websites": StandaloneWebsiteLinkChecker,
+    "umedia": UmediaHarvester,
+    "pgc": PgcHarvester,
     "task_dashboard": HarvestTaskDashboardJob,
-
 }
 
 
@@ -195,6 +200,36 @@ async def run_job(job_id: str, request: Request):
     results = harvester.harvest_pipeline()
 
     return {"status": "completed", **results}
+
+
+@router.get("/jobs/{job_id}/stream")
+async def stream_job(
+    job_id: str,
+    test_run: bool = Query(default=False, description="ArcGIS only."),
+    date_added_on_or_after: date | None = Query(
+        default=None, description="uMedia only, and required for it."
+    ),
+):
+    """
+    Run a harvest in the background and stream its messages to the page.
+    """
+    harvester_type = load_job_config(job_id).get("type")
+    if harvester_type not in HARVESTER_REGISTRY:
+        raise HTTPException(status_code=400, detail=f"'{job_id}' is not a harvest job.")
+    if test_run and harvester_type != "arcgis":
+        raise HTTPException(status_code=400, detail="Only ArcGIS has a test run.")
+    if (date_added_on_or_after is not None) != (harvester_type == "umedia"):
+        raise HTTPException(
+            status_code=400,
+            detail="date_added_on_or_after is required for uMedia and not used elsewhere.",
+        )
+
+    options = []
+    if test_run:
+        options.append("--test-run")
+    if date_added_on_or_after:
+        options.append(f"--date-added-on-or-after={date_added_on_or_after}")
+    return stream_script(job_id, "scripts/run_harvest.py", job_id, *options)
 
 
 @router.get("/jobs/harvest-task-dashboard/view", response_class=HTMLResponse)

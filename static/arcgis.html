@@ -138,8 +138,8 @@
       const button = document.getElementById("run-button");
       const testRunEnabled = document.getElementById("test-run-toggle").checked;
       const streamUrl = testRunEnabled
-        ? "/run-arcgis-stream?test_run=true"
-        : "/run-arcgis-stream";
+        ? "/jobs/arcgis/stream?test_run=true"
+        : "/jobs/arcgis/stream";
 
       output.textContent = "";
       status.textContent = testRunEnabled

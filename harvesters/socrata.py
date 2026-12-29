@@ -18,7 +18,10 @@ from utils.harvester_helpers import (
     match_metadata_defaults,
     required_config_path,
 )
-from utils.registry_uploads import build_uploads_from_registry
+from utils.registry_uploads import (
+    build_uploads_from_registry,
+    load_distribution_registry,
+)
 from utils.resource_type_match import match_resource_type
 from utils.temporal_fields import infer_temporal_coverage_from_title, create_date_range
 
@@ -207,7 +210,10 @@ class SocrataHarvester(BaseHarvester):
     def write_outputs(self, primary_df, distributions_df=None):
         if distributions_df is None:
             distributions_df = generate_secondary_table(primary_df.copy(), self.distribution_types)
-        distributions_df = filter_valid_socrata_geojson_distributions(distributions_df)
+        print("[Socrata] Checking GeoJSON links. This can take several minutes.")
+        distributions_df = filter_valid_socrata_geojson_distributions(
+            distributions_df, self.config["distributions_registry_csv"]
+        )
         results = super().write_outputs(primary_df, distributions_df)
         results["report_csv"] = write_harvest_report(
             self._harvest_report_rows,
@@ -511,43 +517,104 @@ def socrata_derive_geojson(df):
     return df
 
 
-def filter_valid_socrata_geojson_distributions(distributions_df: pd.DataFrame) -> pd.DataFrame:
+# Seconds to wait before checking again any links that could not be reached.
+GEOJSON_RETRY_WAITS = (30, 60, 120)
+
+
+def filter_valid_socrata_geojson_distributions(
+    distributions_df: pd.DataFrame, registry_path: str | Path | None = None
+) -> pd.DataFrame:
+    """
+    Drop GeoJSON links that do not work. A link that could not be checked, for example
+    because the internet connection was lost, is kept if it is already in the registry.
+    """
     if distributions_df is None or distributions_df.empty:
         return distributions_df
     if "reference_type" not in distributions_df.columns or "distribution_url" not in distributions_df.columns:
         return distributions_df
 
-    keep_rows = []
-    dropped_count = 0
-    for _, row in distributions_df.iterrows():
-        if row.get("reference_type") != "geo_json":
-            keep_rows.append(row)
-            continue
+    is_geojson = distributions_df["reference_type"].eq("geo_json")
+    urls = distributions_df["distribution_url"].fillna("").astype(str).str.strip()
+    results = socrata_check_geojson_links(urls[is_geojson & urls.ne("")].unique())
 
-        url = row.get("distribution_url")
-        if isinstance(url, str) and url.strip() and socrata_check_geojson(url.strip()):
-            keep_rows.append(row)
+    known_links = set()
+    if registry_path:
+        registry_df = load_distribution_registry(Path(registry_path))
+        registry_df = registry_df[registry_df["reference_type"].eq("geo_json")]
+        known_links = set(
+            zip(registry_df["friendlier_id"], registry_df["distribution_url"])
+        )
+
+    keep, kept_unchecked, left_out = [], [], []
+    dropped_count = 0
+    for record_id, geojson, url in zip(
+        distributions_df["friendlier_id"], is_geojson, urls
+    ):
+        result = results.get(url, False)
+        if not geojson or result:
+            keep.append(True)
+        elif result is None and (str(record_id).strip(), url) in known_links:
+            keep.append(True)
+            kept_unchecked.append(url)
+        elif result is None:
+            keep.append(False)
+            left_out.append(url)
         else:
+            keep.append(False)
             dropped_count += 1
 
     if dropped_count:
         print(f"[Socrata] Dropped {dropped_count} invalid GeoJSON distribution rows.")
+    if kept_unchecked:
+        print(
+            f"[Socrata] WARNING: Could not check {len(kept_unchecked)} GeoJSON link(s) "
+            "that are already in the registry. They were kept:"
+        )
+        print("\n".join(f"[Socrata]   {url}" for url in kept_unchecked))
+    if left_out:
+        print(
+            f"[Socrata] WARNING: Could not check {len(left_out)} new GeoJSON link(s). "
+            "They were left out, and the next harvest will try them again:"
+        )
+        print("\n".join(f"[Socrata]   {url}" for url in left_out))
 
-    return pd.DataFrame(keep_rows, columns=distributions_df.columns).reset_index(drop=True)
+    return distributions_df[keep].reset_index(drop=True)
 
 
-def socrata_check_geojson(url, max_bytes=10_000_000, timeout=15, retries=2):
+def socrata_check_geojson_links(urls) -> dict[str, bool | None]:
+    """Check every link, then wait and retry the ones that could not be reached."""
+    results = {url: socrata_check_geojson(url) for url in urls}
+    for wait in GEOJSON_RETRY_WAITS:
+        unchecked = [url for url, result in results.items() if result is None]
+        if not unchecked:
+            break
+        print(
+            f"[Socrata] Could not reach {len(unchecked)} GeoJSON link(s). "
+            f"Trying again in {wait} seconds."
+        )
+        time.sleep(wait)
+        results.update({url: socrata_check_geojson(url) for url in unchecked})
+    return results
+
+
+def socrata_check_geojson(url, max_bytes=10_000_000, timeout=15) -> bool | None:
     """
-    Returns True if the URL points to a valid GeoJSON FeatureCollection with at
-    least one non-null geometry. Otherwise returns False.
+    Return True if the URL is a GeoJSON FeatureCollection with at least one non-null
+    geometry, and False if the site answered but the file is missing or unusable.
+    Return None if the site could not be reached, so the link may still be good.
     """
-    for attempt in range(retries + 1):
-        try:
-            resp = requests.get(url, stream=True, timeout=timeout)
-            resp.raise_for_status()
+    try:
+        with requests.get(url, stream=True, timeout=timeout) as resp:
+            status = resp.status_code
+            if status >= 500 or status in (408, 429):
+                print(f"[Socrata] The site could not answer (status {status}): {url}")
+                return None
+            if status >= 400:
+                print(f"[Socrata] GeoJSON is not available (status {status}): {url}")
+                return False
 
             size = int(resp.headers.get("Content-Length", 0))
-            if size and size > max_bytes:
+            if size > max_bytes:
                 print(f"[Socrata] Skipping GeoJSON larger than {max_bytes} bytes: {url}")
                 return False
 
@@ -557,25 +624,25 @@ def socrata_check_geojson(url, max_bytes=10_000_000, timeout=15, retries=2):
                 if len(content) > max_bytes:
                     print(f"[Socrata] Skipping GeoJSON larger than {max_bytes} bytes while downloading: {url}")
                     return False
+        data = json.loads(content.decode("utf-8"))
+    except ValueError as exc:
+        print(f"[Socrata] GeoJSON cannot be read {url}: {exc}")
+        return False
+    except (requests.RequestException, OSError) as exc:
+        print(f"[Socrata] Could not reach GeoJSON {url}: {type(exc).__name__}")
+        return None
 
-            data = json.loads(content.decode("utf-8"))
-            if data.get("type") != "FeatureCollection":
-                print(f"[Socrata] GeoJSON is not a FeatureCollection: {url}")
-                return False
+    if not isinstance(data, dict) or data.get("type") != "FeatureCollection":
+        print(f"[Socrata] GeoJSON is not a FeatureCollection: {url}")
+        return False
 
-            features = data.get("features", [])
-            if not features:
-                print(f"[Socrata] GeoJSON has no features: {url}")
-                return False
+    features = data.get("features") or []
+    if not features:
+        print(f"[Socrata] GeoJSON has no features: {url}")
+        return False
 
-            if not any(feature.get("geometry") for feature in features if isinstance(feature, dict)):
-                print(f"[Socrata] GeoJSON has only null geometries: {url}")
-                return False
+    if not any(feature.get("geometry") for feature in features if isinstance(feature, dict)):
+        print(f"[Socrata] GeoJSON has only null geometries: {url}")
+        return False
 
-            return True
-        except Exception as exc:
-            if attempt >= retries:
-                print(f"[Socrata] Error checking GeoJSON {url}: {exc}")
-                return False
-
-    return False
+    return True

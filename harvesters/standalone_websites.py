@@ -8,6 +8,7 @@ import pandas as pd
 import requests
 
 from harvesters.base import BaseHarvester
+from utils.harvest_progress import print_results
 
 
 class StandaloneWebsiteLinkChecker(BaseHarvester):
@@ -139,7 +140,13 @@ class StandaloneWebsiteLinkChecker(BaseHarvester):
         flattened = self.flatten(parsed)
         link_check_df = self.build_dataframe(flattened)
         results = self.write_outputs(link_check_df)
-        print(f"[Standalone websites] Link check complete: {results}")
+        print_results(results)
+        print(
+            "[Standalone websites] Link check complete: "
+            f"{results['active_count']} active, "
+            f"{results['inactive_count']} inactive, "
+            f"{results['skipped_count']} skipped."
+        )
         return results
 
 

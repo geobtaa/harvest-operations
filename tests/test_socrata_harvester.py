@@ -1,13 +1,17 @@
 from pathlib import Path
 from datetime import date
+import io
 import time
 from unittest.mock import patch
 
 import pandas as pd
+import pytest
+import requests
 
 from harvesters.socrata import SocrataHarvester
 from harvesters.socrata import (
     filter_valid_socrata_geojson_distributions,
+    socrata_check_geojson,
     keep_socrata_harvest_records_in_primary_upload,
     socrata_map_resource_fields,
 )
@@ -479,3 +483,85 @@ def test_socrata_primary_upload_filter_keeps_only_harvest_records(tmp_path: Path
 def test_socrata_keywords_keep_spaces() -> None:
     fields = socrata_map_resource_fields(pd.Series([{"keyword": ["gis", "inland waters"]}]))
     assert fields.loc[0, "Keyword"] == "gis|inland waters"
+
+
+def geojson_response(status=200, body=b""):
+    response = requests.Response()
+    response.status_code = status
+    response.raw = io.BytesIO(body)
+    return response
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (geojson_response(body=b'{"type":"FeatureCollection","features":[{"geometry":{}}]}'), False),
+        (
+            geojson_response(
+                body=b'{"type":"FeatureCollection","features":[{"geometry":{"type":"Point"}}]}'
+            ),
+            True,
+        ),
+        (geojson_response(body=b"<html>"), False),
+        (geojson_response(body=b"[]"), False),
+        (geojson_response(404), False),
+        (geojson_response(503), None),
+        (geojson_response(429), None),
+        (requests.ConnectionError("offline"), None),
+        (requests.Timeout("slow"), None),
+    ],
+)
+def test_geojson_check_tells_bad_links_from_unreachable_ones(answer, expected) -> None:
+    with patch("harvesters.socrata.requests.get", side_effect=[answer]):
+        assert socrata_check_geojson("https://example.org/a.geojson") is expected
+
+
+def geojson_rows(*names: str) -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            {
+                "friendlier_id": name,
+                "reference_type": "geo_json",
+                "distribution_url": f"https://example.org/{name}.geojson",
+                "label": "",
+            }
+            for name in names
+        ]
+    )
+
+
+def test_unreachable_geojson_links_are_kept_only_if_in_the_registry(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    registry = tmp_path / "registry.csv"
+    geojson_rows("known", "broken").to_csv(registry, index=False)
+    waits = []
+    monkeypatch.setattr("harvesters.socrata.time.sleep", waits.append)
+
+    with patch(
+        "harvesters.socrata.socrata_check_geojson",
+        side_effect=lambda url: False if "broken" in url else None,
+    ):
+        kept = filter_valid_socrata_geojson_distributions(
+            geojson_rows("known", "broken", "new"), registry
+        )
+
+    assert kept["friendlier_id"].tolist() == ["known"]
+    assert waits == [30, 60, 120]
+    printed = capsys.readouterr().out
+    assert "1 GeoJSON link(s) that are already in the registry" in printed
+    assert "1 new GeoJSON link(s)" in printed
+    assert "https://example.org/new.geojson" in printed
+
+
+def test_geojson_links_recover_after_a_short_interruption(monkeypatch) -> None:
+    monkeypatch.setattr("harvesters.socrata.time.sleep", lambda _: None)
+    answers = {"https://example.org/a.geojson": iter([None, None, True])}
+
+    with patch(
+        "harvesters.socrata.socrata_check_geojson",
+        side_effect=lambda url: next(answers[url]),
+    ):
+        kept = filter_valid_socrata_geojson_distributions(geojson_rows("a"))
+
+    assert kept["friendlier_id"].tolist() == ["a"]

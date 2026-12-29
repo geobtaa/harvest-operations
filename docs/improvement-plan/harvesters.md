@@ -12,8 +12,8 @@ functions belong in `utils/` or at the end of the file.
 | ArcGIS | Yes | Done: uses the shared upload and report code |
 | CKAN | Yes | Done: uses the shared report code |
 | Socrata | Yes | Done: uses the shared report code |
-| uMedia | Yes | Add to the harvester list |
-| PGC | Yes | Add to the harvester list; add a page |
+| uMedia | Yes | Done: added to the harvester list |
+| PGC | Yes | In the harvester list; add a page |
 | OGM Wisconsin | Mostly | Default values are set in the wrong step |
 | PASDA | Partly | Most template steps are empty; the work happens in `write_outputs` |
 | Standalone websites | Partly | A link checker, not a harvester; document it as an exception |
@@ -40,6 +40,10 @@ ISGS and PASDA Portal are not listed because they are being
   report code. Combine them in a new `utils/harvest_reports.py`.
 
 ### 2. Use one path to run a harvest
+
+**Status:** Done on 2026-12-28 for the seven harvests that had copies in `main.py`. They
+now use `/jobs/{job_id}/stream`, which runs `scripts/run_harvest.py`. Small samples from
+real portals gave identical files through the old and new routes.
 
 `main.py` repeats the pipeline steps for each harvester instead of calling
 `harvest_pipeline()`. A change to the pipeline has to be made in every copy.
