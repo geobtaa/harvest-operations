@@ -68,6 +68,7 @@
       white-space: pre-wrap;
     }
   </style>
+  <link rel="stylesheet" href="/static/portal-review.css" />
 </head>
 <body>
   <main>
@@ -103,8 +104,11 @@
         <li>A dated run report in <code>reports/arcgis/</code>.</li>
         <li>Upload deltas in <code>outputs/to_upload/</code>.</li>
         <li>Updated primary and distribution snapshots in <code>registry/</code>.</li>
+        <li>Records from hubs that could not be reached stay published. See Portals needing review below.</li>
       </ul>
     </section>
+
+    <section id="portal-review" data-source="arcgis"></section>
 
     <section class="card">
       <h2>Run the harvester</h2>
@@ -160,6 +164,7 @@
           } else {
             status.textContent = "ArcGIS harvest completed. Verify all outputs before upload.";
             appendMessage(output, "Stream complete.");
+            window.loadPortalReview();
           }
           return;
         }
@@ -181,5 +186,6 @@
       };
     }
   </script>
+  <script src="/static/portal-review.js"></script>
 </body>
 </html>

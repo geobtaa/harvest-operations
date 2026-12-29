@@ -3277,8 +3277,9 @@ class HarvestTaskDashboardJob:
             if self._is_harvest_report_error(row)
             else "run-pill--success" if run_status.lower() == "success" else "run-pill--unknown"
         )
+        run_label = "Not reached" if self._is_harvest_report_error(row) else run_status
         parts = [
-            f'<span class="run-pill {pill_class}">{escape(run_status)}</span>',
+            f'<span class="run-pill {pill_class}">{escape(run_label)}</span>',
         ]
         if run_message and self._is_harvest_report_error(row):
             parts.append(f'<div class="detail-meta">{escape(run_message)}</div>')

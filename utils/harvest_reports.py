@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from utils.harvester_helpers import first_non_empty
+from utils.portal_review import PortalHoldPlan
 from utils.registry_uploads import (
     active_registry_rows,
     item_rows_for_registry,
@@ -22,6 +23,9 @@ REPORT_FIELDS = [
     "Total Records Found",
     "New Records",
     "Unpublished Records",
+    "Records Held",
+    "Hold Reason",
+    "Endpoint URL",
 ]
 
 
@@ -31,7 +35,7 @@ def build_harvest_report_run_row(
     message: str,
     total_found: int,
 ) -> dict:
-    """Capture one portal's outcome: success or error."""
+    """Capture one portal's outcome: success, error (not reached), or retired."""
     return {
         "Code": first_non_empty(harvest_record.get("Code", ""), harvest_record.get("ID", "")),
         "Title": harvest_record.get("Title", ""),
@@ -39,6 +43,7 @@ def build_harvest_report_run_row(
         "Harvest Run": status,
         "Harvest Message": message,
         "Total Records Found": total_found,
+        "Endpoint URL": harvest_record.get("Endpoint URL", ""),
     }
 
 
@@ -49,6 +54,7 @@ def write_harvest_report(
     configured_report_csv: str,
     *,
     source_label: str,
+    hold_plan: PortalHoldPlan | None = None,
 ) -> str:
     """Compare the harvest with the shared registry and write its report."""
     configured_path = Path(configured_report_csv)
@@ -62,6 +68,7 @@ def write_harvest_report(
         report_rows,
         Path(current_primary_csv),
         Path(primary_registry_csv),
+        hold_plan,
     )
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_df.to_csv(report_path, index=False, encoding="utf-8")
@@ -73,8 +80,11 @@ def build_harvest_report_dataframe(
     report_rows: list[dict],
     current_primary_path: Path,
     primary_registry_path: Path,
+    hold_plan: PortalHoldPlan | None = None,
 ) -> pd.DataFrame:
-    """Combine portal outcomes with new and unpublished record counts."""
+    """Combine portal outcomes with new, unpublished, and held record counts."""
+    holds = hold_plan.holds if hold_plan else {}
+    held_ids = hold_plan.held_ids if hold_plan else set()
     current = report_item_codes(
         pd.read_csv(current_primary_path, dtype=str, keep_default_na=False)
         if current_primary_path.exists()
@@ -86,26 +96,40 @@ def build_harvest_report_dataframe(
         else pd.DataFrame()
     )
     new_counts = current[~current.index.isin(previous.index)].value_counts()
-    unpublished_counts = previous[~previous.index.isin(current.index)].value_counts()
+    unpublished_counts = previous[
+        ~previous.index.isin(current.index) & ~previous.index.isin(held_ids)
+    ].value_counts()
 
     rows = []
-    for report_row in report_rows:
+    for report_row in [*report_rows, *(hold_plan.unlisted_rows if hold_plan else [])]:
         code = str(report_row.get("Code", "")).strip()
+        hold = holds.get(code, {})
         rows.append(
             {
                 **report_row,
                 "Total Records Found": int(report_row.get("Total Records Found", 0)),
                 "New Records": int(new_counts.get(code, 0)),
                 "Unpublished Records": int(unpublished_counts.get(code, 0)),
+                "Records Held": len(hold.get("ids", ())),
+                "Hold Reason": hold.get("reason", ""),
             }
         )
     report_df = pd.DataFrame(rows, columns=REPORT_FIELDS)
 
     statuses = report_df["Harvest Run"].value_counts()
     tally = f"success: {statuses.get('success', 0)}; error: {statuses.get('error', 0)}"
+    if statuses.get("retired", 0):
+        tally += f"; retired: {statuses['retired']}"
+    if statuses.get("not listed", 0):
+        tally += f"; not listed: {statuses['not listed']}"
     total_row = {name: "" for name in REPORT_FIELDS}
     total_row.update({"Code": "TOTAL", "Harvest Run": tally})
-    for name in ("Total Records Found", "New Records", "Unpublished Records"):
+    for name in (
+        "Total Records Found",
+        "New Records",
+        "Unpublished Records",
+        "Records Held",
+    ):
         total_row[name] = int(report_df[name].sum())
     return pd.concat([report_df, pd.DataFrame([total_row])], ignore_index=True)
 

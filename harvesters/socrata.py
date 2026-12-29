@@ -18,6 +18,13 @@ from utils.harvester_helpers import (
     match_metadata_defaults,
     required_config_path,
 )
+from utils.portal_review import (
+    apply_moved_endpoints,
+    is_retired_portal,
+    load_portal_decisions,
+    plan_portal_holds,
+    reached_harvest_records,
+)
 from utils.registry_uploads import build_uploads_from_registry
 from utils.resource_type_match import match_resource_type
 from utils.temporal_fields import infer_temporal_coverage_from_title, create_date_range
@@ -41,6 +48,10 @@ class SocrataHarvester(BaseHarvester):
         self.report_output_path = required_config_path(self.config, "output_report_csv", "Socrata")
         self._hub_metadata_lookup = None
         self._harvest_report_rows = []
+        self._portal_decisions = load_portal_decisions(
+            self.config.get("portal_decisions_csv", ""), "socrata"
+        )
+        self._hold_plan = None
 
     def load_reference_data(self):
         super().load_reference_data()
@@ -56,7 +67,18 @@ class SocrataHarvester(BaseHarvester):
 
         with open(self.workflow_input_path, newline='', encoding='utf-8-sig') as f:
             reader = csv.DictReader(f)
-            for harvest_record in reader:
+            for harvest_record in apply_moved_endpoints(list(reader), self._portal_decisions):
+                if is_retired_portal(harvest_record, self._portal_decisions):
+                    message = (
+                        f"[Socrata] Skipped {harvest_record.get('Title', '')}: marked as retired. "
+                        "Its records will be unpublished."
+                    )
+                    self._harvest_report_rows.append(
+                        build_harvest_report_run_row(harvest_record, "retired", message, 0)
+                    )
+                    yield message
+                    continue
+
                 hub_defaults = match_metadata_defaults(harvest_record, self._hub_metadata_lookup)
                 website_id = first_non_empty(
                     hub_defaults.get("ID", ""),
@@ -185,7 +207,11 @@ class SocrataHarvester(BaseHarvester):
             axis=1,
         )
 
-        harvest_record_df = build_updated_harvest_record_rows(self.workflow_input_path, today)
+        harvest_record_df = reached_harvest_records(
+            build_updated_harvest_record_rows(self.workflow_input_path, today),
+            self._harvest_report_rows,
+            self._portal_decisions,
+        )
         if not harvest_record_df.empty:
             df = pd.concat([df, harvest_record_df], ignore_index=True)
 
@@ -209,12 +235,21 @@ class SocrataHarvester(BaseHarvester):
             distributions_df = generate_secondary_table(primary_df.copy(), self.distribution_types)
         distributions_df = filter_valid_socrata_geojson_distributions(distributions_df)
         results = super().write_outputs(primary_df, distributions_df)
+        self._hold_plan = plan_portal_holds(
+            self._harvest_report_rows,
+            results["primary_csv"],
+            self.config["primary_registry_csv"],
+            self._portal_decisions,
+            self.config.get("portal_decisions_csv", ""),
+            check_unlisted=bool(self.config.get("build_uploads")),
+        )
         results["report_csv"] = write_harvest_report(
             self._harvest_report_rows,
             results["primary_csv"],
             self.config["primary_registry_csv"],
             self.report_output_path,
             source_label="Socrata",
+            hold_plan=self._hold_plan,
         )
         return results
 
@@ -226,6 +261,7 @@ class SocrataHarvester(BaseHarvester):
                 source_label="Socrata",
                 default_source="socrata",
                 retired_resource_class="Web services",
+                hold_plan=self._hold_plan,
             )
 
         upload_summary = super().build_uploads(results)

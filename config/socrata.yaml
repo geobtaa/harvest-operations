@@ -9,3 +9,4 @@ build_uploads: true
 use_registry: true
 primary_registry_csv: registry/socrata_primary_registry.csv
 distributions_registry_csv: registry/socrata_distributions_registry.csv
+portal_decisions_csv: registry/portal_decisions.csv
