@@ -225,7 +225,8 @@ Use `jobs/stpaul-2026.yaml` as the first working example. A job defines:
 - allowed vector resource types (`Polygon data`, `Line data`, and/or
   `Point data`);
 - fields that must be populated at the manual-review checkpoint;
-- one unique ArcGIS item/sublayer ID and filename per selected record;
+- the filename prefix and download year, entered once under `file_naming`;
+- one unique ArcGIS item/sublayer ID and `filename_theme` per selected record;
 - an optional source-specific `basic_theme` used in curated titles and
   descriptions (falling back to the DCAT title when omitted); and
 - an optional four-digit `temporal_year` for records whose source title does
@@ -235,8 +236,8 @@ Use `jobs/stpaul-2026.yaml` as the first working example. A job defines:
 - an optional PMTiles field-selection configuration.
 
 The records list must not be empty. Record IDs and filenames must be unique.
-Filenames may be supplied with or without `.gpkg` and cannot contain directory
-paths. Numeric-looking codes containing underscores must be quoted in YAML
+Each filename is assembled as `<city_abbreviation>_<filename_theme>_<download_year>`.
+A record can give a full `filename` instead, as older jobs do. Numeric-looking codes containing underscores must be quoted in YAML
 (for example, `code: "27_58000"`) so the YAML parser does not treat them as
 numbers.
 
@@ -249,7 +250,7 @@ catalog, add a `source` mapping to that record:
 
 ```yaml
 - id: "<service-item-id>_<layer-number>"
-  filename: "<prefix>_<basic-theme>_<yyyy>"
+  filename_theme: "<filename-theme>"
   basic_theme: "<basic-theme>"
   temporal_year: "YYYY"
   source:
@@ -273,7 +274,7 @@ For a layer inside an ArcGIS GeoPackage item, use its exact internal name:
 
 ```yaml
 - id: "21881eeccd734bdc9a20624bdeabc4b3:Zoning"
-  filename: "clv_zoning_2026"
+  filename_theme: zoning
   basic_theme: Zoning
   temporal_year: "2026"
   source:
@@ -320,7 +321,8 @@ In particular, verify:
 - the preferred CRS is available to GDAL/PROJ and has the correct public URI;
 - `code` is quoted, especially when it contains underscores or hyphens;
 - `basic_theme` contains the topic only, without place or date;
-- filenames are final, unique, and omit the `.gpkg` extension; and
+- `file_naming` holds the right prefix and year, and each `filename_theme` is unique;
+  and
 - the manual-review required fields are appropriate for the batch.
 
 Validate the completed job before contacting the source:
@@ -525,10 +527,10 @@ Start the FastAPI harvest dashboard from the repository root:
 ./start-fastapi.command
 ```
 
-Open `http://localhost:8000/`, then choose **ArcGIS Curation Pipeline** under
-**Other Harvesters**. The page discovers runnable YAML files in
-`curation/jobs/`; it deliberately omits
-`arcgis_curation_pipeline_template.yaml`.
+Open `http://localhost:8000/`, then choose ArcGIS, CKAN, or Socrata under
+**Data curation pipelines**. All three use the same page, and links at the top
+switch between them. The page lists the YAML jobs in `curation/jobs/` for ArcGIS,
+or in its `ckan/` or `socrata/` folder. It leaves out the templates.
 
 From the browser page you can:
 
@@ -539,19 +541,17 @@ From the browser page you can:
 - harvest metadata;
 - explicitly confirm the manual CSV review checkpoint;
 - run `download`, `enrich`, `dictionaries`, `embed`, `thumbnails`,
-  `derivatives`, and `zip` separately; or
-- run all seven post-review stages with **Run all postprocess tasks**; and
-- select **Save Run Record** to create a Git-friendly provenance snapshot after
-  Postprocess completes.
+  `derivatives`, and `zip` separately; and
+- select **Save run record** to create a Git-friendly provenance snapshot after
+  the last step.
 
 The live log is streamed to the browser. The dashboard launches each task in
 the `curation` uv project so it uses the same geospatial dependencies as the
 command-line workflow. The metadata CSV still needs to be opened and edited in
 an external editor before confirming review in the browser.
 
-The browser editor leaves `arcgis_curation_pipeline_template.yaml` read-only.
-Creating a job replaces its `<job-id>` placeholders and writes a new
-`curation/jobs/<job-id>.yaml`. Saves check YAML syntax and require `job.id` to
+The browser editor leaves the templates read-only. Creating a job replaces the
+`<job-id>` placeholders and writes a new `<job-id>.yaml` in that source's folder. Saves check YAML syntax and require `job.id` to
 match the filename. They also use a content checksum to prevent overwriting a
 file that changed in another editor after it was loaded. Saving a partially
 filled template is allowed; run **Validate** when it is complete to check all
@@ -579,8 +579,8 @@ uv run --project curation python curation/scripts/ckan_curation_pipeline.py \
   curation/jobs/ckan/ann-arbor-ckan-2026.yaml postprocess
 ```
 
-The dashboard exposes the same stages at **CKAN Curation Pipeline** under
-**Other Harvesters**. Runnable jobs are read from `curation/jobs/ckan/`; the
+The dashboard offers the same stages when CKAN is chosen under **Data curation
+pipelines**. Runnable jobs are read from `curation/jobs/ckan/`; the
 canonical template is available to the browser job editor but excluded from
 the run list.
 

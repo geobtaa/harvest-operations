@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ source.label }} Data Curation</title>
+  <link rel="stylesheet" href="/static/curation.css" />
+</head>
+<body data-source="{{ source_id }}">
+  <main>
+    <header class="page-header">
+      <h1>Data Curation</h1>
+      <a class="back-link" href="/">&larr; Dashboard</a>
+    </header>
+    <nav class="source-tabs" aria-label="Source">
+      {% for id, other in sources.items() %}
+      <a href="/curation/{{ id }}"{% if id == source_id %} aria-current="page"{% endif %}>{{ other.label }}</a>
+      {% endfor %}
+    </nav>
+
+    <details id="config-panel" class="panel config-panel" data-dirty="false">
+      <summary>
+        <div class="config-summary-title">
+          <div>
+            <h2 id="yaml-heading">Job Config</h2>
+          </div>
+          <span id="config-file-label" class="file-badge">No job selected</span>
+          <span id="pipeline-readiness" class="pipeline-readiness" data-ready="false">Validate job settings to unlock</span>
+        </div>
+        <span class="config-toggle">
+          <span class="when-closed">Open config +</span>
+          <span class="when-open">Close config −</span>
+        </span>
+      </summary>
+      <div class="config-content" aria-labelledby="yaml-heading">
+        <div class="job-selection">
+          <label for="job-select">
+            Curation job
+            <select id="job-select" data-config-control onchange="changeSelectedJob()" disabled>
+              <option>Loading jobs...</option>
+            </select>
+          </label>
+        </div>
+        <p class="config-help">Edit the selected job directly, or create a fresh configuration from the standard template. Validate the job before starting the pipeline.</p>
+        <div class="new-job">
+          <div class="job-controls">
+            <label for="new-job-id">
+              New job ID
+              <input id="new-job-id" type="text" placeholder="{{ source.example_job_id }}" autocomplete="off" />
+            </label>
+            <button type="button" data-config-control onclick="createJob()">Create from template</button>
+          </div>
+        </div>
+        <div class="editor-actions">
+          <button class="primary" type="button" data-config-control onclick="saveYaml()">Save configuration</button>
+          <button type="button" data-config-control onclick="reloadYaml()">Discard changes</button>
+          <span id="editor-status" data-state="idle">Loading configuration...</span>
+          <span class="editor-hint">Tip: press Ctrl/⌘ + S to save</span>
+        </div>
+        <textarea id="yaml-editor" data-config-control aria-label="Curation job YAML" spellcheck="false" oninput="markYamlDirty()" disabled></textarea>
+        <section class="validation-gate" data-stage-card="validate" data-status="pending" aria-labelledby="validation-heading">
+          <div class="validation-copy">
+            <h3 id="validation-heading">Validate before starting</h3>
+            <p>This required check confirms that the saved job settings are ready for the pipeline. Any configuration change requires validation again.</p>
+            <span class="stage-status" data-stage-status="validate">Required before Step 1</span>
+          </div>
+          <button class="primary" type="button" data-config-control data-validation-button onclick="runStage('validate')">Validate job</button>
+        </section>
+      </div>
+    </details>
+
+    <div id="pipeline-tasks" class="pipeline-flow" data-locked="true">
+      <div class="workflow" role="list" aria-label="{{ source.label }} curation steps">
+        <section class="workflow-step" role="listitem" data-stage-card="metadata" data-status="pending">
+          <span class="step-number" aria-label="Step 1">1</span>
+          <div class="step-detail">
+            <h3>Harvest metadata</h3>
+            <p>{{ source.steps.metadata }}</p>
+          </div>
+          <div class="step-action">
+            <button class="run-button" type="button" data-stage-button data-pipeline-button aria-label="Run: Harvest Metadata" onclick="runStage('metadata')" disabled><span class="play-icon" aria-hidden="true">▶</span></button>
+          </div>
+        </section>
+
+        <section class="workflow-step" role="listitem" data-stage-card="review" data-status="pending">
+          <span class="step-number" aria-label="Step 2">2</span>
+          <div class="step-detail">
+            <h3>Review metadata</h3>
+            <p>Review and save metadata.csv, then confirm it before continuing. Confirm again after any later edits.</p>
+          </div>
+          <div class="step-action">
+            <button class="run-button" type="button" data-stage-button data-pipeline-button aria-label="Run: Confirm manual review" onclick="confirmReview()" disabled><span class="play-icon" aria-hidden="true">▶</span></button>
+          </div>
+        </section>
+
+        <section class="workflow-step" role="listitem" data-stage-card="download" data-status="pending">
+          <span class="step-number" aria-label="Step 3">3</span>
+          <div class="step-detail">
+            <h3>Download GeoPackages</h3>
+            <p>{{ source.steps.download }}</p>
+          </div>
+          <div class="step-action">
+            <button class="run-button" type="button" data-stage-button data-pipeline-button aria-label="Run: Download GeoPackages" onclick="runStage('download')" disabled><span class="play-icon" aria-hidden="true">▶</span></button>
+          </div>
+        </section>
+
+        <section class="workflow-step" role="listitem" data-stage-card="enrich" data-status="pending">
+          <span class="step-number" aria-label="Step 4">4</span>
+          <div class="step-detail">
+            <h3>Extract technical metadata</h3>
+            <p>{{ source.steps.enrich }}</p>
+          </div>
+          <div class="step-action">
+            <button class="run-button" type="button" data-stage-button data-pipeline-button aria-label="Run: Enrich Metadata" onclick="runStage('enrich')" disabled><span class="play-icon" aria-hidden="true">▶</span></button>
+          </div>
+        </section>
+
+        <section class="workflow-step" role="listitem" data-stage-card="dictionaries" data-status="pending">
+          <span class="step-number" aria-label="Step 5">5</span>
+          <div class="step-detail">
+            <h3>Create data dictionaries</h3>
+            <p>{{ source.steps.dictionaries }}</p>
+          </div>
+          <div class="step-action">
+            <button class="run-button" type="button" data-stage-button data-pipeline-button aria-label="Run: Create Dictionaries" onclick="runStage('dictionaries')" disabled><span class="play-icon" aria-hidden="true">▶</span></button>
+          </div>
+        </section>
+
+        <section class="workflow-step" role="listitem" data-stage-card="embed" data-status="pending">
+          <span class="step-number" aria-label="Step 6">6</span>
+          <div class="step-detail">
+            <h3>Embed metadata in GeoPackages</h3>
+            <p>Write selected reviewed metadata into each GeoPackage.</p>
+          </div>
+          <div class="step-action">
+            <button class="run-button" type="button" data-stage-button data-pipeline-button aria-label="Run: Embed Metadata" onclick="runStage('embed')" disabled><span class="play-icon" aria-hidden="true">▶</span></button>
+          </div>
+        </section>
+
+        <section class="workflow-step" role="listitem" data-stage-card="thumbnails" data-status="pending">
+          <span class="step-number" aria-label="Step 7">7</span>
+          <div class="step-detail">
+            <h3>Create thumbnails</h3>
+            <p>Render a PNG thumbnail from each GeoPackage.</p>
+          </div>
+          <div class="step-action">
+            <button class="run-button" type="button" data-stage-button data-pipeline-button aria-label="Run: Create Thumbnails" onclick="runStage('thumbnails')" disabled><span class="play-icon" aria-hidden="true">▶</span></button>
+          </div>
+        </section>
+
+        <section class="workflow-step" role="listitem" data-stage-card="derivatives" data-status="pending">
+          <span class="step-number" aria-label="Step 8">8</span>
+          <div class="step-detail">
+            <h3>Create PMTiles</h3>
+            <p>Convert the GeoPackages to FlatGeoBuf and PMTiles.</p>
+          </div>
+          <div class="step-action">
+            <button class="run-button" type="button" data-stage-button data-pipeline-button aria-label="Run: Create Derivatives" onclick="runStage('derivatives')" disabled><span class="play-icon" aria-hidden="true">▶</span></button>
+          </div>
+        </section>
+
+        <section class="workflow-step" role="listitem" data-stage-card="zip" data-status="pending">
+          <span class="step-number" aria-label="Step 9">9</span>
+          <div class="step-detail">
+            <h3>Zip GeoPackages</h3>
+            <p>Create one upload-ready ZIP archive for each GeoPackage.</p>
+          </div>
+          <div class="step-action">
+            <button class="run-button" type="button" data-stage-button data-pipeline-button aria-label="Run: Package GeoPackages" onclick="runStage('zip')" disabled><span class="play-icon" aria-hidden="true">▶</span></button>
+          </div>
+        </section>
+      </div>
+
+      <section class="run-record" data-stage-card="snapshot" data-status="pending">
+        <div>
+          <h3>Run Record</h3>
+          <p>Save a portable manifest, exact job YAML, and final metadata CSV. Large artifacts stay in the work directory; relative paths, sizes, and checksums are recorded.</p>
+        </div>
+        <div class="step-action">
+          <button type="button" data-stage-button data-pipeline-button onclick="runStage('snapshot')" disabled>Save run record</button>
+        </div>
+      </section>
+    </div>
+
+    <details id="activity-log" class="log-panel">
+      <summary>
+        Activity log
+        <span id="run-status" data-state="idle">Idle</span>
+      </summary>
+      <div class="log-content">
+        <pre id="stream-output" aria-live="polite"></pre>
+      </div>
+    </details>
+  </main>
+
+  <script src="/static/curation.js"></script>
+</body>
+</html>

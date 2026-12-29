@@ -42,8 +42,8 @@ FILES = {
         umedia_harvester umich_oai
     """,
     "pages": """
-        arcgis_curation_browser ckan_curation_browser oai_pmh_browser
-        home_page socrata_curation_browser static_admin_pages page_addresses
+        curation_page oai_pmh_browser
+        home_page static_admin_pages page_addresses
     """,
     "one_off": """
         arcgis_landing_page_thumbnails arcgis_to_openindexmap

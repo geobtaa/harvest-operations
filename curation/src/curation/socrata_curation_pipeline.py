@@ -49,6 +49,9 @@ from curation.arcgis_curation_pipeline import (  # noqa: E402
     confirm_manual_review,
     file_sha256,
     formatted_export_date,
+    load_export_date,
+    load_file_naming,
+    load_filename_theme,
     load_manifest,
     load_theme_map,
     load_website_defaults,
@@ -248,40 +251,13 @@ def load_job_config(config_path: Path | str) -> JobConfig:
         raw.get("coordinate_reference_system"), "coordinate_reference_system"
     )
     metadata_raw = _mapping(raw.get("metadata"), "metadata")
-    file_naming_raw = _mapping(raw.get("file_naming"), "file_naming")
     selection_raw = _mapping(raw.get("selection_criteria", {}), "selection_criteria")
     review_raw = _mapping(raw.get("manual_review", {}), "manual_review")
     derivatives_raw = _mapping(raw.get("derivatives", {}), "derivatives")
     download_raw = _mapping(raw.get("download", {}), "download")
 
-    export_date_text = _required_text(metadata_raw, "export_date", "metadata")
-    try:
-        export_date = date.fromisoformat(export_date_text)
-    except ValueError as exc:
-        raise CurationConfigError("metadata.export_date must use YYYY-MM-DD") from exc
-
-    city_abbreviation = _required_text(
-        file_naming_raw,
-        "city_abbreviation",
-        "file_naming",
-    )
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", city_abbreviation):
-        raise CurationConfigError(
-            "file_naming.city_abbreviation must contain only letters, numbers, or hyphens"
-        )
-    download_year = _required_string(
-        file_naming_raw,
-        "download_year",
-        "file_naming",
-    )
-    if not re.fullmatch(r"(?:19|20)\d{2}", download_year):
-        raise CurationConfigError(
-            "file_naming.download_year must be a quoted four-digit year"
-        )
-    if download_year != str(export_date.year):
-        raise CurationConfigError(
-            "file_naming.download_year must match the year in metadata.export_date"
-        )
+    export_date = load_export_date(metadata_raw)
+    file_naming = load_file_naming(raw.get("file_naming"), export_date)
 
     records_raw = raw.get("records")
     if not isinstance(records_raw, list) or not records_raw:
@@ -297,17 +273,8 @@ def load_job_config(config_path: Path | str) -> JobConfig:
             raise CurationConfigError(
                 f"records[{index}].id must be a Socrata identifier such as abcd-1234"
             )
-        filename_theme = _required_text(
-            record_raw,
-            "filename_theme",
-            f"records[{index}]",
-        )
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", filename_theme):
-            raise CurationConfigError(
-                f"records[{index}].filename_theme must contain only letters, "
-                "numbers, underscores, or hyphens"
-            )
-        filename_stem = f"{city_abbreviation}_{filename_theme}_{download_year}"
+        filename_theme = load_filename_theme(record_raw, f"records[{index}]")
+        filename_stem = file_naming.filename_stem(filename_theme)
         basic_theme = str(record_raw.get("basic_theme", "")).strip()
         temporal_year = str(record_raw.get("temporal_year", "")).strip()
         if temporal_year and not re.fullmatch(r"(?:19|20)\d{2}", temporal_year):
@@ -428,8 +395,8 @@ def load_job_config(config_path: Path | str) -> JobConfig:
         code=_required_string(metadata_raw, "code", "metadata"),
         member_of=_required_text(metadata_raw, "member_of", "metadata"),
         export_date=export_date,
-        city_abbreviation=city_abbreviation,
-        download_year=download_year,
+        city_abbreviation=file_naming.city_abbreviation,
+        download_year=file_naming.download_year,
         records=tuple(records),
         page_size=page_size,
         app_token_environment=app_token_environment,

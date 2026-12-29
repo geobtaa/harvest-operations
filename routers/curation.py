@@ -1,8 +1,9 @@
-"""Browser endpoints for the staged ArcGIS curation pipeline."""
+"""The data curation page and its endpoints, for ArcGIS, CKAN, and Socrata jobs."""
 
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 import hashlib
 import json
 import logging
@@ -13,20 +14,18 @@ import shutil
 import tempfile
 from typing import Any, AsyncIterator
 
-from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 import yaml
 
+from routers.harvester_pages import templates
 
-router = APIRouter(prefix="/jobs/arcgis-curation-pipeline")
+router = APIRouter()
 LOGGER = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CURATION_ROOT = REPO_ROOT / "curation"
-JOBS_ROOT = CURATION_ROOT / "jobs"
-JOB_TEMPLATE_PATH = JOBS_ROOT / "arcgis_curation_pipeline_template.yaml"
-PIPELINE_SCRIPT = CURATION_ROOT / "scripts" / "arcgis_curation_pipeline.py"
 JOB_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 PIPELINE_STAGES = frozenset(
     {
@@ -45,7 +44,78 @@ PIPELINE_STAGES = frozenset(
     }
 )
 OVERWRITE_STAGES = frozenset({"download", "derivatives", "zip", "postprocess"})
+# Jobs with the same ID share a work directory, whatever their source, so only one runs.
 _active_jobs: set[str] = set()
+
+
+@dataclass(frozen=True)
+class CurationSource:
+    """Where one source keeps its jobs, and the wording that differs on its page."""
+
+    label: str
+    jobs_root: Path
+    template_path: Path
+    script: Path
+    example_job_id: str
+    steps: dict[str, str]
+
+
+SOURCES = {
+    "arcgis": CurationSource(
+        label="ArcGIS",
+        jobs_root=CURATION_ROOT / "jobs",
+        template_path=CURATION_ROOT / "jobs" / "arcgis_curation_pipeline_template.yaml",
+        script=CURATION_ROOT / "scripts" / "arcgis_curation_pipeline.py",
+        example_job_id="example-city-2026",
+        steps={
+            "metadata": "Harvest the selected DCAT records and create the Aardvark CSV.",
+            "download": "Export the selected web-service layers as GeoPackages.",
+            "enrich": "Extract resource type, decimal-degree bounds, geometry, and centroid.",
+            "dictionaries": "Derive field definitions and coded domains from the web service.",
+        },
+    ),
+    "ckan": CurationSource(
+        label="CKAN",
+        jobs_root=CURATION_ROOT / "jobs" / "ckan",
+        template_path=CURATION_ROOT / "jobs" / "ckan" / "ckan_curation_pipeline_template.yaml",
+        script=CURATION_ROOT / "scripts" / "ckan_curation_pipeline.py",
+        example_job_id="example-ckan-2027",
+        steps={
+            "metadata": "Fetch selected CKAN package metadata and create the Aardvark CSV.",
+            "download": (
+                "Download pinned GeoJSON resources and convert them to projected GeoPackages."
+            ),
+            "enrich": "Derive feature counts, resource types, bounds, geometry, and centroids.",
+            "dictionaries": "Create field dictionaries from each downloaded GeoPackage schema.",
+        },
+    ),
+    "socrata": CurationSource(
+        label="Socrata",
+        jobs_root=CURATION_ROOT / "jobs" / "socrata",
+        template_path=(
+            CURATION_ROOT / "jobs" / "socrata" / "socrata_curation_pipeline_template.yaml"
+        ),
+        script=CURATION_ROOT / "scripts" / "socrata_curation_pipeline.py",
+        example_job_id="example-socrata-2027",
+        steps={
+            "metadata": (
+                "Select DCAT records, verify Socrata geometry columns, and create the "
+                "Aardvark CSV."
+            ),
+            "download": "Fetch ordered SODA2 GeoJSON pages and assemble projected GeoPackages.",
+            "enrich": (
+                "Verify feature counts and derive resource type, bounds, geometry, and centroid."
+            ),
+            "dictionaries": "Harvest API field names, types, definitions, and documented values.",
+        },
+    ),
+}
+
+
+def get_source(source_id: str) -> CurationSource:
+    if source_id not in SOURCES:
+        raise HTTPException(status_code=404, detail=f"No curation source named '{source_id}'.")
+    return SOURCES[source_id]
 
 
 class CreateCurationJobRequest(BaseModel):
@@ -77,26 +147,24 @@ def validate_job_id(job_id: str) -> str:
     return cleaned_job_id
 
 
-def job_config_path(job_id: str) -> Path:
+def job_config_path(source: CurationSource, job_id: str) -> Path:
     cleaned_job_id = validate_job_id(job_id)
-    config_path = (JOBS_ROOT / f"{cleaned_job_id}.yaml").resolve()
-    if config_path.parent != JOBS_ROOT.resolve():
+    config_path = (source.jobs_root / f"{cleaned_job_id}.yaml").resolve()
+    if config_path.parent != source.jobs_root.resolve():
         raise HTTPException(status_code=400, detail="Invalid curation job path.")
     if config_path.name.endswith("_template.yaml"):
         raise HTTPException(status_code=400, detail="The canonical template is read-only.")
     return config_path
 
 
-def resolve_job_config(job_id: str) -> Path:
+def resolve_job_config(source: CurationSource, job_id: str) -> Path:
     """Resolve a browser-selected job ID without allowing path traversal."""
-    config_path = job_config_path(job_id)
-    if config_path.parent != JOBS_ROOT.resolve() or not config_path.is_file():
+    config_path = job_config_path(source, job_id)
+    if not config_path.is_file():
         raise HTTPException(
             status_code=404,
-            detail=f"ArcGIS curation job '{job_id}' was not found.",
+            detail=f"{source.label} curation job '{job_id}' was not found.",
         )
-    if config_path.name.endswith("_template.yaml"):
-        raise HTTPException(status_code=404, detail="The job template cannot be run.")
     return config_path
 
 
@@ -228,6 +296,7 @@ def summarize_job(config_path: Path) -> dict[str, Any]:
 
 
 def build_pipeline_command(
+    source: CurationSource,
     config_path: Path,
     stage: str,
     *,
@@ -236,14 +305,14 @@ def build_pipeline_command(
     uv_executable: str = "uv",
 ) -> list[str]:
     if stage not in PIPELINE_STAGES:
-        raise ValueError(f"Unsupported ArcGIS curation stage: {stage}")
+        raise ValueError(f"Unsupported curation stage: {stage}")
     command = [
         uv_executable,
         "run",
         "--project",
         str(CURATION_ROOT),
         "python",
-        str(PIPELINE_SCRIPT),
+        str(source.script),
         str(config_path),
         stage,
     ]
@@ -254,13 +323,29 @@ def build_pipeline_command(
     return command
 
 
-@router.get("/jobs")
-async def list_arcgis_curation_jobs():
+@router.get("/curation/{source_id}", response_class=HTMLResponse)
+def curation_page(
+    request: Request, source_id: str, source: CurationSource = Depends(get_source)
+):
+    return templates.TemplateResponse(
+        request,
+        "curation.html",
+        {"source_id": source_id, "source": source, "sources": SOURCES},
+    )
+
+
+@router.get("/static/{source_id}-curation-pipeline.html", include_in_schema=False)
+def old_curation_page(source_id: str, source: CurationSource = Depends(get_source)):
+    return RedirectResponse(f"/curation/{source_id}")
+
+
+@router.get("/jobs/curation/{source_id}/jobs")
+async def list_curation_jobs(source: CurationSource = Depends(get_source)):
     jobs = []
-    for config_path in sorted(JOBS_ROOT.glob("*.yaml")):
+    for config_path in sorted(source.jobs_root.glob("*.yaml")):
         if config_path.name.endswith("_template.yaml"):
             continue
-        if config_path.resolve().parent != JOBS_ROOT.resolve():
+        if config_path.resolve().parent != source.jobs_root.resolve():
             continue
         try:
             jobs.append(summarize_job(config_path))
@@ -278,14 +363,16 @@ async def list_arcgis_curation_jobs():
     return {"jobs": jobs}
 
 
-@router.post("/jobs", status_code=201)
-async def create_arcgis_curation_job(request: CreateCurationJobRequest):
+@router.post("/jobs/curation/{source_id}/jobs", status_code=201)
+async def create_curation_job(
+    request: CreateCurationJobRequest, source: CurationSource = Depends(get_source)
+):
     job_id = validate_job_id(request.job_id)
-    config_path = job_config_path(job_id)
-    if not JOB_TEMPLATE_PATH.is_file():
+    config_path = job_config_path(source, job_id)
+    if not source.template_path.is_file():
         raise HTTPException(status_code=500, detail="The canonical job template is missing.")
     try:
-        template_content = JOB_TEMPLATE_PATH.read_text(encoding="utf-8")
+        template_content = source.template_path.read_text(encoding="utf-8")
     except OSError as exc:
         raise HTTPException(
             status_code=500,
@@ -302,9 +389,11 @@ async def create_arcgis_curation_job(request: CreateCurationJobRequest):
     }
 
 
-@router.get("/yaml")
-async def load_arcgis_curation_yaml(job_id: str = Query(...)):
-    config_path = resolve_job_config(job_id)
+@router.get("/jobs/curation/{source_id}/yaml")
+async def load_curation_yaml(
+    job_id: str = Query(...), source: CurationSource = Depends(get_source)
+):
+    config_path = resolve_job_config(source, job_id)
     try:
         content = config_path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -320,10 +409,12 @@ async def load_arcgis_curation_yaml(job_id: str = Query(...)):
     }
 
 
-@router.put("/yaml")
-async def save_arcgis_curation_yaml(request: SaveCurationJobRequest):
+@router.put("/jobs/curation/{source_id}/yaml")
+async def save_curation_yaml(
+    request: SaveCurationJobRequest, source: CurationSource = Depends(get_source)
+):
     job_id = validate_job_id(request.job_id)
-    config_path = resolve_job_config(job_id)
+    config_path = resolve_job_config(source, job_id)
     if job_id in _active_jobs:
         raise HTTPException(
             status_code=409,
@@ -358,9 +449,11 @@ async def save_arcgis_curation_yaml(request: SaveCurationJobRequest):
     }
 
 
-@router.get("/status")
-async def arcgis_curation_status(job_id: str = Query(...)):
-    config_path = resolve_job_config(job_id)
+@router.get("/jobs/curation/{source_id}/status")
+async def curation_status(
+    job_id: str = Query(...), source: CurationSource = Depends(get_source)
+):
+    config_path = resolve_job_config(source, job_id)
     summary = summarize_job(config_path)
     if not summary["work_directory"]:
         raise HTTPException(
@@ -459,18 +552,19 @@ async def stream_pipeline_process(
         _active_jobs.discard(job_id)
 
 
-@router.get("/run-stream")
-async def run_arcgis_curation_stage(
+@router.get("/jobs/curation/{source_id}/run-stream")
+async def run_curation_stage(
     job_id: str = Query(...),
     stage: str = Query(...),
     confirm: bool = Query(default=False),
     overwrite: bool = Query(default=False),
+    source: CurationSource = Depends(get_source),
 ):
-    config_path = resolve_job_config(job_id)
+    config_path = resolve_job_config(source, job_id)
     if stage not in PIPELINE_STAGES:
         raise HTTPException(
             status_code=400,
-            detail=f"Unsupported ArcGIS curation stage '{stage}'.",
+            detail=f"Unsupported curation stage '{stage}'.",
         )
     if stage == "review" and not confirm:
         raise HTTPException(
@@ -485,6 +579,7 @@ async def run_arcgis_curation_stage(
             detail="The uv executable is required to run the curation environment.",
         )
     command = build_pipeline_command(
+        source,
         config_path,
         stage,
         confirm=confirm,

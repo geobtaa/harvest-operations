@@ -24,6 +24,13 @@ metadata:
   member_of: b1g_urbanBaseLayers
   export_date: "YYYY-MM-DD"
 
+# Enter the filename prefix and download year once. Every output filename becomes:
+# <city_abbreviation>_<record filename_theme>_<download_year>.gpkg
+# The year must match the year in metadata.export_date.
+file_naming:
+  city_abbreviation: "<city-abbreviation>"
+  download_year: "YYYY"
+
 selection_criteria:
   allowed_resource_types:
     - Polygon data
@@ -49,29 +56,29 @@ derivatives:
 # Fill the layers the Hub provides and delete unused rows.
 records:
   - id: "<address-item-id>_<layer-number>"
-    filename: "<prefix>_address_<yyyy>"
+    filename_theme: address
     basic_theme: Address points
 
   - id: "<buildings-item-id>_<layer-number>"
-    filename: "<prefix>_buildings_<yyyy>"
+    filename_theme: buildings
     basic_theme: Building footprints
 
   - id: "<boundary-item-id>_<layer-number>"
-    filename: "<prefix>_boundary_<yyyy>"
+    filename_theme: boundary
     basic_theme: Municipal boundary
 
   - id: "<parks-item-id>_<layer-number>"
-    filename: "<prefix>_parks_<yyyy>"
+    filename_theme: parks
     basic_theme: Parks
 
   - id: "<streets-item-id>_<layer-number>"
-    filename: "<prefix>_streets_<yyyy>"
+    filename_theme: streets
     basic_theme: Streets
-    
-  - id: "<parcels-item-id>_<layer-number>"
-    filename: "<prefix>_trees_<yyyy>"
+
+  - id: "<trees-item-id>_<layer-number>"
+    filename_theme: trees
     basic_theme: Trees
 
   - id: "<zoning-item-id>_<layer-number>"
-    filename: "<prefix>_zoning_<yyyy>"
+    filename_theme: zoning
     basic_theme: Zoning

@@ -1,7 +1,7 @@
 # ArcGIS curation job reference
 
 Copy `arcgis_curation_pipeline_template.yaml` to `<job-id>.yaml`, or create a
-job from the ArcGIS Curation Pipeline dashboard. Fill every value in angle
+job from the dashboard's Data Curation page. Fill every value in angle
 brackets, set the export date, and delete any starter record that the Hub does
 not provide.
 
@@ -40,6 +40,25 @@ uv run --locked python curation/scripts/arcgis_curation_pipeline.py \
 - `metadata.member_of` normally remains `b1g_urbanBaseLayers`.
 - `metadata.export_date` is the archive export date in `YYYY-MM-DD` form.
 
+## File naming
+
+Enter the filename prefix and download year once:
+
+```yaml
+file_naming:
+  city_abbreviation: stp
+  download_year: "2026"
+```
+
+Each record then supplies only its `filename_theme`. With the settings above,
+`filename_theme: zoning` becomes `stp_zoning_2026.gpkg`. The download year must
+be quoted and must match the year in `metadata.export_date`. Use `temporal_year`
+on a record when the data describe a different year.
+
+When a name does not fit this pattern, give that record a full `filename`, without
+`.gpkg`, instead of a `filename_theme`. Jobs made before `file_naming` was added
+use `filename` for every record and still work.
+
 ## Selection, review, and derivatives
 
 `selection_criteria.allowed_resource_types` lists the vector geometries that
@@ -61,7 +80,8 @@ available, fill these fields:
 
 - `id`: the ArcGIS item ID followed by `_<layer-number>` for service layers,
   or a unique `<item-id>:<layer-name>` label for GeoPackage layers;
-- `filename`: the final, unique archive filename without `.gpkg`; and
+- `filename_theme`: the middle part of the filename, such as `parks`, using only
+  letters, numbers, underscores, or hyphens; and
 - `basic_theme`: the topic only, without a place or date. The supplied theme
   can be changed to match a more specific layer, such as `Major Streets`.
 
@@ -70,7 +90,7 @@ themes:
 
 ```yaml
 - id: "<arcgis-item-id>_<layer-number>"
-  filename: "<prefix>_<theme>_<yyyy>"
+  filename_theme: "<filename-theme>"
   basic_theme: "<theme>"
 ```
 
@@ -78,7 +98,7 @@ Add `temporal_year` when the source title does not identify the dataset year:
 
 ```yaml
 - id: "<arcgis-item-id>_<layer-number>"
-  filename: "<prefix>_parcels_2024"
+  filename_theme: parcels
   basic_theme: Parcels
   temporal_year: "2024"
 ```
@@ -99,7 +119,7 @@ exact, case-sensitive name. No REST service or DCAT entry is required:
 
 ```yaml
 - id: "21881eeccd734bdc9a20624bdeabc4b3:Zoning"
-  filename: "clv_zoning_2026"
+  filename_theme: zoning
   basic_theme: Zoning
   temporal_year: "2026"
   source:
@@ -140,7 +160,7 @@ ArcGIS REST layer endpoint. Use the service item ID when REST supplies one:
 
 ```yaml
 - id: "<service-item-id>_<layer-number>"
-  filename: "<prefix>_<theme>_<yyyy>"
+  filename_theme: "<filename-theme>"
   basic_theme: "<theme>"
   temporal_year: "YYYY"
   source:
