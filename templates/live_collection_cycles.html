@@ -2,7 +2,6 @@
 {% from "macros.html" import program_logo %}
 {% block logo %}{{ program_logo(logo_url) }}{% endblock %}
 {% from "macros.html" import status_pill %}
-{% set colors = {"active": "blue", "planned": "purple", "waiting": "orange", "complete": "green"} %}
 {% macro checklist(area) %}
 {% if area.get("items") %}
 <ul class="checklist">
@@ -14,40 +13,41 @@
 {% endif %}
 {% endmacro %}
 {% macro focus_areas(cycle) %}
-<div class="focus-areas">
-  {% for area in cycle.focus_areas %}
-  <section class="card card--{{ colors.get(area.get("status"), "blue") }}">
-    <h3 class="focus-heading">{{ area.title }} {{ status_pill(area) }}</h3>
+{% for area in cycle.focus_areas %}
+<section class="focus-row">
+  <div>
+    <h3>{{ area.title }} {{ status_pill(area) }}</h3>
     {% if area.get("period") %}<p class="muted">{{ area.period }}</p>{% endif %}
     {% if area.get("goal") %}<p><strong>Goal:</strong> {{ area.goal }}</p>{% endif %}
+    {% if area.get("outcome") %}<p><strong>Intended outcome:</strong> {{ area.outcome }}</p>{% endif %}
+  </div>
+  <div>
     {{ checklist(area) }}
     {% for part in area.get("workstreams", []) %}
-    <div class="focus-part">
-      <h4>{{ part.title }} {{ status_pill(part) }}</h4>
-      {% if part.get("period") %}<p class="muted">{{ part.period }}</p>{% endif %}
-      {{ checklist(part) }}
-    </div>
+    <h4>{{ part.title }} {{ status_pill(part) }}{% if part.get("period") %} <span class="detail">{{ part.period }}</span>{% endif %}</h4>
+    {{ checklist(part) }}
     {% endfor %}
-    {% if area.get("outcome") %}<p><strong>Intended outcome:</strong> {{ area.outcome }}</p>{% endif %}
-  </section>
-  {% endfor %}
-</div>
+  </div>
+</section>
+{% endfor %}
 {% endmacro %}
+{% macro cycle_name(group) %}{{ group.timing | capitalize }}: {{ group.name }} <span class="muted">{{ group.dates }}{% if group.timing != "past" and group.cycle.get("last_updated") %}, updated {{ group.cycle.last_updated }}{% endif %}</span>{% endmacro %}
 {% block home %}{{ home_url }}{% endblock %}
-{% block intro %}{{ cycles[0].cycle.get("introduction", "") }}{% endblock %}
+{% block intro %}{{ introduction }}{% endblock %}
 {% block content %}
 <main>
-  {% for group in cycles if group.timing != "past" %}
-  <section class="cycle" id="cycle-{{ group.cycle.start }}">
-    <h2>{{ group.timing | capitalize }}: {{ group.name }} <span class="muted">{{ group.dates }}{% if group.cycle.get("last_updated") %}, updated {{ group.cycle.last_updated }}{% endif %}</span></h2>
-    {{ focus_areas(group.cycle) }}
-  </section>
-  {% endfor %}
-  {% for group in cycles if group.timing == "past" %}
-  <details class="cycle" id="cycle-{{ group.cycle.start }}">
-    <summary>Past: {{ group.name }} <span class="muted">{{ group.dates }}</span></summary>
+  {% for group in cycles %}
+  {% if group.timing == "past" %}
+  <details class="card cycle" id="cycle-{{ group.cycle.start }}">
+    <summary>{{ cycle_name(group) }}</summary>
     {{ focus_areas(group.cycle) }}
   </details>
+  {% else %}
+  <section class="card card--{{ "blue" if group.timing == "current" else "purple" }} cycle" id="cycle-{{ group.cycle.start }}">
+    <h2>{{ cycle_name(group) }}</h2>
+    {{ focus_areas(group.cycle) }}
+  </section>
+  {% endif %}
   {% endfor %}
 </main>
 {% endblock %}

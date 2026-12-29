@@ -10,7 +10,12 @@ import re
 import shutil
 from zoneinfo import ZoneInfo
 
-from dashboard.collection_cycles import CYCLES_PATH, group_cycles, load_cycles
+from dashboard.collection_cycles import (
+    CYCLES_PATH,
+    current_cycle,
+    group_cycles,
+    load_cycles,
+)
 from dashboard.page_templates import ROOT, render_saved_page
 
 
@@ -208,8 +213,9 @@ def render_home_page(
         "live_home.html",
         title=SITE_TITLE,
         updated=long_date(today),
+        # The current cycle first, then the next one.
         cycles=[
-            group for group in group_cycles(cycles, today) if group["timing"] != "past"
+            g for g in reversed(group_cycles(cycles, today)) if g["timing"] != "past"
         ],
         featured=[
             (reports[key], color) for key, color in FEATURED_REPORTS if key in reports
@@ -227,6 +233,7 @@ def render_collection_cycles_page(
         title="Collection Cycles",
         home_url=home_url,
         logo_url=home_url + LOGO,
+        introduction=current_cycle(cycles, today).get("introduction", ""),
         cycles=group_cycles(cycles, today),
     )
 

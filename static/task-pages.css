@@ -104,8 +104,7 @@ section[id^="triage-"] > section { margin-bottom: 1.4rem; }
 }
 
 /* The live home page, its lists of report dates, and the Collection Cycles page */
-.live-boxes, .focus-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 0 1rem; align-items: start; }
-.live-boxes { align-items: stretch; }
+.live-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 0 1rem; }
 .program-logo { float: right; height: 5.5rem; width: auto; margin: -0.4rem -0.9rem 0 1rem; }
 .live-boxes { clear: both; }
 .card .cycle-heading { margin: 0 0 0.4rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--edge); font-size: 1.05rem; }
@@ -121,15 +120,16 @@ section[id^="triage-"] > section { margin-bottom: 1.4rem; }
 @media (max-width: 760px) { .program-logo { display: block; float: none; margin: 0 0 0 -0.9rem; } }
 .card .date-list { columns: 3 14rem; padding: 0; list-style: none; }
 .date-list li { padding: 0.15rem 0; }
-.cycle { margin-top: 1.4rem; }
-.cycle > h2 { margin: 0; }
-.cycle > summary { cursor: pointer; font-size: 1.2rem; font-weight: 700; }
-.cycle > h2 .muted, .cycle > summary .muted { margin-left: 0.4rem; font-size: 0.95rem; font-weight: 400; }
-.card .focus-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0 -1rem 0.6rem; padding: 0.4rem 1rem; background: var(--tint); }
-.focus-heading .pill { flex: none; }
-.focus-part { margin-bottom: 0.6rem; padding: 0.1rem 0 0.1rem 0.8rem; border-left: 3px solid var(--edge); }
-.focus-part h4 { margin: 0; }
-.focus-part p { margin: 0 0 0.2rem; }
+.cycle { clear: both; padding-bottom: 0; }
+.cycle h2, .cycle summary { margin-bottom: 0; font-size: 1.15rem; }
+.cycle summary { margin: 0 -1rem; padding: 0.4rem 1rem; background: var(--tint); cursor: pointer; font-weight: 700; }
+.cycle h2 .muted, .cycle summary .muted { margin-left: 0.4rem; font-size: 0.95rem; font-weight: 400; }
+.focus-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 2rem; padding: 0.9rem 0 0.5rem; }
+.focus-row + .focus-row { border-top: 1px solid var(--line); }
+.focus-row h3 { font-size: 1.05rem; }
+.focus-row h4 { margin: 0 0 0.1rem; }
+.focus-row h4 .detail { font-weight: 400; }
+@media (max-width: 760px) { .focus-row { grid-template-columns: minmax(0, 1fr); } }
 .card .checklist { padding-left: 1.4rem; }
 .checklist li { margin: 0.2rem 0; list-style-type: "○  "; }
 .checklist .done { color: var(--muted); list-style-type: "✓  "; }

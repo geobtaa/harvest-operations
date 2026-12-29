@@ -159,7 +159,7 @@ def test_build_pages_site_publishes_current_collection_cycle(tmp_path: Path) -> 
     assert output_dir.joinpath("static/BTAA-Geospatial-logo.png").is_file()
 
 
-def test_the_collection_cycles_page_folds_past_cycles_away() -> None:
+def test_the_newest_cycles_come_first_and_past_ones_are_folded() -> None:
     areas = [{"title": "Maps", "status": "active", "items": ["✓ Review.", "Fix."]}]
     cycles = [
         {"title": f"Collection Cycles — {name}", "start": start, "end": end, "focus_areas": areas}
@@ -171,7 +171,7 @@ def test_the_collection_cycles_page_folds_past_cycles_away() -> None:
     ]
     html = render_collection_cycles_page(cycles, today=date(2026, 9, 1))
 
-    places = [html.index(text) for text in ("Current: B", "Next: C", "<details", "Past: A")]
+    places = [html.index(text) for text in ("Next: C", "Current: B", "<details", "Past: A")]
     assert places == sorted(places)
     assert '<li class="done">Review.</li>' in html
     assert "<li>Fix.</li>" in html

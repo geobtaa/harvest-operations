@@ -128,18 +128,16 @@ def cycle_timing(cycle: dict, cycles: list[dict], today: date | None = None) -> 
 
 
 def group_cycles(cycles: list[dict], today: date | None = None) -> list[dict]:
-    """Put the cycles in reading order: current, next, then past, with the newest past first."""
-    groups = [
+    """Describe each cycle for the pages that show them, newest first."""
+    return [
         {
             "timing": cycle_timing(cycle, cycles, today),
             "name": cycle["title"].removeprefix(TITLE_START),
             "dates": date_range(cycle),
             "cycle": cycle,
         }
-        for cycle in cycles
+        for cycle in reversed(cycles)
     ]
-    past = [group for group in groups if group["timing"] == "past"]
-    return [group for group in groups if group["timing"] != "past"] + past[::-1]
 
 
 def next_cycle(cycles: list[dict], today: date | None = None) -> dict:

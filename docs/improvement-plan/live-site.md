@@ -31,10 +31,12 @@ Use the local dashboard's look: compact boxes with colored headings.
 
 **Collection Cycles page**
 
-- One heading per box. The small capitals labels and "Focus area 1" numbering go away.
-- The status sits beside each heading, and the dates sit below it.
+- One box per cycle, newest first. Past cycles are folded closed.
+- Each focus area is a full-width row: its goal, dates, and outcome on the left, and its
+  tasks on the right. Thin lines separate the rows.
+- The status sits beside each heading, without small capitals labels or "Focus area 1"
+  numbering.
 - Finished items show a check mark.
-- The current cycle comes first, then the next one, then past cycles, folded closed.
 
 Page addresses stay the same.
 
