@@ -1,0 +1,16 @@
+{% extends "saved_page.html" %}
+{% block intro %}Choose a date to see that harvest's results.{% endblock %}
+{% block content %}
+<main>
+  {% for year, reports in years.items() %}
+  <section class="card card--blue">
+    <h2>{{ year }}</h2>
+    <ul class="date-list">
+      {% for report in reports %}
+      <li><a href="{{ report.url }}">{{ report.label }}</a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</main>
+{% endblock %}

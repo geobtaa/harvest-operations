@@ -63,7 +63,7 @@
       <div class="save-bar">
         <button type="submit">Save</button>
         <span class="run-status" data-state="idle" role="status">{% if adding %}Not saved yet{% else %}No changes since the last save{% endif %}</span>
-        <a id="preview" href="/collection-priorities?cycle={{ chosen.start }}" target="_blank"{% if adding %} hidden{% endif %}>Preview the saved page</a>
+        <a id="preview" href="/collection-priorities#cycle-{{ chosen.start }}" target="_blank"{% if adding %} hidden{% endif %}>Preview the saved page</a>
         <p class="task-error" hidden></p>
       </div>
     </form>

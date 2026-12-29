@@ -205,7 +205,8 @@ main.card { padding-top: 0.8rem; }
 }
 .pill--success, .pill--complete { background: #edf7ef; color: #315f3e; }
 .pill--warning, .pill--waiting { background: #fff7e8; color: #7a4a20; }
-.pill--active, .pill--planned { background: #e6eff8; color: #24557c; }
+.pill--active { background: #e6eff8; color: #24557c; }
+.pill--planned { background: #f1e8f6; color: #63427a; }
 .harvesters { width: 100%; border-collapse: collapse; }
 .harvesters th, .harvesters td { padding: 0.45rem 0.6rem; border-top: 1px solid var(--line); text-align: left; }
 .harvesters thead th { border-top: 0; color: var(--muted); font-size: 0.85rem; }

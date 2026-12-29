@@ -1,6 +1,6 @@
 """Read and change the Collection Cycles in collection_cycles.json.
 
-GitHub builds the live site with Python alone, so this file uses only the standard library.
+GitHub also uses this file to build the live site. It has only Jinja installed there.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ CYCLES_PATH = Path(__file__).resolve().parent / "collection_cycles.json"
 STATUSES = ("planned", "active", "waiting", "complete")
 # An item that starts with this mark is finished.
 DONE_MARK = "✓ "
+TITLE_START = "Collection Cycles — "
 
 
 def load_cycles(path: Path = CYCLES_PATH) -> list[dict]:
@@ -126,19 +127,40 @@ def cycle_timing(cycle: dict, cycles: list[dict], today: date | None = None) -> 
     return "past" if cycle["start"] < current["start"] else "next"
 
 
+def group_cycles(cycles: list[dict], today: date | None = None) -> list[dict]:
+    """Put the cycles in reading order: current, next, then past, with the newest past first."""
+    groups = [
+        {
+            "timing": cycle_timing(cycle, cycles, today),
+            "name": cycle["title"].removeprefix(TITLE_START),
+            "dates": date_range(cycle),
+            "cycle": cycle,
+        }
+        for cycle in cycles
+    ]
+    past = [group for group in groups if group["timing"] == "past"]
+    return [group for group in groups if group["timing"] != "past"] + past[::-1]
+
+
 def next_cycle(cycles: list[dict], today: date | None = None) -> dict:
-    """Start the cycle that follows the last one: six months, with no focus areas yet."""
+    """Start the cycle that follows the last one, for as many months, with no focus areas."""
     if cycles:
+        last_start = date.fromisoformat(cycles[-1]["start"])
         start = date.fromisoformat(cycles[-1]["end"]) + timedelta(days=1)
+        length = (
+            start.year - last_start.year
+        ) * 12 + start.month - last_start.month or 1
     else:
         day = today or date.today()
         start = date(day.year, 1 if day.month <= 6 else 7, 1)
-    months = start.year * 12 + start.month - 1 + 5
+        length = 6
+    months = start.year * 12 + start.month - 1 + length - 1
     year, month = months // 12, months % 12 + 1
     end = date(year, month, calendar.monthrange(year, month)[1])
-    quarters = f"Q{(start.month + 2) // 3}-Q{(end.month + 2) // 3} {end.year}"
+    first, last = f"Q{(start.month + 2) // 3}", f"Q{(end.month + 2) // 3}"
+    quarters = f"{first} {end.year}" if first == last else f"{first}-{last} {end.year}"
     return {
-        "title": f"Collection Cycles — {quarters}",
+        "title": f"{TITLE_START}{quarters}",
         "start": start.isoformat(),
         "end": end.isoformat(),
         "introduction": cycles[-1].get("introduction", "") if cycles else "",

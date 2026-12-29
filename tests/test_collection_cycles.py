@@ -58,6 +58,10 @@ def test_the_next_cycle_starts_when_the_last_one_ends() -> None:
         "2027-06-30",
     )
     assert cycles_file.next_cycle([SPRING])["end"] == "2027-12-31"
+    # A new cycle is as long as the last one.
+    winter = {**SPRING, "end": "2027-03-31"}
+    after = cycles_file.next_cycle([FALL, winter])
+    assert (after["title"], after["end"]) == ("Collection Cycles — Q2 2027", "2027-06-30")
     assert cycles_file.date_range(spring) == "January-June 2027"
 
 

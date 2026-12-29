@@ -1,0 +1,26 @@
+{% extends "saved_page.html" %}
+{% from "macros.html" import status_pill %}
+{% block back %}{% endblock %}
+{% block intro %}Harvesting and collection work for the BTAA Geoportal. Updated {{ updated }}.{% endblock %}
+{% block content %}
+{% for group in cycles %}
+<section class="priorities{% if group.timing == "next" %} priorities--next{% endif %}" aria-label="{{ group.timing | capitalize }} collection cycle">
+  <a href="priorities/#cycle-{{ group.cycle.start }}">{% if group.timing == "next" %}Next: {% endif %}{{ group.cycle.title }}</a>
+  {% for area in group.cycle.focus_areas %}
+  <span>{{ area.title }} {{ status_pill(area) }}</span>
+  {% endfor %}
+</section>
+{% endfor %}
+<main class="live-boxes">
+  {% for box in boxes %}
+  <section class="card card--{{ box.color }}">
+    <h2>{{ box.heading }}</h2>
+    <ul class="live-links">
+      {% for report in box.reports %}
+      <li><a href="{{ report.latest_href }}">{{ report.label }}</a><span class="detail">{{ report.description }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</main>
+{% endblock %}

@@ -147,7 +147,7 @@ form.addEventListener("submit", async (event) => {
     if (response.ok) {
       saved.original_start = data.start;
       saved.version = data.version;
-      preview.href = `/collection-priorities?cycle=${data.start}`;
+      preview.href = `/collection-priorities#cycle-${data.start}`;
       preview.hidden = false;
       history.replaceState(null, "", `/collection-cycles?cycle=${data.start}`);
       if (isNew && !unsaved) location.reload();

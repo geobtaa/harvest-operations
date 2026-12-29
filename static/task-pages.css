@@ -102,3 +102,25 @@ section[id^="triage-"] > section { margin-bottom: 1.4rem; }
   .records .number { text-align: left; }
   .records td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
 }
+
+/* The live home page, its lists of report dates, and the Collection Cycles page */
+.priorities--next { border-left-color: #b99fc9; background: #f1e8f6; }
+.live-boxes, .focus-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 0 1rem; align-items: start; }
+.live-boxes { align-items: stretch; }
+.card .live-links { padding: 0; list-style: none; }
+.live-links li { padding: 0.25rem 0; }
+.live-links .detail { display: block; }
+.card .date-list { columns: 3 14rem; padding: 0; list-style: none; }
+.date-list li { padding: 0.15rem 0; }
+.cycle { margin-top: 1.4rem; }
+.cycle > h2 { margin: 0; }
+.cycle > summary { cursor: pointer; font-size: 1.2rem; font-weight: 700; }
+.cycle > h2 .muted, .cycle > summary .muted { margin-left: 0.4rem; font-size: 0.95rem; font-weight: 400; }
+.card .focus-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0 -1rem 0.6rem; padding: 0.4rem 1rem; background: var(--tint); }
+.focus-heading .pill { flex: none; }
+.focus-part { margin-bottom: 0.6rem; padding: 0.1rem 0 0.1rem 0.8rem; border-left: 3px solid var(--edge); }
+.focus-part h4 { margin: 0; }
+.focus-part p { margin: 0 0 0.2rem; }
+.card .checklist { padding-left: 1.4rem; }
+.checklist li { margin: 0.2rem 0; list-style-type: "○  "; }
+.checklist .done { color: var(--muted); list-style-type: "✓  "; }

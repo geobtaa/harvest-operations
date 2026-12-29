@@ -15,3 +15,4 @@
 </head>
 {% endmacro %}
 {% macro missing_records() %}<p class="task-error"><code>harvest-records.csv</code> is not on this computer, so some dates are missing. Download it in step 1.</p>{% endmacro %}
+{% macro status_pill(area) %}{% if area.get("status") %}<span class="pill pill--{{ area.status }}">{{ area.status | capitalize }}</span>{% endif %}{% endmacro %}

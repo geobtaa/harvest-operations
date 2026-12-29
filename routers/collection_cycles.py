@@ -7,7 +7,7 @@ from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from dashboard import collection_cycles as cycles_file
-from dashboard.build_pages_site import render_collection_cycle_page
+from dashboard.build_pages_site import render_collection_cycles_page
 from routers.harvester_pages import templates
 
 router = APIRouter()
@@ -27,14 +27,13 @@ def find_cycle(cycles: list[dict], start: str) -> dict:
 
 
 @router.get("/collection-priorities", response_class=HTMLResponse)
-def collection_priorities(cycle: str = ""):
+def collection_priorities():
     cycles = cycles_file.load_cycles(cycles_file.CYCLES_PATH)
     if not cycles:
         raise HTTPException(
             status_code=404, detail="Collection priorities are not configured."
         )
-    chosen = find_cycle(cycles, cycle) if cycle else cycles_file.current_cycle(cycles)
-    return HTMLResponse(render_collection_cycle_page(chosen, back_href="/"))
+    return HTMLResponse(render_collection_cycles_page(cycles, home_url="/"))
 
 
 @router.get("/collection-cycles", response_class=HTMLResponse)

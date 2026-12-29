@@ -216,7 +216,7 @@ uv run python -m dashboard.build_pages_site --reports-dir reports --output-dir s
 
 That command writes a deployable static site into `site/`.
 
-The dashboard homepage and its public **Current collection focus** page are generated from
+The Collection Cycles on the live homepage and on their own page come from
 `dashboard/collection_cycles.json`. To change it, select **Edit** beside the Collection Cycles
 on the local dashboard. There you can check off items, change statuses, and add the next cycle.
 The Pages workflow republishes the site when the file is pushed to `main`.
