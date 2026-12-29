@@ -114,10 +114,10 @@ Portal. Keep them, with a note saying so.
 | File | Lines | Suggested split |
 | --- | --- | --- |
 | `dashboard/harvest_task_dashboard.py` | 418 | Done. See the [task dashboard plan](task-dashboard.md) |
-| `harvesters/pasda.py` | 4,640 | XML parsing, file matching, and registry |
-| `curation/src/curation/mncommons_curation_pipeline.py` | 2,456 | Shared curation steps |
-| `curation/src/curation/arcgis_curation_pipeline.py` | 2,259 | Shared curation steps |
+| `harvesters/pasda.py` | 4,632 | XML parsing, file matching, and registry |
+| `curation/src/curation/mncommons_curation_pipeline.py` | 2,419 | Leave as is. Most of its steps differ from the other pipelines |
+| `curation/src/curation/arcgis_curation_pipeline.py` | 1,579 | Done. The shared steps have their own file |
 
-The CKAN and Socrata curation pipelines already import shared steps from the
-ArcGIS one. Moving those steps into a neutral file, such as
-`curation/src/curation/common.py`, would make that clearer.
+The steps that the ArcGIS, CKAN, and Socrata curation pipelines share are in
+`curation/src/curation/shared_steps.py`. Each pipeline file keeps only what is
+specific to its source. *Done 2026-12-29.*

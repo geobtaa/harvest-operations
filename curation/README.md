@@ -26,6 +26,10 @@ you change before running it.
 | `arcgis_curation_pipeline.py`, `ckan_curation_pipeline.py`, `socrata_curation_pipeline.py` | Collect and package selected datasets. They also run from the dashboard. |
 | `mncommons_curation_pipeline.py` | Curates selected Minnesota Geospatial Commons series |
 
+The ArcGIS, CKAN, and Socrata pipelines share their review, thumbnail, PMTiles, zip,
+and run record steps. That code is in `src/curation/shared_steps.py`, so a change there
+affects all three.
+
 ### GeoPackages, shapefiles, and geodatabases
 
 | Script | What it does |

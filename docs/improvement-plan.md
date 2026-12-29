@@ -87,8 +87,8 @@ Nothing runs them automatically today.
 ### 6. Simplify the largest files (optional)
 
 **Status:** The [task dashboard](improvement-plan/task-dashboard.md) was finished on
-2026-12-29. The [other large files](improvement-plan/harvesters.md#later-the-largest-files)
-have not been started.
+2026-12-29, and so were the shared curation steps. The PASDA harvester is the only
+[large file](improvement-plan/harvesters.md#later-the-largest-files) left to consider.
 
 1. Remove unused code. *Done 2026-12-29.*
 2. Retire the pages that nothing links to. *Done 2026-12-29.*
@@ -97,8 +97,9 @@ have not been started.
 4. Use one template and one set of styles, matching the rest of the dashboard. *Done
    2026-12-29.*
 5. Split what is left into smaller files. *Done 2026-12-29.*
+6. Move the steps that the curation pipelines share into one file. *Done 2026-12-29.*
 
-The PASDA file and two curation files are also large. They work, so they can wait.
+The PASDA file is also large. It works, so it can wait for the harvester refactor.
 
 ## Ground rules
 

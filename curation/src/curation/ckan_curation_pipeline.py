@@ -13,7 +13,6 @@ import json
 import logging
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -37,9 +36,9 @@ from harvesters.base import BaseHarvester  # noqa: E402
 from harvesters.ckan import CkanHarvester  # noqa: E402
 from utils.field_order import PRIMARY_FIELD_ORDER  # noqa: E402
 from utils.geometry_repair import repair_geometry_fields  # noqa: E402
-
-from curation.arcgis_curation_pipeline import (  # noqa: E402
+from curation.shared_steps import (  # noqa: E402
     CurationConfigError,
+    CurationJob,
     DEFAULT_REQUIRED_REVIEW_FIELDS,
     DICTIONARY_COLUMNS,
     apply_historical_title_and_description,
@@ -47,7 +46,9 @@ from curation.arcgis_curation_pipeline import (  # noqa: E402
     assign_curated_ids,
     confirm_manual_review,
     file_sha256,
+    format_bbox,
     formatted_export_date,
+    http_origin,
     load_export_date,
     load_file_naming,
     load_filename_theme,
@@ -58,6 +59,11 @@ from curation.arcgis_curation_pipeline import (  # noqa: E402
     mark_validation_stage,
     refresh_review_checksum,
     require_confirmed_review,
+    require_mapping,
+    required_string,
+    required_text,
+    resolve_path,
+    run_command,
     run_derivatives_stage,
     run_embed_stage,
     run_thumbnail_stage,
@@ -99,7 +105,7 @@ class RecordSpec:
 
 
 @dataclass(frozen=True)
-class JobConfig:
+class JobConfig(CurationJob):
     """Validated CKAN curation job configuration."""
 
     config_path: Path
@@ -127,77 +133,12 @@ class JobConfig:
     required_review_fields: tuple[str, ...] = DEFAULT_REQUIRED_REVIEW_FIELDS
     pmtiles_config: Path | None = None
 
-    @property
-    def metadata_path(self) -> Path:
-        return self.work_dir / "metadata" / "metadata.csv"
-
-    @property
-    def manifest_path(self) -> Path:
-        return self.work_dir / "manifest.json"
-
-    def resource_dir(self, filename: str) -> Path:
-        return self.work_dir / Path(filename).stem
-
-    def gpkg_path(self, filename: str) -> Path:
-        return self.resource_dir(filename) / filename
-
-    def dictionary_path(self, filename: str) -> Path:
-        stem = Path(filename).stem
-        return self.resource_dir(filename) / f"{stem}.csv"
-
-    def thumbnail_path(self, filename: str) -> Path:
-        stem = Path(filename).stem
-        return self.resource_dir(filename) / f"{stem}.png"
-
-    @property
-    def report_dir(self) -> Path:
-        return self.work_dir / "reports"
 
     def package_url(self, source_id: str) -> str:
         return f"{self.api_base}/api/3/action/package_show?id={source_id}"
 
 
 JsonRequester = Callable[[str, dict[str, Any] | None], Any]
-
-
-def _mapping(value: Any, label: str) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        raise CurationConfigError(f"{label} must be a mapping")
-    return value
-
-
-def _required_text(mapping: dict[str, Any], key: str, label: str) -> str:
-    value = str(mapping.get(key, "")).strip()
-    if not value:
-        raise CurationConfigError(f"Missing required value: {label}.{key}")
-    return value
-
-
-def _required_string(mapping: dict[str, Any], key: str, label: str) -> str:
-    value = mapping.get(key)
-    if not isinstance(value, str) or not value.strip():
-        raise CurationConfigError(
-            f"{label}.{key} must be a quoted, non-empty YAML string"
-        )
-    return value.strip()
-
-
-def _resolve_path(value: str, config_path: Path) -> Path:
-    path = Path(value).expanduser()
-    return path.resolve() if path.is_absolute() else (config_path.parent / path).resolve()
-
-
-def _http_origin(value: str, label: str) -> str:
-    parsed = urlsplit(value.strip())
-    if (
-        parsed.scheme.casefold() not in {"http", "https"}
-        or not parsed.netloc
-        or parsed.query
-        or parsed.fragment
-        or parsed.path not in {"", "/"}
-    ):
-        raise CurationConfigError(f"{label} must be an HTTP(S) origin without a path")
-    return urlunsplit((parsed.scheme, parsed.netloc, "", "", ""))
 
 
 def _http_url(value: str, label: str) -> str:
@@ -215,13 +156,13 @@ def load_job_config(config_path: Path | str) -> JobConfig:
     if raw.get("version") != 1:
         raise CurationConfigError("version must be 1")
 
-    job_raw = _mapping(raw.get("job"), "job")
-    hub_raw = _mapping(raw.get("hub"), "hub")
-    crs_raw = _mapping(raw.get("coordinate_reference_system"), "coordinate_reference_system")
-    metadata_raw = _mapping(raw.get("metadata"), "metadata")
-    selection_raw = _mapping(raw.get("selection_criteria", {}), "selection_criteria")
-    review_raw = _mapping(raw.get("manual_review", {}), "manual_review")
-    derivatives_raw = _mapping(raw.get("derivatives", {}), "derivatives")
+    job_raw = require_mapping(raw.get("job"), "job")
+    hub_raw = require_mapping(raw.get("hub"), "hub")
+    crs_raw = require_mapping(raw.get("coordinate_reference_system"), "coordinate_reference_system")
+    metadata_raw = require_mapping(raw.get("metadata"), "metadata")
+    selection_raw = require_mapping(raw.get("selection_criteria", {}), "selection_criteria")
+    review_raw = require_mapping(raw.get("manual_review", {}), "manual_review")
+    derivatives_raw = require_mapping(raw.get("derivatives", {}), "derivatives")
 
     export_date = load_export_date(metadata_raw)
     file_naming = load_file_naming(raw.get("file_naming"), export_date)
@@ -233,8 +174,8 @@ def load_job_config(config_path: Path | str) -> JobConfig:
     seen_ids: set[str] = set()
     seen_filenames: set[str] = set()
     for index, record_value in enumerate(records_raw, start=1):
-        record_raw = _mapping(record_value, f"records[{index}]")
-        source_id = _required_text(record_raw, "id", f"records[{index}]").casefold()
+        record_raw = require_mapping(record_value, f"records[{index}]")
+        source_id = required_text(record_raw, "id", f"records[{index}]").casefold()
         if not CKAN_NAME_RE.fullmatch(source_id):
             raise CurationConfigError(f"records[{index}].id must be a CKAN package name")
         filename_theme = load_filename_theme(record_raw, f"records[{index}]")
@@ -286,18 +227,18 @@ def load_job_config(config_path: Path | str) -> JobConfig:
     ):
         raise CurationConfigError("manual_review.required_fields must be a list of field names")
 
-    websites_csv = _resolve_path(
+    websites_csv = resolve_path(
         str(hub_raw.get("websites_csv", REPO_ROOT / "reference_data" / "websites.csv")),
         path,
     )
     if not websites_csv.is_file():
         raise CurationConfigError(f"websites_csv does not exist: {websites_csv}")
     pmtiles_value = str(derivatives_raw.get("pmtiles_config", "")).strip()
-    pmtiles_config = _resolve_path(pmtiles_value, path) if pmtiles_value else None
+    pmtiles_config = resolve_path(pmtiles_value, path) if pmtiles_value else None
     if pmtiles_config is not None and not pmtiles_config.is_file():
         raise CurationConfigError(f"PMTiles config does not exist: {pmtiles_config}")
 
-    job_id = _required_text(job_raw, "id", "job")
+    job_id = required_text(job_raw, "id", "job")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", job_id):
         raise CurationConfigError(
             "job.id must start with a letter or number and contain only letters, numbers, periods, underscores, or hyphens"
@@ -306,19 +247,19 @@ def load_job_config(config_path: Path | str) -> JobConfig:
     return JobConfig(
         config_path=path,
         job_id=job_id,
-        work_dir=_resolve_path(_required_text(job_raw, "work_directory", "job"), path),
-        hub_name=_required_text(hub_raw, "name", "hub"),
+        work_dir=resolve_path(required_text(job_raw, "work_directory", "job"), path),
+        hub_name=required_text(hub_raw, "name", "hub"),
         hub_landing_page=_http_url(
-            _required_text(hub_raw, "landing_page", "hub"), "hub.landing_page"
+            required_text(hub_raw, "landing_page", "hub"), "hub.landing_page"
         ),
-        api_base=_http_origin(_required_text(hub_raw, "api_base", "hub"), "hub.api_base"),
-        website_reference_id=_required_text(hub_raw, "website_reference_id", "hub"),
+        api_base=http_origin(required_text(hub_raw, "api_base", "hub"), "hub.api_base"),
+        website_reference_id=required_text(hub_raw, "website_reference_id", "hub"),
         websites_csv=websites_csv,
-        crs_authority=_required_text(crs_raw, "authority", "coordinate_reference_system"),
-        crs_uri=_required_text(crs_raw, "uri", "coordinate_reference_system"),
+        crs_authority=required_text(crs_raw, "authority", "coordinate_reference_system"),
+        crs_uri=required_text(crs_raw, "uri", "coordinate_reference_system"),
         provider=str(raw.get("provider", "BTAA-GIN")).strip() or "BTAA-GIN",
-        code=_required_string(metadata_raw, "code", "metadata"),
-        member_of=_required_text(metadata_raw, "member_of", "metadata"),
+        code=required_string(metadata_raw, "code", "metadata"),
+        member_of=required_text(metadata_raw, "member_of", "metadata"),
         export_date=export_date,
         city_abbreviation=file_naming.city_abbreviation,
         download_year=file_naming.download_year,
@@ -553,14 +494,6 @@ def run_metadata_stage(
     return job.metadata_path
 
 
-def _run_command(command: list[str]) -> None:
-    completed = subprocess.run(command, check=False, capture_output=True, text=True)
-    if completed.returncode != 0:
-        raise RuntimeError(
-            f"Command failed ({completed.returncode}): {' '.join(command)}\n{completed.stderr.strip()}"
-        )
-
-
 def _download_resource(url: str, output_path: Path) -> None:
     with requests.get(
         url,
@@ -599,7 +532,7 @@ def download_ckan_geopackage(
         with tempfile.TemporaryDirectory(prefix="ckan-download-", dir=output_path.parent) as temp_dir:
             source_path = Path(temp_dir) / "resource.geojson"
             _download_resource(resource_url, source_path)
-            _run_command(
+            run_command(
                 [
                     ogr2ogr,
                     "-f",
@@ -665,10 +598,6 @@ def run_download_stage(
     mark_stage(job, "download", details={"outputs": results})
 
 
-def _format_bbox(values: tuple[float, float, float, float]) -> str:
-    return ",".join(f"{value:.4f}" for value in values)
-
-
 def inspect_geopackage(path: Path) -> dict[str, Any]:
     """Read feature count, geometry, WGS84 bounds, and fields from a GeoPackage."""
     with fiona.open(path) as collection:
@@ -730,9 +659,9 @@ def run_enrich_stage(job: JobConfig) -> None:
             )
         bbox = inspection["bounds"]
         dataframe.loc[record["filename"], "Resource Type"] = resource_type
-        dataframe.loc[record["filename"], "Bounding Box"] = _format_bbox(bbox)
+        dataframe.loc[record["filename"], "Bounding Box"] = format_bbox(bbox)
         dataframe.loc[record["filename"], "Geometry"] = repair_geometry_fields(
-            _format_bbox(bbox), ""
+            format_bbox(bbox), ""
         ).geometry
         dataframe.loc[record["filename"], "Centroid"] = (
             f"{(bbox[1] + bbox[3]) / 2:.4f},{(bbox[0] + bbox[2]) / 2:.4f}"
@@ -743,7 +672,7 @@ def run_enrich_stage(job: JobConfig) -> None:
                 "filename": record["filename"],
                 "feature_count": inspection["feature_count"],
                 "resource_type": resource_type,
-                "bounding_box": _format_bbox(bbox),
+                "bounding_box": format_bbox(bbox),
             }
         )
     write_metadata_csv(dataframe.reset_index(drop=True), job.metadata_path)

@@ -18,6 +18,7 @@ REPO_ROOT = CURATION_ROOT.parent
 sys.path.insert(0, str(CURATION_ROOT / "src"))
 
 import curation.arcgis_curation_pipeline as pipeline  # noqa: E402
+import curation.shared_steps as shared_steps  # noqa: E402
 
 from curation.arcgis_curation_pipeline import (  # noqa: E402
     CurationConfigError,
@@ -631,7 +632,7 @@ def test_metadata_stage_recovers_id_from_saved_run_record(
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(pipeline, "RUN_RECORDS_ROOT", run_records_root)
+    monkeypatch.setattr(shared_steps, "RUN_RECORDS_ROOT", run_records_root)
     job = load_job_config(write_config(tmp_path))
 
     run_metadata_stage(job, catalog=catalog_fixture())
@@ -865,8 +866,8 @@ def test_derivatives_stage_runs_builder_from_curation_scripts(
     confirm_manual_review(job, confirmed=True)
     commands: list[list[str]] = []
     monkeypatch.setattr(
-        pipeline,
-        "_run_command",
+        shared_steps,
+        "run_command",
         lambda command: commands.append(command),
     )
 
@@ -937,7 +938,7 @@ def test_dictionary_and_thumbnail_stages_write_into_resource_directory(
         assert source == gpkg_path
         output.write_bytes(b"thumbnail")
 
-    monkeypatch.setattr(pipeline, "create_vector_thumbnail", fake_thumbnail)
+    monkeypatch.setattr(shared_steps, "create_vector_thumbnail", fake_thumbnail)
     run_thumbnail_stage(job)
 
     thumbnail_path = job.thumbnail_path("stp_zoning_2026.gpkg")
@@ -992,7 +993,7 @@ def test_save_run_record_copies_small_inputs_and_describes_artifacts(
     job = load_job_config(write_config(tmp_path))
     run_metadata_stage(job, catalog=catalog_fixture())
     confirm_manual_review(job, confirmed=True)
-    for stage in pipeline.SNAPSHOT_REQUIRED_STAGES:
+    for stage in shared_steps.SNAPSHOT_REQUIRED_STAGES:
         if stage != "metadata":
             mark_stage(job, stage)
 
@@ -1000,8 +1001,8 @@ def test_save_run_record_copies_small_inputs_and_describes_artifacts(
     artifact_path.parent.mkdir(parents=True)
     artifact_path.write_bytes(b"portable artifact identity")
     run_records_root = tmp_path / "curation" / "run_records"
-    monkeypatch.setattr(pipeline, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(pipeline, "RUN_RECORDS_ROOT", run_records_root)
+    monkeypatch.setattr(shared_steps, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(shared_steps, "RUN_RECORDS_ROOT", run_records_root)
 
     run_record_path = save_run_record(job)
 
