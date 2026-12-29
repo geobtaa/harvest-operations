@@ -12,6 +12,10 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_OUTPUTS_DIR = SCRIPT_DIR.parent / "outputs"
 
 
+class UploadError(ValueError):
+    """The upload files cannot be made. The message says why."""
+
+
 def build_filename_regex(source: str, suffix: str) -> re.Pattern[str]:
     return re.compile(
         fr"^(\d{{4}}-\d{{2}}[-_]\d{{2}})_{re.escape(source)}_{suffix}\.csv$"
@@ -38,7 +42,7 @@ def discover_dated_files(outputs_dir: Path, pattern: re.Pattern[str]) -> list[tu
 def select_old_and_new_files(candidates: list[tuple[date, Path]]) -> tuple[tuple[date, Path], tuple[date, Path]]:
     if len(candidates) < 2:
         found = ", ".join(path.name for _, path in candidates) or "(none)"
-        raise SystemExit(
+        raise UploadError(
             "Need at least two matching primary files to compare.\n"
             f"Found: {found}"
         )
@@ -46,7 +50,7 @@ def select_old_and_new_files(candidates: list[tuple[date, Path]]) -> tuple[tuple
     old_item = candidates[-2]
     new_item = candidates[-1]
     if old_item[1] == new_item[1]:
-        raise SystemExit("Internal error: old and new paths resolved to the same file.")
+        raise UploadError("Internal error: old and new paths resolved to the same file.")
     return old_item, new_item
 
 
@@ -64,7 +68,7 @@ def dated_file_info(source: str, suffix: str, path: Path) -> tuple[date, Path]:
     pattern = build_filename_regex(source, suffix)
     match = pattern.match(path.name)
     if not match:
-        raise SystemExit(
+        raise UploadError(
             f"Expected {path.name} to match YYYY-MM-DD_{source}_{suffix}.csv"
         )
 
@@ -101,7 +105,7 @@ def load_table_norm(
             pass
 
     if required_column not in df.columns:
-        raise SystemExit(
+        raise UploadError(
             f"Missing '{required_column}' column in {path.name} (tried comma and tab)."
         )
 
@@ -276,7 +280,7 @@ def run_build_uploads(
 
     primary_candidates = discover_dated_files(outputs_dir, primary_pattern)
     if not primary_candidates:
-        raise SystemExit(f"No {source} primary CSVs found in {outputs_dir}")
+        raise UploadError(f"No {source} primary CSVs found in {outputs_dir}")
 
     (old_date, old_primary_path), (new_date, new_primary_path) = select_old_and_new_files(
         primary_candidates
@@ -294,12 +298,12 @@ def run_build_uploads(
 
     dist_candidates = discover_dated_files(outputs_dir, dist_pattern)
     if not dist_candidates:
-        raise SystemExit(f"No {source} distributions CSVs found in {outputs_dir}")
+        raise UploadError(f"No {source} distributions CSVs found in {outputs_dir}")
 
     new_dist_path = find_file_for_date(dist_candidates, new_date)
     if new_dist_path is None:
         found_names = ", ".join(sorted(path.name for _, path in dist_candidates)) or "(none)"
-        raise SystemExit(
+        raise UploadError(
             f"No distributions CSV found for date {new_date.isoformat()}.\n"
             f"Expected: {new_date.isoformat()}_{source}_distributions.csv (hyphen or underscore ok)\n"
             f"Found distributions files: {found_names}"
@@ -384,7 +388,7 @@ def run_build_uploads_for_current(
     primary_candidates = discover_dated_files(outputs_dir, primary_pattern)
     old_item = most_recent_file_before(primary_candidates, new_primary_path)
     if old_item is None:
-        raise SystemExit(
+        raise UploadError(
             f"No prior {source} primary CSV found in {outputs_dir}; skipping upload deltas."
         )
 
@@ -493,7 +497,10 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     upload_dir = args.upload_dir.resolve() if args.upload_dir else None
-    run_build_uploads(args.source, args.outputs_dir.resolve(), upload_dir)
+    try:
+        run_build_uploads(args.source, args.outputs_dir.resolve(), upload_dir)
+    except UploadError as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":

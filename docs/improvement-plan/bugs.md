@@ -101,7 +101,7 @@ These reports compare against the previous output file on the local computer.
 ArcGIS compares against the shared registry. With two people harvesting, the
 "new" and "unpublished" counts can be wrong.
 
-**Fix:** Compare all three against the registry.
+**Fix:** Compare all three against the registry. *Done.*
 
 ## Fix with the dashboard work
 
@@ -127,18 +127,20 @@ ArcGIS compares against the shared registry. With two people harvesting, the
 - Socrata keywords lost their spaces the same way ArcGIS keywords did. *Fixed
   2026-12-28.*
 - A second harvest on the same day replaces that day's report, so its "new" and
-  "unpublished" counts cover only the second run. *From reading.*
-
+  "unpublished" counts cover only the second run. *From reading. On hold with item 2.*
 - If the HDX download file was missing, the harvester wrote an empty output and could
   list every record to unpublish. Chicago Luna and the two OpenGeoMetadata harvesters
   also handled missing local files badly. *Reproduced and fixed 2026-12-28: they stop
   and say what is missing.*
 - `scripts/build_uploads.py` stops the whole program on some errors. When the
-  dashboard calls it, that could stop the server. *From reading.*
+  dashboard calls it, that could stop the server. *Fixed 2026-12-29. Harvests already ran
+  separately from the server by then, but the page hid the reason for the error. It now
+  shows it.*
 - A creator-name pattern in `arcgis_clean_creator_values` can never match. It is
-  harmless and can be removed. *From reading.*
-- `registry/pasda_normalized_registry.jsonl` is about 68 MB. GitHub rejects files
-  over 100 MB, so it needs a smaller format before it grows much more.
+  harmless and can be removed. *Removed 2026-12-29.*
+- **Open:** `registry/pasda_normalized_registry.jsonl` is about 68 MB. GitHub rejects
+  files over 100 MB, so it needs a smaller format before it grows much more. Plan to do
+  this with the PASDA refactor.
 
 ## Failing tests
 

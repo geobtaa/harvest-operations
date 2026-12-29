@@ -574,7 +574,7 @@ def arcgis_reformat_titles(df):
 
 
 def arcgis_clean_creator_values(df):
-    # Normalize creator values that may arrive as dicts or stringified dict payloads.
+    # Use the name from creator values that arrive as dicts, and drop unfilled {{placeholders}}.
     def clean_creator(value):
         if isinstance(value, dict) and "name" in value:
             return value["name"]
@@ -582,9 +582,6 @@ def arcgis_clean_creator_values(df):
             cleaned = value.strip()
             if cleaned.startswith("{{") and cleaned.endswith("}}"):
                 return ""
-            match = re.match(r"\\{\\s*'name'\\s*:\\s*'(.+?)'\\s*\\}", value)
-            if match:
-                return match.group(1)
             return cleaned
         return value
 
