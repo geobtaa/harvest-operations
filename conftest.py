@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
 CATEGORIES = {
-    "harvests": "regular harvests, held records, and upload files",
+    "harvests": "regular harvests and upload files",
     "pasda": "PASDA records and its S3 files",
     "metadata": "shared metadata cleanup",
     "dashboard": "task dashboard reports and GitHub issue syncing",
@@ -23,7 +23,7 @@ CATEGORIES = {
 FILES = {
     "harvests": """
         arcgis_harvester arcgis_parent_context base_harvester build_uploads
-        ckan_harvester dataframe_priority hdx_harvester main_arcgis portal_review
+        ckan_harvester dataframe_priority hdx_harvester main_arcgis
         run_arcgis_review socrata_harvester standalone_websites_harvester
     """,
     "pasda": "pasda_harvester pasda_s3_dashboard reprocess_pasda s3_xml",

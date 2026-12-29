@@ -9,6 +9,7 @@ from harvesters.socrata import SocrataHarvester
 from harvesters.socrata import (
     filter_valid_socrata_geojson_distributions,
     keep_socrata_harvest_records_in_primary_upload,
+    socrata_map_resource_fields,
 )
 from utils.harvest_reports import build_harvest_report_dataframe
 
@@ -473,3 +474,8 @@ def test_socrata_primary_upload_filter_keeps_only_harvest_records(tmp_path: Path
     assert kept_count == 1
     assert upload_df["ID"].tolist() == ["harvest_site-1"]
     assert upload_df.loc[0, "Last Harvested"] == "2026-05-05"
+
+
+def test_socrata_keywords_keep_spaces() -> None:
+    fields = socrata_map_resource_fields(pd.Series([{"keyword": ["gis", "inland waters"]}]))
+    assert fields.loc[0, "Keyword"] == "gis|inland waters"

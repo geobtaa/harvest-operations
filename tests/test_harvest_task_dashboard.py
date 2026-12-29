@@ -1275,7 +1275,7 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "Unpublished Records" in arcgis_dashboard_html
     assert "Harvest Run" in arcgis_dashboard_html
     assert 'class="report-error"' in arcgis_dashboard_html
-    assert '<span class="run-pill run-pill--error">Not reached</span>' in arcgis_dashboard_html
+    assert '<span class="run-pill run-pill--error">error</span>' in arcgis_dashboard_html
     assert "[ArcGIS] Failed site-3 - timeout" in arcgis_dashboard_html
     assert "[ArcGIS] Fetched" not in arcgis_dashboard_html
     assert "Endpoint" not in arcgis_dashboard_html

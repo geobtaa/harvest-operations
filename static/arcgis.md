@@ -11,7 +11,7 @@ files needed for review and upload.
    `inputs/harvest-workflow-inputs/py-arcgis-hub.csv` from the current harvest
    records.
 3. Review that workflow CSV and confirm it contains every hub intended for the
-   run. Hubs missing from the list are held for review, not unpublished.
+   run. An incomplete list can make valid registry records appear retired.
 4. Preserve or commit the current ArcGIS registry files before running:
    - `registry/arcgis_primary_registry.csv`
    - `registry/arcgis_distributions_registry.csv`
@@ -46,16 +46,12 @@ A full run writes these dated files:
 
 | Output | Path pattern | Purpose |
 | --- | --- | --- |
-| Primary | `outputs/YYYY-MM-DD_arcgis_primary.csv` | Harvested dataset rows plus harvest-record rows, with an updated `Last Harvested`, for the hubs that responded. |
+| Primary | `outputs/YYYY-MM-DD_arcgis_primary.csv` | Harvested dataset rows plus harvest-record rows whose `Last Harvested` value was updated. |
 | Distributions | `outputs/YYYY-MM-DD_arcgis_distributions.csv` | Landing-page, download, and ArcGIS service links derived from the primary output. |
 | Harvest report | `reports/arcgis/YYYY-MM-DD_arcgis_report.csv` | One status/count row per hub and a final `TOTAL` row. This is the dashboard's source for ArcGIS run history. |
 | Primary upload | `outputs/to_upload/YYYY-MM-DD_arcgis_primary_upload.csv` | Updated harvest records, new dataset records, and records to unpublish. |
 | New distributions | `outputs/to_upload/YYYY-MM-DD_arcgis_distributions_new.csv` | Distribution rows to add. |
 | Deleted distributions | `outputs/to_upload/YYYY-MM-DD_arcgis_distributions_delete.csv` | Distribution rows to delete. |
-
-If the harvester runs again on the same day, the later upload files end in
-`_run2`, `_run3`, and so on. Each set contains only changes since the run before
-it, so upload every set in order.
 
 The run also rewrites both registry CSVs as current active snapshots after it
 builds the upload deltas. Review those changes before committing them.
@@ -67,9 +63,7 @@ Each hub row includes:
 - `Harvest Run` and `Harvest Message` for the request outcome;
 - `Total Records Found` from the hub's DCAT response;
 - `New Records` and `Unpublished Records`, calculated by comparing the current
-  primary output with the shared pre-run primary registry;
-- `Records Held` and `Hold Reason`, for records that are missing from this
-  harvest but stay published. See `registry/README.md` for the rules.
+  primary output with the shared pre-run primary registry.
 
 The final `TOTAL` row summarizes successful/failed hubs and the record counts.
 An endpoint error does not stop the remaining hubs from running, so inspect the
@@ -187,8 +181,8 @@ last authoritative registry version before rerunning.
 ### The browser stream disconnects
 
 Check the server log and the dated output files before rerunning. A disconnected
-browser does not prove the server process stopped. Rerunning on the same day
-overwrites the full outputs and report, but not the upload files.
+browser does not prove the server process stopped, and rerunning on the same day
+can overwrite same-named output files.
 
 ## Technical pipeline
 
@@ -211,7 +205,7 @@ overwrites the full outputs and report, but not the upload files.
 7. `add_defaults` applies website defaults and ArcGIS defaults such as
    `Language = eng` and `Resource Class = Web services`.
 8. `add_provenance` adds the retrieval statement and appends workflow harvest
-   records with the current `Last Harvested` date for the hubs that responded.
+   records with the current `Last Harvested` date.
 9. `clean` and `validate` run the shared dataframe, spatial, and validation
    pipelines.
 10. `write_outputs` removes `Created At` and `Updated At`, builds the secondary
@@ -241,16 +235,14 @@ ArcGIS GeoService URLs map to these output columns and labels:
 
 ### Harvest-record rows
 
-Workflow input rows for hubs that responded are appended to the primary output
-with an updated `Last Harvested` date and included in each primary upload delta.
-Hubs that failed or are marked as retired are left out. The harvester
+The workflow input rows are appended to the primary output with an updated
+`Last Harvested` date and included in each primary upload delta. The harvester
 does not update separate parent website records.
 
 ### Registry-based retirement
 
 Current dataset IDs are compared with active IDs in the primary registry.
-Missing IDs from hubs on hold are kept; see `registry/README.md`. Other missing
-IDs become upload rows with `Publication State = unpublished`,
+Missing IDs become upload rows with `Publication State = unpublished`,
 `Access Rights = Public`, a retirement date, and a warning display note. The
 retired records are then omitted from the rewritten current registry so they
 are not emitted again on the next run. Existing `Date Accessioned` values are

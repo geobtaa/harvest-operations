@@ -24,9 +24,7 @@ from routers import ckan_curation as ckan_curation_router
 from routers import jobs as jobs_router
 from routers import oai_pmh as oai_pmh_router
 from routers import pasda_s3 as pasda_s3_router
-from routers import portal_review as portal_review_router
 from routers import socrata_curation as socrata_curation_router
-from utils.registry_uploads import upload_notes
 
 # Initialize app
 app = FastAPI()
@@ -112,7 +110,6 @@ app.include_router(ckan_curation_router.router)
 app.include_router(socrata_curation_router.router)
 app.include_router(oai_pmh_router.router)
 app.include_router(pasda_s3_router.router)
-app.include_router(portal_review_router.router)
 
 # Mount static files at /static
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -199,8 +196,6 @@ async def run_arcgis_stream(test_run: bool = Query(default=False)):
                         f"{upload_summary['distributions_new_csv']}, "
                         f"{upload_summary['distributions_delete_csv']}.\n\n"
                     )
-                    for note in upload_notes(upload_summary):
-                        yield format_sse_message(note)
                 else:
                     yield (
                         "data: Upload files not built: "
@@ -318,8 +313,6 @@ async def run_socrata_stream():
                         f"{upload_summary['primary_registry_csv']}\n"
                         f"{upload_summary['distributions_registry_csv']}"
                     )
-                    for note in upload_notes(upload_summary):
-                        yield format_sse_message(note)
                 else:
                     yield format_sse_message(
                         "Upload files not built: "
@@ -385,8 +378,6 @@ async def run_ckan_stream():
                     f"{upload_summary['distributions_new_csv']}, "
                     f"{upload_summary['distributions_delete_csv']}."
                 )
-                for note in upload_notes(upload_summary):
-                    yield format_sse_message(note)
             else:
                 yield format_sse_message(
                     "Upload files not built: "

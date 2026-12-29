@@ -8,7 +8,6 @@
     h2, h3 { margin-top: 1.5em; }
     #run-status { font-weight: 600; }
   </style>
-  <link rel="stylesheet" href="/static/portal-review.css" />
 </head>
 <body>
   <h1>Socrata Harvester</h1>
@@ -40,8 +39,6 @@
     upload-ready new and retired primary records and added/deleted distribution
     rows for changed records under <code>outputs/to_upload/</code>, then
     replaces the registries with the current active snapshot.</p>
-
-  <section id="portal-review" data-source="socrata"></section>
 
   <h3>Run Socrata Harvester</h3>
   <button id="run-button" onclick="runHarvester()">Run Harvester</button>
@@ -84,7 +81,6 @@
           } else {
             status.textContent = "Socrata harvest completed successfully.";
             appendMessage(output, "Stream complete.");
-            window.loadPortalReview();
           }
         } else {
           if (event.data.startsWith("ERROR")) {
@@ -108,6 +104,5 @@
       };
     }
   </script>
-  <script src="/static/portal-review.js"></script>
 </body>
 </html>

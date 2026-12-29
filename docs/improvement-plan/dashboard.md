@@ -51,10 +51,7 @@ Every harvester page would have the same parts in the same order:
    run of the same harvester at a time.
 5. **Add pages for terminal-only tasks:** PGC, Hyrax, and single-portal ArcGIS
    review.
-6. **Restyle the "Portals needing review" list.** A simple version was added in
-   step 1 to the ArcGIS, Socrata, and CKAN pages, each showing only its own
-   portals. Standalone Websites is a separate process and does not use it.
-7. **Update the README.** It still describes the old home page and a CSV upload
+6. **Update the README.** It still describes the old home page and a CSV upload
    step that no longer exists.
 
 Step 2 can use Jinja2, a common Python page template tool. It is already installed

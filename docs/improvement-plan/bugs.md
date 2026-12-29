@@ -5,9 +5,8 @@ Part of the [improvement plan](../improvement-plan.md).
 "Reproduced" means the problem was triggered in a temporary folder or measured in
 real output. "From reading" means the code shows it, but it was not triggered.
 
-**Status:** Items 1 to 6 were fixed on 2026-12-28 and are waiting for review. The
-descriptions below show how things worked before. The current rules are in
-[registry/README.md](../../registry/README.md#when-a-portals-records-go-missing).
+**Status:** Items 3 to 6 were fixed on 2026-12-28, and their descriptions below show
+how things worked before. Items 1 and 2 are **on hold** and still happen.
 
 ## Fix first: these affect uploads
 
@@ -25,31 +24,19 @@ registry. The harvest record still gets a new "Last Harvested" date.
 | 2026-09-24 | Western Pennsylvania (CKAN) | Failed partway; the committed registry dropped from 370 to 300 records for this site |
 | 2026-10-29 | U.S. Fish and Wildlife (ArcGIS) | Bad response; 2,599 records reported as unpublished. The committed registry kept them, so this one appears to have been caught by hand |
 
-**Fix (agreed 2026-12-28):** Hold the records, count the failures, and let a person
-decide. An unreachable portal's records are never unpublished automatically.
+**On hold (2026-12-28):** A fix was built that holds these records until a person
+decides. It was judged too complex, and GBL Admin may be a better place for it. GBL
+Admin is about to change, so this will be revisited then.
 
-| Situation | What happens |
-| --- | --- |
-| 1st or 2nd failure in a row | Records and registry rows stay as they are. "Last Harvested" is not updated. The report shows "Not reached." |
-| 3rd failure in a row, at least 30 days after the first | Records are still held. The site is listed under "Portals needing review" on its harvester's page. |
-| Site responds with at least 25% fewer records than last time | Nothing is unpublished for that site until someone reviews it. |
-| Site has records but is missing from the harvest list (added 2026-12-28) | Records are held, and the site is listed for review. |
+The working version is on the `unpublishing-review` branch. Its rules are in the
+`registry/README.md` file on that branch.
 
-A site that fails partway through counts as a failure. A successful harvest resets
-the count.
+**Until then:** check the harvest report for errors and large "Unpublished Records"
+counts before uploading. If a site was only down, do not upload that run's files. Restore
+that harvester's two registry files with Git, and harvest again when the site is back.
 
-The review list shows the error, the date the site last worked, its record count,
-and a link to open it. The reviewer then chooses:
-
-- **Remind me in 30 days:** keep holding the records and ask again later.
-- **Update Endpoint URL:** harvest from the new address. Records match up if the item IDs are the same.
-  On a new platform they usually arrive as new records, and the old ones are retired.
-- **Retired:** unpublish the site's records. This can be chosen at any time.
-- **Drop is correct** (for a site with fewer records): accept the change.
-
-Why these limits: in the 25 ArcGIS reports since April, 7 of the 8 outages that
-ended lasted one harvest. Ten of the 11 sites failing now have failed at least 12
-times in a row. The error message alone does not show which kind of failure it is.
+In the 25 ArcGIS reports since April, 7 of the 8 outages that ended lasted one
+harvest. Ten of the 11 sites failing now have failed at least 12 times in a row.
 
 Where: `utils/registry_uploads.py`, `harvesters/arcgis.py`
 
@@ -61,9 +48,9 @@ The first run writes the upload file and updates the registry. A second run find
 no differences and writes an empty file with the same name. The first set of
 changes is lost unless it was already uploaded.
 
-**Fix:** Do not overwrite an existing upload file; add a run number instead.
-Longer term, add a "Mark as uploaded" button so the registry changes only after
-the upload is done.
+**On hold (2026-12-28):** The `unpublishing-review` branch adds a run number instead
+of replacing the file. Until then, upload or rename the first files before running the
+same harvester again that day.
 
 Where: `utils/registry_uploads.py`, `harvesters/arcgis.py`
 

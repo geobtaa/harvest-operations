@@ -31,13 +31,17 @@ continue between steps.
 
 ### 1. Fix the bugs that affect uploads
 
-**Status:** Done on the `housekeeping` branch on 2026-12-28, waiting for review.
+**Status:** Partly on hold. The last three fixes below, and the shared upload and
+report code, are on the `housekeeping` branch. The first two are on hold until the
+planned GBL Admin changes are settled, because GBL Admin may be a better place to
+handle them. A working version is saved on the `unpublishing-review` branch.
 
 - **A portal outage looks like deleted records.** If a site is down during a
-  harvest, its records are marked "unpublished." The fix is to hold them and list
-  the site for review if it keeps failing.
+  harvest, its records are marked "unpublished." *On hold.* Until this
+  is settled, check the harvest report for errors before uploading.
 - **Running a harvest twice in one day loses the first upload file.** The second
-  run replaces it with a nearly empty one.
+  run replaces it with a nearly empty one. *On hold.* Until this is settled, upload or
+  rename the first files before running again.
 - **An ArcGIS test run overwrites that day's real output and report.**
 - **Themes ignore titles** in the ArcGIS, CKAN, and Socrata harvesters.
 - **ArcGIS keywords lose their spaces.** "Inland Waters" is saved as
@@ -87,17 +91,17 @@ work, so leave them until the steps above are done.
 - **Expect each computer to have different files.** Harvests are run on more than
   one computer, so a file missing from one may be on another. A missing file is not
   a sign that something is unused or broken.
-- **Keep shared information in GitHub.** Anything both people need, such as failure
-  counts and portal review decisions, belongs in `registry/` or `reports/`.
+- **Keep shared information in GitHub.** Anything both people need belongs in
+  `registry/` or `reports/`.
 - **Explain missing files.** When the dashboard cannot find a local file, it should
   say the file may be on another computer.
 
 ## Decisions made
 
-- **Unreachable portals:** Hold their records. List a site for review
-  after 3 failed harvests in a row over at least 30 days, or when its record count
-  drops by 25% or more. Only a person can retire a portal. See
-  [the rules](improvement-plan/bugs.md#1-a-portal-outage-is-treated-as-deleted-records).
+- **Unreachable portals:** On hold. Holding records in the harvesters was judged too
+  complex, so harvests unpublish missing records as before. Revisit this with the GBL
+  Admin changes. See
+  [the saved version](improvement-plan/bugs.md#1-a-portal-outage-is-treated-as-deleted-records).
 - **One-off scripts:** Keep them all for now and document them better. See
   [the list](improvement-plan/unused-code.md#one-off-scripts-to-document).
 - **ArcGIS keywords:** Keep the spaces.

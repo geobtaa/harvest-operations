@@ -16,13 +16,6 @@ from utils.harvester_helpers import (
     match_metadata_defaults,
     required_config_path,
 )
-from utils.portal_review import (
-    apply_moved_endpoints,
-    is_retired_portal,
-    load_portal_decisions,
-    plan_portal_holds,
-    reached_harvest_records,
-)
 from utils.registry_uploads import build_uploads_from_registry
 from utils.temporal_fields import create_date_range, infer_temporal_coverage_from_title
 
@@ -44,10 +37,6 @@ class CkanHarvester(BaseHarvester):
         self.report_output_path = self.config["output_report_csv"]
         self._hub_metadata_lookup = None
         self._harvest_report_rows = []
-        self._portal_decisions = load_portal_decisions(
-            self.config.get("portal_decisions_csv", ""), "ckan"
-        )
-        self._hold_plan = None
         if self.workflow_input_path:
             required_config_path(self.config, "input_csv", "CKAN")
             self.base_url = str(self.config.get("base_url", "")).rstrip("/")
@@ -77,21 +66,7 @@ class CkanHarvester(BaseHarvester):
                 self._hub_metadata_lookup = load_metadata_lookup(self.hub_metadata_path)
 
             workflow_df = pd.read_csv(self.workflow_input_path, dtype=str).fillna("")
-            harvest_records = apply_moved_endpoints(
-                workflow_df.to_dict(orient="records"), self._portal_decisions
-            )
-            for harvest_record in harvest_records:
-                if is_retired_portal(harvest_record, self._portal_decisions):
-                    message = (
-                        f"[CKAN] Skipped {harvest_record.get('Title', '')}: marked as retired. "
-                        "Its records will be unpublished."
-                    )
-                    self._harvest_report_rows.append(
-                        build_harvest_report_run_row(harvest_record, "retired", message, 0)
-                    )
-                    yield message
-                    continue
-
+            for harvest_record in workflow_df.to_dict(orient="records"):
                 hub_defaults = match_metadata_defaults(
                     harvest_record,
                     self._hub_metadata_lookup or {},
@@ -142,8 +117,6 @@ class CkanHarvester(BaseHarvester):
                         )
                     )
                 except Exception as exc:
-                    # Records from earlier pages are incomplete, so flatten() drops them.
-                    source["failed"] = True
                     message = f"[CKAN] Error fetching {site_code or site_title}: {exc}"
                     self._harvest_report_rows.append(
                         build_harvest_report_run_row(
@@ -191,13 +164,7 @@ class CkanHarvester(BaseHarvester):
                 break
 
     def flatten(self, harvested_records):
-        # Fetching must finish first: a later page can mark the whole portal as failed.
-        records = [record for record in harvested_records if isinstance(record, dict)]
-        return [
-            record
-            for record in records
-            if not (record.get("_ckan_source") or {}).get("failed")
-        ]
+        return [record for record in harvested_records if isinstance(record, dict)]
 
     def build_dataframe(self, flattened_items):
         df = pd.DataFrame(flattened_items)
@@ -281,11 +248,7 @@ class CkanHarvester(BaseHarvester):
         )
 
         if self.workflow_input_path:
-            harvest_record_df = reached_harvest_records(
-                build_updated_harvest_record_rows(self.workflow_input_path, today),
-                self._harvest_report_rows,
-                self._portal_decisions,
-            )
+            harvest_record_df = build_updated_harvest_record_rows(self.workflow_input_path, today)
             if not harvest_record_df.empty:
                 df = pd.concat([df, harvest_record_df], ignore_index=True)
 
@@ -300,21 +263,12 @@ class CkanHarvester(BaseHarvester):
     def write_outputs(self, primary_df, distributions_df=None):
         distributions_df = generate_secondary_table(primary_df.copy(), self.distribution_types)
         results = super().write_outputs(primary_df, distributions_df)
-        self._hold_plan = plan_portal_holds(
-            self._harvest_report_rows,
-            results["primary_csv"],
-            self.config["primary_registry_csv"],
-            self._portal_decisions,
-            self.config.get("portal_decisions_csv", ""),
-            check_unlisted=bool(self.config.get("build_uploads")),
-        )
         results["report_csv"] = write_harvest_report(
             self._harvest_report_rows,
             results["primary_csv"],
             self.config["primary_registry_csv"],
             self.report_output_path,
             source_label="CKAN",
-            hold_plan=self._hold_plan,
         )
         return results
 
@@ -326,7 +280,6 @@ class CkanHarvester(BaseHarvester):
                 source_label="CKAN",
                 default_source="ckan",
                 retired_resource_class="Datasets",
-                hold_plan=self._hold_plan,
             )
         return super().build_uploads(results)
 

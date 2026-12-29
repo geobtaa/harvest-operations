@@ -7,7 +7,6 @@
     body { font-family: sans-serif; margin: 2em; }
     h2, h3 { margin-top: 1.5em; }
   </style>
-  <link rel="stylesheet" href="/static/portal-review.css" />
 </head>
 <body>
   <h1>CKAN Harvester</h1>
@@ -36,8 +35,6 @@
     changed records, are written under <code>outputs/to_upload/</code>. The
     registries are then replaced with the current active snapshot.</p>
 
-  <section id="portal-review" data-source="ckan"></section>
-
   <h3>Run CKAN Harvester</h3>
   <button onclick="runHarvester()">Run Harvester</button>
   <pre id="stream-output" style="border:1px solid #ccc; padding:1em; margin-top:1em; height:300px; overflow:auto;"></pre>
@@ -52,7 +49,6 @@
       eventSource.onmessage = function (event) {
         if (event.data === "DONE") {
           eventSource.close();
-          window.loadPortalReview();
         } else {
           output.textContent += event.data + "\n";
           output.scrollTop = output.scrollHeight;
@@ -65,6 +61,5 @@
       };
     }
   </script>
-  <script src="/static/portal-review.js"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ import pytest
 from harvesters.arcgis import (
     ArcGISHarvester,
     arcgis_clean_creator_values,
+    arcgis_map_resource_fields,
 )
 from utils.harvest_reports import write_harvest_report
 from utils.registry_uploads import build_uploads_from_registry
@@ -714,3 +715,8 @@ def test_arcgis_harvester_rejects_duplicate_endpoints_for_different_codes(tmp_pa
             list(harvester.fetch())
 
     mock_get.assert_not_called()
+
+
+def test_arcgis_keywords_keep_spaces() -> None:
+    fields = arcgis_map_resource_fields(pd.Series([{"keyword": ["gis", "inland waters"]}]))
+    assert fields.loc[0, "Keyword"] == "gis|inland waters"
