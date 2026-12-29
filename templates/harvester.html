@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ page.title }}</title>
+  <link rel="stylesheet" href="/static/dashboard.css" />
+</head>
+<body>
+  <header class="page-header">
+    <a href="/static/task-dashboard.html">← Harvest Task Dashboard</a>
+    <h1>{{ page.title }}</h1>
+    <p class="lede">{{ page.summary | text }}</p>
+    {% if page.links %}
+    <p class="page-links">
+      {% for link in page.links %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+    </p>
+    {% endif %}
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Before you run</h2>
+      <ul>
+        {% for item in page.before %}<li>{{ item | text }}</li>{% endfor %}
+        <li>Keep this page open until the run is finished. Closing it stops the harvest, unless files are already being saved.</li>
+      </ul>
+    </section>
+
+    {% if page.prepare %}
+    <section class="panel">
+      <h2>{{ page.prepare.title }}</h2>
+      <p>{{ page.prepare.text | text }}</p>
+      <form class="run-form" data-stream="{{ page.prepare.stream }}">
+        <button type="submit">{{ page.prepare.button }}</button>
+        <span class="run-status" data-state="idle" role="status">Not run yet</span>
+        <pre class="run-log" aria-label="Messages" hidden></pre>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="panel panel--run">
+      <h2>Run the harvester</h2>
+      <form class="run-form" data-stream="/jobs/{{ job_id }}/stream">
+        {% if options_template %}{% include options_template %}{% endif %}
+        <button id="run-button" type="submit">{{ page.button or "Run Harvester" }}</button>
+        <span class="run-status" data-state="idle" role="status">Not run yet</span>
+        <pre class="run-log" aria-label="Messages" hidden></pre>
+        <div class="run-results" hidden></div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>What to do next</h2>
+      <ol>
+        {% for item in page.after %}<li>{{ item | text }}</li>{% endfor %}
+      </ol>
+    </section>
+
+    {% if page.panel_script %}
+    <div id="{{ page.panel_id }}"></div>
+    <script src="{{ page.panel_script }}" defer></script>
+    {% endif %}
+
+    <details class="panel">
+      <summary>Files and settings</summary>
+      <p>Settings: <code>config/{{ job_id }}.yaml</code></p>
+      <ul>
+        {% for item in page.outputs %}<li>{{ item | text }}</li>{% endfor %}
+      </ul>
+    </details>
+  </main>
+  <script src="/static/run-job.js"></script>
+</body>
+</html>

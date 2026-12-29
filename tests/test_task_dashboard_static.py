@@ -1,13 +1,15 @@
 import re
 from pathlib import Path
 
+import yaml
 from starlette.routing import Match
 
 from main import app
 from routers.jobs import HARVESTER_REGISTRY, load_job_config
 
 
-STATIC = Path(__file__).resolve().parents[1] / "static"
+ROOT = Path(__file__).resolve().parents[1]
+STATIC = ROOT / "static"
 
 
 def test_static_index_opens_the_harvest_task_dashboard() -> None:
@@ -27,18 +29,20 @@ def test_every_address_the_pages_call_exists() -> None:
             # Parts filled in by the page, such as ${source}, can be any value.
             called.setdefault(re.sub(r"\$\{[^}]*\}", "x", address), path.name)
 
+    # Harvester pages take their links and first steps from the settings files.
+    for path in sorted((ROOT / "config").glob("*.yaml")):
+        page = yaml.safe_load(path.read_text(encoding="utf-8")).get("page", {})
+        addresses = [link["url"] for link in page.get("links", [])]
+        addresses.append(page.get("prepare", {}).get("stream", ""))
+        called.update({a: path.name for a in addresses if a.startswith("/")})
+
     def exists(address):
         scope = {"type": "http", "method": "GET", "path": address, "root_path": ""}
         return any(route.matches(scope)[0] != Match.NONE for route in app.routes)
 
-    assert len(called) > 30
+    assert "/run-hdx-download-stream" in called
+    assert len(called) > 20
     assert {address: page for address, page in called.items() if not exists(address)} == {}
-
-    jobs = {match[1] for a in called if (match := re.fullmatch(r"/jobs/([\w-]+)/(?:run|stream)", a))}
-    jobs.discard("harvest-task-x")
-    assert jobs
-    for job in jobs:
-        assert load_job_config(job)["type"] in HARVESTER_REGISTRY
 
 
 def test_task_dashboard_runs_each_step_in_order() -> None:

@@ -13,7 +13,7 @@ from dashboard.harvest_task_dashboard import (
 def test_harvest_task_dashboard_links_ckan_workflow_to_static_page() -> None:
     assert HARVEST_WORKFLOW_STATIC_PAGES["py_ckan"] == {
         "label": "CKAN Harvester",
-        "url": "/static/ckan.html",
+        "url": "/harvesters/ckan",
     }
 
 
@@ -117,8 +117,8 @@ def test_harvest_task_dashboard_lists_frequent_harvesters(
     assert harvesters[-1]["harvest_record_url"] == (
         "https://geomg.lib.umn.edu/admin/documents/harvest_08a-04/edit"
     )
-    assert harvesters[-1]["static_page_url"] == "/static/pasda-metadata.html"
-    assert harvesters[-2]["static_page_url"] == "/static/standalone-websites.html"
+    assert harvesters[-1]["static_page_url"] == "/harvesters/pasda"
+    assert harvesters[-2]["static_page_url"] == "/harvesters/standalone-websites"
 
 
 def test_harvest_task_dashboard_lists_and_renders_historical_workflow_reports(
@@ -1087,9 +1087,9 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "f%5Bb1g_publication_state_s%5D%5B%5D=draft" in dashboard_html
     assert "Workflow Run Queue" in dashboard_html
     assert "Open ArcGIS Harvester" in dashboard_html
-    assert "/static/arcgis.html" in dashboard_html
+    assert "/harvesters/arcgis" in dashboard_html
     assert "Open Socrata Harvester" in dashboard_html
-    assert "/static/socrata.html" in dashboard_html
+    assert "/harvesters/socrata" in dashboard_html
     assert "Open PASDA Harvester" in dashboard_html
     assert "within the next month" in dashboard_html
     assert dashboard_html == public_dashboard_html
@@ -1319,14 +1319,14 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
         "py_socrata",
         "py_pasda",
     ]
-    assert workflow_queue["workflows"][0]["static_page_url"] == "/static/arcgis.html"
+    assert workflow_queue["workflows"][0]["static_page_url"] == "/harvesters/arcgis"
     assert workflow_queue["workflows"][0]["queue_count"] == 1
     assert workflow_queue["workflows"][0]["due_now_count"] == 1
     assert workflow_queue["workflows"][0]["workflow_input_csv"].endswith(
         "harvest-workflow-inputs/py-arcgis-hub.csv"
     )
-    assert workflow_queue["workflows"][1]["static_page_url"] == "/static/socrata.html"
-    assert workflow_queue["workflows"][2]["static_page_url"] == "/static/pasda-metadata.html"
+    assert workflow_queue["workflows"][1]["static_page_url"] == "/harvesters/socrata"
+    assert workflow_queue["workflows"][2]["static_page_url"] == "/harvesters/pasda"
     assert workflow_queue["workflows"][2]["next_due_date"] == "2026-04-05"
     assert workflow_queue["workflows"][2]["due_now_count"] == 0
     assert workflow_queue["source_downloads"][0]["url"].endswith(

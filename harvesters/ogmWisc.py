@@ -69,7 +69,10 @@ class OgmWiscHarvester(BaseHarvester):
     def fetch(self):
         """Fetch UW-Madison OGM JSON records from the configured source mode."""
         if self.source_mode == "local_json":
-            return fetch_local_json_tree(self.json_path)
+            records = fetch_local_json_tree(self.json_path)
+            if not records:
+                raise FileNotFoundError(f"No JSON records were found in {self.json_path}.")
+            return records
 
         if self.source_mode == "github_tarball":
             session = build_github_session(self.config)

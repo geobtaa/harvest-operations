@@ -59,19 +59,19 @@ HARVEST_RECORD_LINKS = {
 HARVEST_WORKFLOW_STATIC_PAGES = {
     "py_arcgis_hub": {
         "label": "ArcGIS Harvester",
-        "url": "/static/arcgis.html",
+        "url": "/harvesters/arcgis",
     },
     "py_chicago_luna": {
         "label": "Chicago Luna Harvester",
-        "url": "/static/chicago-luna.html",
+        "url": "/harvesters/chicago-luna",
     },
     "py_ckan": {
         "label": "CKAN Harvester",
-        "url": "/static/ckan.html",
+        "url": "/harvesters/ckan",
     },
     "py_hdx": {
         "label": "HDX Harvester",
-        "url": "/static/hdx.html",
+        "url": "/harvesters/hdx",
     },
     "py_oai_qdc": {
         "label": "OAI QDC Harvester",
@@ -79,27 +79,27 @@ HARVEST_WORKFLOW_STATIC_PAGES = {
     },
     "py_ogm_aardvark": {
         "label": "OpenGeoMetadata Aardvark Harvester",
-        "url": "/static/ogm-aardvark.html",
+        "url": "/harvesters/ogm-aardvark",
     },
     "py_ogm_wisc": {
         "label": "OpenGeoMetadata Wisconsin Harvester",
-        "url": "/static/ogmWisc.html",
+        "url": "/harvesters/ogmWisc",
     },
     "py_ogmwisc": {
         "label": "OpenGeoMetadata Wisconsin Harvester",
-        "url": "/static/ogmWisc.html",
+        "url": "/harvesters/ogmWisc",
     },
     "py_pasda": {
         "label": "PASDA Harvester",
-        "url": "/static/pasda-metadata.html",
+        "url": "/harvesters/pasda",
     },
     "py_socrata": {
         "label": "Socrata Harvester",
-        "url": "/static/socrata.html",
+        "url": "/harvesters/socrata",
     },
     "standalone-websites": {
         "label": "Standalone Website Link Check",
-        "url": "/static/standalone-websites.html",
+        "url": "/harvesters/standalone-websites",
     },
 }
 
@@ -147,7 +147,7 @@ FREQUENT_HARVESTERS = (
         "group": "Single-site tasks",
         "static_page": {
             "label": "PASDA Metadata Directory Harvester",
-            "url": "/static/pasda-metadata.html",
+            "url": "/harvesters/pasda",
         },
         "harvest_record_code": "08a-04",
         "harvest_record_workflow": "py_pasda_metadata_directory",

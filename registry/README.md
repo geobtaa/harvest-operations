@@ -192,7 +192,7 @@ report unchanged.
 
 ### PASDA dashboard workflow
 
-The S3 controls are on `/static/pasda-metadata.html`.
+The S3 controls are on `/harvesters/pasda`.
 Use that page, the Metadata Directory Harvester, for the XML harvest too. On
 subsequent runs:
 

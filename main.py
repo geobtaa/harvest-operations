@@ -12,6 +12,7 @@ from dashboard.build_pages_site import (
 )
 from routers import arcgis_curation as arcgis_curation_router
 from routers import ckan_curation as ckan_curation_router
+from routers import harvester_pages as harvester_pages_router
 from routers import jobs as jobs_router
 from routers import oai_pmh as oai_pmh_router
 from routers import pasda_s3 as pasda_s3_router
@@ -23,6 +24,7 @@ app = FastAPI()
 
 # Register routers
 app.include_router(jobs_router.router)
+app.include_router(harvester_pages_router.router)
 app.include_router(arcgis_curation_router.router)
 app.include_router(ckan_curation_router.router)
 app.include_router(socrata_curation_router.router)

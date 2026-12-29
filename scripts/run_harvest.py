@@ -4,16 +4,17 @@
 The harvester pages use this script. To run it yourself:
 
     uv run python scripts/run_harvest.py ckan
-    uv run python scripts/run_harvest.py arcgis --test-run
-    uv run python scripts/run_harvest.py umedia --date-added-on-or-after 2026-01-31
+    uv run python scripts/run_harvest.py arcgis --option test_run=true
+    uv run python scripts/run_harvest.py umedia --option date_added_on_or_after=2026-01-31
 """
 
 import argparse
 import csv
-from datetime import date
+import json
 import os
 from pathlib import Path
 import random
+import re
 import signal
 import subprocess
 import sys
@@ -23,7 +24,11 @@ import traceback
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from routers.jobs import HARVESTER_REGISTRY, load_job_config  # noqa: E402
+from routers.jobs import (  # noqa: E402
+    HARVESTER_REGISTRY,
+    load_job_config,
+    parse_harvest_options,
+)
 
 
 def create_arcgis_test_input_csv(source_csv: str, sample_size: int = 3) -> tuple[str, int]:
@@ -63,26 +68,19 @@ def arcgis_test_run_config(config: dict, temp_input_path: str) -> dict:
     }
 
 
-def run_harvest(
-    job_id: str, test_run: bool = False, date_added_on_or_after: date | None = None
-) -> dict:
+def run_harvest(job_id: str, options: dict[str, str] | None = None) -> dict:
     config = load_job_config(job_id)
     harvester_type = config.get("type")
     if harvester_type not in HARVESTER_REGISTRY:
         raise ValueError(f"{job_id} is not a harvest job.")
-    if test_run and harvester_type != "arcgis":
-        raise ValueError("Only the ArcGIS harvest has a test run.")
-    if date_added_on_or_after and harvester_type != "umedia":
-        raise ValueError("Only the uMedia harvest can be limited by date added.")
+    config.update(parse_harvest_options(harvester_type, options or {}))
 
     temp_input_path = None
     try:
-        if test_run:
+        if config.pop("test_run", False):
             temp_input_path, count = create_arcgis_test_input_csv(config["input_csv"])
             config = arcgis_test_run_config(config, temp_input_path)
             print(f"Test run: using {count} hubs picked at random.")
-        if date_added_on_or_after:
-            config["date_added_on_or_after"] = date_added_on_or_after.isoformat()
 
         harvester = HARVESTER_REGISTRY[harvester_type](config)
         finish_saving_before_stopping(harvester)
@@ -90,6 +88,41 @@ def run_harvest(
     finally:
         if temp_input_path:
             os.unlink(temp_input_path)
+
+
+def summarize_results(results: dict) -> dict:
+    """List the files and counts from a harvest, for its page to show."""
+    uploads = results.get("upload_summary") or {}
+    files = []
+    for prefix, group in (("", results), ("Upload: ", uploads)):
+        for name, value in group.items():
+            if not isinstance(value, str) or not re.search(r"\.(csv|jsonl?)$", value):
+                continue
+            path = Path(value).resolve()
+            label = re.sub(r"_(csv|jsonl?)$", "", name).replace("_", " ")
+            if name.startswith("primary_upload"):
+                label = "records"
+            files.append(
+                {
+                    "label": prefix + label if prefix else label.capitalize(),
+                    "path": str(path.relative_to(ROOT) if ROOT in path.parents else path),
+                }
+            )
+
+    counts = {
+        "New records": uploads.get("new_count"),
+        "Records to unpublish": uploads.get("retired_count"),
+        "Links to add": uploads.get("distribution_new_count"),
+        "Links to delete": uploads.get("distribution_delete_count"),
+        "Active websites": results.get("active_count"),
+        "Broken websites": results.get("inactive_count"),
+        "Skipped websites": results.get("skipped_count"),
+    }
+    return {
+        "files": files,
+        "counts": {name: count for name, count in counts.items() if count is not None},
+        "note": uploads.get("reason", ""),
+    }
 
 
 def finish_saving_before_stopping(harvester) -> None:
@@ -121,12 +154,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run one harvest.")
     parser.add_argument("job_id", help="Name of a settings file in config/, such as ckan")
     parser.add_argument(
-        "--test-run", action="store_true", help="ArcGIS only: harvest three random hubs"
+        "--option",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="Change a setting for this run. HARVEST_OPTIONS in routers/jobs.py lists them.",
     )
     parser.add_argument(
-        "--date-added-on-or-after",
-        type=date.fromisoformat,
-        help="uMedia only: harvest records added on or after this date (YYYY-MM-DD)",
+        "--json-result", action="store_true", help="Print the results for a web page"
     )
     args = parser.parse_args()
 
@@ -135,7 +170,10 @@ def main() -> int:
     os.chdir(ROOT)
     keep_mac_awake()
     try:
-        run_harvest(args.job_id, args.test_run, args.date_added_on_or_after)
+        options = dict(option.split("=", 1) for option in args.option)
+        results = run_harvest(args.job_id, options)
+        if args.json_result:
+            print("RESULT " + json.dumps(summarize_results(results)))
     except Exception as exc:
         traceback.print_exc()
         print(f"ERROR: {type(exc).__name__}: {exc}")

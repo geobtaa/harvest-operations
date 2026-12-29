@@ -2,9 +2,10 @@
 
 Part of the [improvement plan](../improvement-plan.md).
 
-This is based on the page code. The pages were not reviewed in a browser.
+**Status:** The harvester pages were finished on 2026-12-28 (steps 1, 2, and 4 below, and
+the PGC and Hyrax pages). Next are the home page, then the curation and OAI-PMH pages.
 
-## What is there now
+## What was there before
 
 - There are 19 HTML pages, each with its own styles and scripts.
 - 10 harvester pages have no link back to the dashboard.
@@ -42,17 +43,17 @@ Every harvester page would have the same parts in the same order:
 ## Work to do
 
 1. **Create shared styles and scripts.** Add one `static/dashboard.css` and one
-   `static/run-job.js`. Start from the styles on the task dashboard page.
+   `static/run-job.js`. Start from the styles on the task dashboard page. *Done.*
 2. **Create one harvester page template.** Fill it in from each harvester's YAML
-   file. A new harvester then gets a page without new HTML.
+   file. A new harvester then gets a page without new HTML. *Done. The text is in the
+   `page:` section of each settings file, and old page addresses still work.*
 3. **Combine the three curation pages** into one, with the source as a setting.
    Combine their three route files the same way.
 4. **Run jobs in the background** so other pages keep working, and allow only one
-   run of the same harvester at a time.
+   run of the same harvester at a time. *Done.*
 5. **Add pages for terminal-only tasks:** PGC, Hyrax, and single-portal ArcGIS
-   review.
+   review. *PGC and Hyrax (Oregon Digital) are done.*
 6. **Update the README.** It still describes the old home page and a CSV upload
-   step that no longer exists.
+   step that no longer exists. *Done.*
 
-Step 2 can use Jinja2, a common Python page template tool. It is already installed
-through another package but should be added to `pyproject.toml`.
+Step 2 uses Jinja2, a common Python page template tool.

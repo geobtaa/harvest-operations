@@ -1,9 +1,13 @@
-from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse
+import asyncio
 import csv
 from datetime import date
 import os
 from pathlib import Path
+import re
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, HTMLResponse
 import yaml
 
 from harvesters.arcgis import ArcGISHarvester
@@ -42,10 +46,10 @@ HARVESTER_REGISTRY = {
 
 
 router = APIRouter()
+_dashboard_task_lock = asyncio.Lock()
 
 
-OGM_GITHUB_JOB_IDS = {"ogmWisc", "ogm-aardvark"}
-OGM_GITHUB_ALLOWED_OVERRIDES = {
+OGM_OPTIONS = {
     "source_mode",
     "github_owner",
     "github_repo",
@@ -57,7 +61,13 @@ OGM_GITHUB_ALLOWED_OVERRIDES = {
     "github_path",
     "github_token_env",
 }
-OGM_AARDVARK_ALLOWED_OVERRIDES = {"preserve_source_metadata"}
+# Settings that a page, or the command line, may change for one run.
+HARVEST_OPTIONS = {
+    "arcgis": {"test_run"},
+    "umedia": {"date_added_on_or_after"},
+    "ogmWisc": OGM_OPTIONS,
+    "ogm_aardvark": OGM_OPTIONS | {"preserve_source_metadata"},
+}
 
 
 def load_job_config(job_id: str) -> dict:
@@ -92,64 +102,38 @@ def load_ogm_repo_options(csv_path: str = "config/ogm-repos.csv") -> list[dict]:
     return repositories
 
 
-async def load_job_overrides(job_id: str, request: Request) -> dict:
-    if job_id not in OGM_GITHUB_JOB_IDS:
-        return {}
-
-    if request.headers.get("content-length") in (None, "0"):
-        return {}
-
-    try:
-        payload = await request.json()
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Request body must be valid JSON.") from exc
-
-    if not payload:
-        return {}
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="Request body must be a JSON object.")
-
-    allowed_overrides = set(OGM_GITHUB_ALLOWED_OVERRIDES)
-    if job_id == "ogm-aardvark":
-        allowed_overrides.update(OGM_AARDVARK_ALLOWED_OVERRIDES)
-
-    unknown = sorted(set(payload) - allowed_overrides)
+def parse_harvest_options(harvester_type: str, options: dict[str, str]) -> dict:
+    """Check the options for one run and convert them from text. Blank ones are dropped."""
+    unknown = sorted(set(options) - HARVEST_OPTIONS.get(harvester_type, set()))
     if unknown:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported {job_id} option(s): {', '.join(unknown)}",
-        )
+        raise ValueError(f"Not an option for {harvester_type}: {', '.join(unknown)}.")
 
-    overrides = {key: value for key, value in payload.items() if value not in ("", None)}
-    if "preserve_source_metadata" in overrides and not isinstance(
-        overrides["preserve_source_metadata"], bool
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="preserve_source_metadata must be true or false.",
-        )
-    source_mode = overrides.get("source_mode")
-    if source_mode and source_mode not in {"local_json", "github_tarball", "github_commits"}:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported {job_id} source_mode '{source_mode}'.",
-        )
+    parsed = {name: value.strip() for name, value in options.items() if value.strip()}
+    for name in ("test_run", "preserve_source_metadata"):
+        if name in parsed:
+            if parsed[name] not in ("true", "false"):
+                raise ValueError(f"{name} must be true or false.")
+            parsed[name] = parsed[name] == "true"
 
-    if "github_recent_commits" in overrides:
+    if harvester_type == "umedia":
         try:
-            overrides["github_recent_commits"] = int(overrides["github_recent_commits"])
-        except (TypeError, ValueError) as exc:
-            raise HTTPException(
-                status_code=400,
-                detail="github_recent_commits must be a whole number.",
-            ) from exc
-        if overrides["github_recent_commits"] < 1:
-            raise HTTPException(
-                status_code=400,
-                detail="github_recent_commits must be at least 1.",
-            )
+            date.fromisoformat(parsed.get("date_added_on_or_after", ""))
+        except ValueError:
+            raise ValueError("Choose a date for the uMedia harvest.") from None
 
-    return overrides
+    modes = {"local_json", "github_tarball", "github_commits"}
+    if parsed.get("source_mode", "local_json") not in modes:
+        raise ValueError(f"source_mode must be one of: {', '.join(sorted(modes))}.")
+    if "github_recent_commits" in parsed:
+        if not re.fullmatch(r"[1-9]\d*", parsed["github_recent_commits"]):
+            raise ValueError("The commit count must be a whole number of at least 1.")
+        parsed["github_recent_commits"] = int(parsed["github_recent_commits"])
+    for name in ("github_since", "github_until"):
+        # GitHub needs a time as well as the date that the page asks for.
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", parsed.get(name, "")):
+            parsed[name] += "T00:00:00Z"
+    return parsed
+
 
 @router.get("/jobs")
 async def list_jobs():
@@ -170,66 +154,45 @@ async def list_jobs():
     return jobs
 
 
-@router.get("/jobs/ogm-aardvark/repositories")
-async def list_ogm_aardvark_repositories():
-    return {"repositories": load_ogm_repo_options()}
-
 @router.post("/jobs/{job_id}/run")
-async def run_job(job_id: str, request: Request):
+async def run_dashboard_task(job_id: str):
     """
-    Run a harvesting job by ID, loading its configuration from the config/ folder.
+    Run a dashboard task, such as Triage or Reports, and return its results.
     """
-    # Load job configuration
     job_cfg = load_job_config(job_id)
-    job_cfg.update(await load_job_overrides(job_id, request))
-
-    # Instantiate the correct harvester
-    harvester_type = job_cfg.get("type")
-
-    harvester_cls = HARVESTER_REGISTRY.get(harvester_type)
-    if not harvester_cls:
+    if job_cfg.get("type") != "task_dashboard":
         raise HTTPException(
             status_code=400,
-            detail=f"Unsupported harvester type '{harvester_type}'",
+            detail=f"'{job_id}' is not a dashboard task. Reload the page and try again.",
         )
-
-    harvester = harvester_cls(job_cfg)
-
-
-    # Run the full harvester workflow (fetch, normalize, write outputs)
-    results = harvester.harvest_pipeline()
-
+    # The tasks share files, so they take turns. Other pages keep working meanwhile.
+    async with _dashboard_task_lock:
+        results = await run_in_threadpool(HarvestTaskDashboardJob(job_cfg).harvest_pipeline)
     return {"status": "completed", **results}
 
 
 @router.get("/jobs/{job_id}/stream")
-async def stream_job(
-    job_id: str,
-    test_run: bool = Query(default=False, description="ArcGIS only."),
-    date_added_on_or_after: date | None = Query(
-        default=None, description="uMedia only, and required for it."
-    ),
-):
+async def stream_job(job_id: str, request: Request):
     """
     Run a harvest in the background and stream its messages to the page.
+    The options in the address are listed in HARVEST_OPTIONS.
     """
     harvester_type = load_job_config(job_id).get("type")
     if harvester_type not in HARVESTER_REGISTRY:
         raise HTTPException(status_code=400, detail=f"'{job_id}' is not a harvest job.")
-    if test_run and harvester_type != "arcgis":
-        raise HTTPException(status_code=400, detail="Only ArcGIS has a test run.")
-    if (date_added_on_or_after is not None) != (harvester_type == "umedia"):
-        raise HTTPException(
-            status_code=400,
-            detail="date_added_on_or_after is required for uMedia and not used elsewhere.",
-        )
+    options = dict(request.query_params)
+    try:
+        parse_harvest_options(harvester_type, options)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    options = []
-    if test_run:
-        options.append("--test-run")
-    if date_added_on_or_after:
-        options.append(f"--date-added-on-or-after={date_added_on_or_after}")
-    return stream_script(job_id, "scripts/run_harvest.py", job_id, *options)
+    return stream_script(
+        job_id,
+        "scripts/run_harvest.py",
+        job_id,
+        "--json-result",
+        *(f"--option={name}={value}" for name, value in options.items()),
+    )
 
 
 @router.get("/jobs/harvest-task-dashboard/view", response_class=HTMLResponse)
@@ -256,12 +219,20 @@ async def view_harvest_task_dashboard(
 
 @router.get("/reports/{filename:path}")
 async def view_report_file(filename: str):
-    report_path = Path("reports", filename)
-    reports_root = Path("reports").resolve()
-    resolved_report_path = report_path.resolve()
-    if reports_root not in resolved_report_path.parents or not resolved_report_path.is_file():
-        raise HTTPException(status_code=404, detail="Report not found")
-    return FileResponse(resolved_report_path)
+    return file_response("reports", filename)
+
+
+@router.get("/outputs/{filename:path}")
+async def download_output_file(filename: str):
+    return file_response("outputs", filename)
+
+
+def file_response(folder: str, filename: str) -> FileResponse:
+    root = Path(folder).resolve()
+    path = (root / filename).resolve()
+    if root not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(path)
 
 
 @router.get("/jobs/harvest-task-dashboard/workflow-queue")

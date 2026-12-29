@@ -13,7 +13,7 @@
       #pasda-s3-state { font-weight: bold; }
     </style>
     <h2>Sync metadata XMLs to S3</h2>
-    <p>After the <a href="/static/pasda-metadata.html">XML harvest</a> finishes:
+    <p>After the <a href="/harvesters/pasda">XML harvest</a> finishes:
       compare with S3, preview the selected files, upload missing XMLs, then compare again to verify.
       Identical XMLs are skipped, even after a full download.</p>
     <p id="pasda-s3-destinations"></p>

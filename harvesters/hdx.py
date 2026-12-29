@@ -39,15 +39,15 @@ class HdxHarvester(BaseHarvester):
         """Load datasets from a local HDX JSON file and yield them individually."""
         input_json = self.config.get("input_json")
         if not input_json or not os.path.exists(input_json):
-            yield f"[HDX] Error: input_json not found at {input_json}"
-            return
+            raise FileNotFoundError(
+                f"{input_json} is not on this computer. Download the metadata first."
+            )
 
-        try:
-            with open(input_json, "r", encoding="utf-8") as f:
-                resource_list = json.load(f)
-        except Exception as e:
-            yield f"[HDX] Error reading {input_json}: {e}"
-            return
+        with open(input_json, "r", encoding="utf-8") as f:
+            resource_list = json.load(f)
+        # Stop here, because an empty harvest would list every record to unpublish.
+        if not resource_list:
+            raise ValueError(f"{input_json} has no records. Download the metadata again.")
 
         yield f"[HDX] Loaded {len(resource_list)} records from {input_json}"
         yield from resource_list

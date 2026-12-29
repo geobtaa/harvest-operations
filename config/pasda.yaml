@@ -48,3 +48,27 @@ sample_strategy: mixed
 sample_seed: 42
 timeout: 30
 user_agent: "harvest-operations PASDA metadata-directory harvester"
+
+# Text for this harvester's page in the dashboard.
+page:
+  title: PASDA Metadata Directory Harvester
+  summary: Harvests the XML files in PASDA's metadata directory and matches them to PASDA
+    downloads and GeoJSON files.
+  before:
+  - Allow plenty of time. A full run may list the PASDA download folders and check thousands
+    of XML files.
+  - Unchanged XML files are reused, so only new and changed ones are downloaded.
+  after:
+  - Read the messages above for errors, and check that the counts look reasonable.
+  - Review and upload the files listed under Results.
+  - Sync the metadata XML files to S3 with the steps below.
+  - Commit the PASDA registry files.
+  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
+    tags, and sync it. Then close the GitHub issue.'
+  outputs:
+  - '`outputs/pasda/`: upload files for new, changed, and deleted records, and a summary of
+    changes.'
+  - '`registry/pasda_metadata_registry.csv` and `registry/pasda_normalized_registry.jsonl`:
+    updated at the end of the run.'
+  panel_id: pasda-s3-workflow
+  panel_script: /static/pasda-s3.js

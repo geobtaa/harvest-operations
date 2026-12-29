@@ -23,7 +23,7 @@ files needed for review and upload.
 8. Commit the dated ArcGIS report, updated registries, and regenerated dashboard
    reports together.
 
-The browser page is `/static/arcgis.html`. The workflow name used by the
+The browser page is `/harvesters/arcgis`. The workflow name used by the
 dashboard is `py_arcgis_hub`; its filename form is `py-arcgis-hub`.
 
 ## Required inputs

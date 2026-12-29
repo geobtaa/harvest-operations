@@ -44,7 +44,7 @@ def test_arcgis_test_mode_skips_uploads_and_registry_writes(monkeypatch, tmp_pat
 
     monkeypatch.setitem(run_harvest.HARVESTER_REGISTRY, "arcgis", FakeArcGIS)
 
-    run_harvest.run_harvest("arcgis", test_run=True)
+    run_harvest.run_harvest("arcgis", {"test_run": "true"})
 
     assert "Test run: using 3 hubs" in capsys.readouterr().out
     assert used["input_csv"] == str(source)
@@ -106,7 +106,7 @@ def test_umedia_date_reaches_the_harvester_and_turns_uploads_off(monkeypatch) ->
         lambda self: used.append(self),
     )
 
-    run_harvest.run_harvest("umedia", date_added_on_or_after=date(2024, 5, 15))
+    run_harvest.run_harvest("umedia", {"date_added_on_or_after": "2024-05-15"})
 
     assert used[0].date_added_on_or_after == date(2024, 5, 15)
     # A partial harvest must not unpublish the records it left out.
@@ -149,27 +149,115 @@ def test_pipeline_prints_fetch_messages_and_steps(monkeypatch, tmp_path, capsys)
 def test_stream_route_passes_each_sources_options(monkeypatch) -> None:
     monkeypatch.setattr(jobs, "stream_script", lambda *arguments: arguments)
 
-    def stream(job_id, test_run=False, added=None):
-        return asyncio.run(jobs.stream_job(job_id, test_run, added))
+    def stream(job_id, **options):
+        return asyncio.run(jobs.stream_job(job_id, Mock(query_params=options)))
 
     script = "scripts/run_harvest.py"
-    assert stream("ckan") == ("ckan", script, "ckan")
-    assert stream("arcgis", test_run=True) == ("arcgis", script, "arcgis", "--test-run")
-    assert stream("umedia", added=date(2024, 5, 15)) == (
-        "umedia",
-        script,
-        "umedia",
-        "--date-added-on-or-after=2024-05-15",
+    assert stream("ckan") == ("ckan", script, "ckan", "--json-result")
+    assert stream("arcgis", test_run="true")[-1] == "--option=test_run=true"
+    assert stream("umedia", date_added_on_or_after="2024-05-15")[-1] == (
+        "--option=date_added_on_or_after=2024-05-15"
     )
-    for arguments in (
-        ("ckan", True),
-        ("ckan", False, date(2024, 5, 15)),
-        ("umedia",),
-        ("pgc-inferred-bounding-boxes",),
-        ("missing-job",),
+    for job_id, options in (
+        ("ckan", {"test_run": "true"}),
+        ("arcgis", {"input_csv": "/etc/hosts"}),
+        ("umedia", {}),
+        ("umedia", {"date_added_on_or_after": "last week"}),
+        ("ogmWisc", {"source_mode": "elsewhere"}),
+        ("ogmWisc", {"github_recent_commits": "0"}),
+        ("pgc-inferred-bounding-boxes", {}),
+        ("missing-job", {}),
     ):
         with pytest.raises(HTTPException):
-            stream(*arguments)
+            stream(job_id, **options)
+
+
+def test_ogm_options_are_converted_for_the_harvester() -> None:
+    assert jobs.parse_harvest_options(
+        "ogm_aardvark",
+        {
+            "source_mode": "github_commits",
+            "github_repo": " edu.utexas ",
+            "github_path": "",
+            "github_recent_commits": "4",
+            "github_since": "2026-06-01",
+            "preserve_source_metadata": "true",
+        },
+    ) == {
+        "source_mode": "github_commits",
+        "github_repo": "edu.utexas",
+        "github_recent_commits": 4,
+        "github_since": "2026-06-01T00:00:00Z",
+        "preserve_source_metadata": True,
+    }
+
+
+def test_results_list_files_and_counts_for_the_page() -> None:
+    summary = run_harvest.summarize_results(
+        {
+            "primary_csv": "outputs/a_primary.csv",
+            "active_count": 0,
+            "upload_summary": {
+                "primary_upload_csv": str(ROOT / "outputs/to_upload/a.csv"),
+                "distribution_delete_csv": None,
+                "new_count": 2,
+            },
+        }
+    )
+
+    assert summary == {
+        "files": [
+            {"label": "Primary", "path": "outputs/a_primary.csv"},
+            {"label": "Upload: records", "path": "outputs/to_upload/a.csv"},
+        ],
+        "counts": {"New records": 2, "Active websites": 0},
+        "note": "",
+    }
+    assert run_harvest.summarize_results({"upload_summary": {"reason": "First run"}})["note"]
+
+
+@pytest.mark.parametrize(
+    ("job_id", "options", "message"),
+    [
+        ("hdx", {}, "Download the metadata first"),
+        ("chicago-luna", {}, "chicago_luna_download.py"),
+        ("ogmWisc", {"source_mode": "local_json"}, "No JSON records"),
+        ("ogm-aardvark", {"source_mode": "local_json"}, "Set json_path"),
+    ],
+)
+def test_harvest_with_missing_input_stops(monkeypatch, job_id, options, message) -> None:
+    load_config = jobs.load_job_config
+
+    def without_inputs(job):
+        config = load_config(job)
+        missing = {name: "inputs/missing-test-input" for name in config
+                   if name in ("input_json", "input_csv", "json_path")}
+        return {**config, **missing}
+
+    monkeypatch.setattr(run_harvest, "load_job_config", without_inputs)
+    # An empty harvest would list every record to unpublish.
+    monkeypatch.setattr(BaseHarvester, "write_outputs", Mock(side_effect=AssertionError))
+
+    with pytest.raises((FileNotFoundError, ValueError), match=message):
+        run_harvest.run_harvest(job_id, options)
+
+
+def test_only_dashboard_tasks_use_the_run_address() -> None:
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(jobs.run_dashboard_task("ckan"))
+    assert error.value.status_code == 400
+
+
+def test_output_files_open_only_from_their_folder(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "outputs").mkdir()
+    (tmp_path / "outputs" / "a.csv").touch()
+    (tmp_path / "secret.csv").touch()
+
+    assert jobs.file_response("outputs", "a.csv").path == tmp_path.resolve() / "outputs/a.csv"
+    for name in ("../secret.csv", "missing.csv", "", str(tmp_path / "secret.csv")):
+        with pytest.raises(HTTPException):
+            jobs.file_response("outputs", name)
 
 
 def stream_python(code: str) -> str:

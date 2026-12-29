@@ -78,7 +78,12 @@ class OgmAardvarkHarvester(BaseHarvester):
 
     def fetch(self):
         if self.source_mode == "local_json":
-            return fetch_local_json_tree(self.json_path)
+            if not self.config.get("json_path"):
+                raise ValueError("Set json_path in config/ogm-aardvark.yaml to a local folder.")
+            records = fetch_local_json_tree(self.json_path)
+            if not records:
+                raise FileNotFoundError(f"No JSON records were found in {self.json_path}.")
+            return records
 
         if self.source_mode == "github_tarball":
             session = build_github_session(self.config)

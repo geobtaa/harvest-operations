@@ -22,3 +22,20 @@ build_uploads: true
 
 output_primary_csv: outputs/umedia_primary.csv
 output_distributions_csv: outputs/umedia_distributions.csv
+
+# Text for this harvester's page in the dashboard.
+page:
+  title: uMedia Harvester
+  summary: Harvests map records from the University of Minnesota's uMedia that were added
+    on or after a date you choose.
+  before:
+  - Choose the date of the last harvest. Records added on that date are included.
+  after:
+  - Read the messages above for errors, and check that the counts look reasonable.
+  - Review the files before uploading them. They hold only the records added since your date,
+    so no records are listed to unpublish.
+  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
+    tags, and sync it. Then close the GitHub issue.'
+  outputs:
+  - '`outputs/YYYY-MM-DD_umedia_primary.csv`: all harvested records.'
+  - '`outputs/YYYY-MM-DD_umedia_distributions.csv`: the links for those records.'
