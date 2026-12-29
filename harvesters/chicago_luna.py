@@ -156,7 +156,6 @@ class ChicagoLunaHarvester(BaseHarvester):
 
     def add_defaults(self, df):
         df = super().add_defaults(df)
-        df["Code"] = df.get("Code", "12d-00")
         df["Member Of"] = df.get("Member Of", "64bd8c4c-8e60-4956-b43d-bdc3f93db488")
         df["Is Part Of"] = df.get("Is Part Of", "")
         return df
