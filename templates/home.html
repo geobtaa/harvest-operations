@@ -15,6 +15,7 @@
     {% set status = "waiting" if area.status == "blocked" else area.status or "" %}
     <span>{{ area.title }}{% if status %} <span class="pill pill--{{ status }}">{{ status | replace("-", " ") | replace("_", " ") | capitalize }}</span>{% endif %}</span>
     {% endfor %}
+    <a href="/collection-cycles">Edit</a>
   </section>
   {% endif %}
 

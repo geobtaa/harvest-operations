@@ -96,9 +96,10 @@ def test_build_pages_site_publishes_current_collection_cycle(tmp_path: Path) -> 
     cycle_path = tmp_path / "collection_cycles.json"
     cycle_path.write_text(
         json.dumps(
-            {
+            {"cycles": [{
                 "title": "Collection Cycles — Q3–Q4 2026",
-                "date_range": "July–December 2026",
+                "start": "2026-07-01",
+                "end": "2026-12-31",
                 "last_updated": "October 5, 2026",
                 "introduction": "A shared view of current priorities.",
                 "focus_areas": [
@@ -129,7 +130,7 @@ def test_build_pages_site_publishes_current_collection_cycle(tmp_path: Path) -> 
                         ],
                     },
                 ],
-            }
+            }]}
         ),
         encoding="utf-8",
     )
@@ -144,6 +145,7 @@ def test_build_pages_site_publishes_current_collection_cycle(tmp_path: Path) -> 
     assert "Map collection health" in index_html
     assert "Collection Cycles — Q3–Q4 2026" in priorities_html
     assert "A shared view of current priorities." in priorities_html
+    assert "July-December 2026" in priorities_html
     assert "Last updated October 5, 2026" in priorities_html
     assert "Evaluate existing maps." in priorities_html
     assert "Cohort 3" in priorities_html

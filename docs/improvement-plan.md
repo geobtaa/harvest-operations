@@ -104,12 +104,13 @@ The PASDA file is also large. It works, so it is deferred until the harvester re
 
 ### 7. Refresh the live dashboard and Collection Cycles
 
-**Status:** Planned on 2026-12-29.
+**Status:** Started on 2026-12-29.
 
 - Give the public homepage and the Collection Cycles page the look of the local
   dashboard, with one heading per box and no small capitals labels.
 - Keep several cycles: current, next, and past.
 - Add a page to the local dashboard for adding the next cycle and checking off items.
+  *Done 2026-12-29.*
 
 ## Ground rules
 

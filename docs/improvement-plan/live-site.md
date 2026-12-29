@@ -2,7 +2,8 @@
 
 Part of the [improvement plan](../improvement-plan.md).
 
-**Status:** Planned on 2026-12-29. Not started.
+**Status:** Started on 2026-12-29. The Edit Collection Cycles page is built. The redesign
+of the live pages is next.
 
 This covers the public GitHub Pages site: its homepage and its Collection Cycles page
 (`/priorities/`). The local dashboard shows the same Collection Cycles page.
@@ -59,8 +60,9 @@ past. The live site only updates when something is pushed, so a new cycle become
 ## Work to do
 
 1. **Let the file hold several cycles.** Add start and end dates, and keep the current
-   cycle's text as it is.
-2. **Build the Edit Collection Cycles page**, then use it to add January-June 2027.
+   cycle's text as it is. *Done 2026-12-29.*
+2. **Build the Edit Collection Cycles page**, then use it to add January-June 2027. *The page
+   was built on 2026-12-29. The new cycle has not been added yet.*
 3. **Redesign the Collection Cycles page.**
 4. **Redesign the live homepage** and the pages that list past harvest reports.
 5. **Update the publishing workflow** so that changes to the shared styles and templates

@@ -4,10 +4,11 @@ import argparse
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from html import escape
-import json
 from pathlib import Path
 import re
 import shutil
+
+from dashboard.collection_cycles import current_cycle, date_range, load_cycles
 
 
 SITE_TITLE = "Harvest Task Dashboard Reports"
@@ -419,7 +420,7 @@ def parse_args() -> argparse.Namespace:
         "--collection-cycles",
         type=Path,
         default=DEFAULT_COLLECTION_CYCLES_PATH,
-        help="JSON file describing the current collection cycle.",
+        help="JSON file with the collection cycles.",
     )
     return parser.parse_args()
 
@@ -430,24 +431,15 @@ def main() -> None:
 
 
 def load_collection_cycle(path: Path | None) -> dict[str, object] | None:
-    if path is None or not path.is_file():
-        return None
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError(f"Collection cycle data in {path} must be a JSON object")
-    if not str(data.get("title", "")).strip():
-        raise ValueError(f"Collection cycle data in {path} must include a title")
-    focus_areas = data.get("focus_areas")
-    if not isinstance(focus_areas, list) or not focus_areas:
-        raise ValueError(f"Collection cycle data in {path} must include focus_areas")
-    return data
+    """Return the current collection cycle."""
+    return current_cycle(load_cycles(path)) if path is not None else None
 
 
 def _render_collection_cycle_panel(collection_cycle: dict[str, object] | None) -> str:
     if collection_cycle is None:
         return ""
     title = escape(str(collection_cycle.get("title", "Current priorities")))
-    date_range = escape(str(collection_cycle.get("date_range", "")))
+    dates = escape(date_range(collection_cycle))
     focus_areas = collection_cycle.get("focus_areas", [])
     area_items = [
         f'{escape(str(area.get("title", "")))} {_render_status_badge(area.get("status", ""))}'
@@ -455,13 +447,12 @@ def _render_collection_cycle_panel(collection_cycle: dict[str, object] | None) -
         if isinstance(area, dict) and str(area.get("title", "")).strip()
     ]
     area_list = "".join(f"<li>{area_item}</li>" for area_item in area_items)
-    period_html = f"<p>{date_range}</p>" if date_range else ""
     return f"""    <section class="current-focus" aria-labelledby="current-focus-heading">
       <div class="current-focus-header">
         <div>
           <p class="eyebrow">Current collection focus</p>
           <h2 id="current-focus-heading">{title}</h2>
-          {period_html}
+          <p>{dates}</p>
         </div>
         <a class="current-focus-link" href="priorities/">View priorities</a>
       </div>
@@ -485,7 +476,7 @@ def render_collection_cycle_page(
     back_href: str = "../",
 ) -> str:
     title = escape(str(collection_cycle.get("title", "Current priorities")))
-    date_range = escape(str(collection_cycle.get("date_range", "")))
+    dates = escape(date_range(collection_cycle))
     introduction = escape(str(collection_cycle.get("introduction", "")))
     last_updated = escape(str(collection_cycle.get("last_updated", "")))
     focus_areas = collection_cycle.get("focus_areas", [])
@@ -538,7 +529,7 @@ def render_collection_cycle_page(
     <header class="hero">
       <p class="eyebrow">Current collection focus</p>
       <h1>{title}</h1>
-      <p class="period">{date_range}</p>
+      <p class="period">{dates}</p>
       <p>{introduction}</p>
       {updated_html}
     </header>
@@ -564,6 +555,7 @@ def _render_focus_area(area: dict[str, object], index: int) -> str:
         if isinstance(workstream, dict)
     )
     period_html = f'<p class="period">{period}</p>' if period else ""
+    goal_html = f'<p class="goal"><strong>Goal:</strong> {goal}</p>' if goal else ""
     items_html = f"<ul>{item_html}</ul>" if item_html else ""
     workstreams_html = f'<div class="workstreams">{workstream_html}</div>' if workstream_html else ""
     outcome_html = (
@@ -573,7 +565,7 @@ def _render_focus_area(area: dict[str, object], index: int) -> str:
       <p class="eyebrow">Focus area {index}</p>
       <div class="title-row"><h2>{title}</h2>{status_html}</div>
       {period_html}
-      <p class="goal"><strong>Goal:</strong> {goal}</p>
+      {goal_html}
       {items_html}
       {workstreams_html}
       {outcome_html}

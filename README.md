@@ -211,11 +211,12 @@ How it works:
 You can also build the site locally with:
 
 ```bash
-uv run python dashboard/build_pages_site.py --reports-dir reports --output-dir site
+uv run python -m dashboard.build_pages_site --reports-dir reports --output-dir site
 ```
 
 That command writes a deployable static site into `site/`.
 
 The dashboard homepage and its public **Current collection focus** page are generated from
-`dashboard/collection_cycles.json`. Update that file when priorities or cycle language change;
-the Pages workflow republishes the site when the file is pushed to `main`.
+`dashboard/collection_cycles.json`. To change it, select **Edit** beside the Collection Cycles
+on the local dashboard. There you can check off items, change statuses, and add the next cycle.
+The Pages workflow republishes the site when the file is pushed to `main`.
