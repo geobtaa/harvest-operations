@@ -43,7 +43,7 @@ def create_date_range(row: dict, temporal_coverage: str) -> str:
     Create Date Range from Temporal Coverage or fallback to Date Modified or Issued.
 
     Logic:
-    - If Temporal Coverage is a year or range → Date Range = yyyy-yyyy
+    - If Temporal Coverage is a year or range from 1000 to 2099 → Date Range = yyyy-yyyy
     - Else if Temporal Coverage is "Last Modified: yyyy-mm-dd" → Date Range = yyyy-yyyy
     - Else if Date Issued is valid → Date Range = yyyy-yyyy
     - Else → Date Range = ""
@@ -52,7 +52,7 @@ def create_date_range(row: dict, temporal_coverage: str) -> str:
     modified = row.get('Date Modified', '') or ''
     date_range = ''
 
-    if re.match(r"^(19|20)\d{2}(-\d{4})?$", temporal_coverage):
+    if re.match(r"^(1\d{3}|20\d{2})(-\d{4})?$", temporal_coverage):
         if "-" in temporal_coverage:
             date_range = temporal_coverage
         else:

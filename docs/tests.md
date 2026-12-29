@@ -1,7 +1,7 @@
 # Test guide
 
 The tests check that harvests, uploads, and pages still work after a change. There
-are 725, and all of them together take well under a minute.
+are 730, and all of them together take well under a minute.
 
 ## Categories
 
@@ -9,7 +9,7 @@ are 725, and all of them together take well under a minute.
 | --- | --- | --- | --- | --- |
 | `harvests` | Regular harvests and upload files | 71 | Vital | Every pull request |
 | `pasda` | PASDA records and its S3 files | 172 | Vital | Every pull request |
-| `metadata` | Shared cleanup of dates, places, subjects, and creators | 104 | Vital | Every pull request |
+| `metadata` | Shared cleanup of dates, places, subjects, and creators | 109 | Vital | Every pull request |
 | `dashboard` | Task dashboard reports and GitHub issue syncing | 40 | Useful | Every pull request |
 | `occasional` | Harvesters that run once in a while, such as uMedia and OAI-PMH | 99 | Useful | Every pull request |
 | `pages` | Web pages and the addresses their buttons call | 35 | Useful | Every pull request |
