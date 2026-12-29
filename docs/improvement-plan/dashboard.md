@@ -4,8 +4,8 @@ Part of the [improvement plan](../improvement-plan.md).
 
 **Status:** The harvester pages were finished on 2026-12-28 (steps 1, 2, and 4 below, and
 the PGC and Hyrax pages), and so was the home page. The
-curation pages were combined and the OAI-PMH page was rebuilt on 2026-12-29. Next is a
-page for the single-portal ArcGIS review.
+curation pages were combined and the OAI-PMH page was rebuilt on 2026-12-29. The page
+for checking one ArcGIS portal followed, which finishes this step.
 
 ## What was there before
 
@@ -57,7 +57,7 @@ Every harvester page would have the same parts in the same order:
 4. **Run jobs in the background** so other pages keep working, and allow only one
    run of the same harvester at a time. *Done.*
 5. **Add pages for terminal-only tasks:** PGC, Hyrax, and single-portal ArcGIS
-   review. *PGC and Hyrax (Oregon Digital) are done.*
+   review. *Done. The review is now the Check an ArcGIS Portal page.*
 6. **Update the README.** It still describes the old home page and a CSV upload
    step that no longer exists. *Done.*
 

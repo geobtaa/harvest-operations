@@ -80,6 +80,10 @@ separately, and keeps the manual metadata review as a required step. New YAML jo
 created from each source's template and edited on that page. The settings that differ
 between sources are in `SOURCES` in `routers/curation.py`.
 
+The **Check an ArcGIS Portal** page harvests one portal, or one extra list of portals,
+without making upload files or changing the registry. It uses
+`scripts/run_arcgis_review.py`.
+
 The **OAI-PMH Harvester** page follows the same source-job model for university
 repositories. It discovers every `type: oai_qdc` YAML in `config/`, creates new
 settings files from `config/templates/oai_pmh.yaml`, and has a button for each step:

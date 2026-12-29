@@ -42,7 +42,7 @@ needs and creates.
 | --- | --- |
 | `build_uploads.py` | Compares the two newest harvests and builds upload files. See [its guide](build_uploads_readme.md). |
 | `build_distribution_upload_from_compare.py` | Builds an upload of distribution rows that are only in the newer CSV |
-| `run_arcgis_review.py` | Runs the ArcGIS harvest for selected portals without making upload files |
+| `run_arcgis_review.py` | Runs the ArcGIS harvest for selected portals without making upload files. The Check an ArcGIS Portal page uses it. |
 | `reprocess_pasda.py` | Rebuilds titles and places in a saved PASDA upload |
 | `upload_pasda_s3.py` | Uploads missing PASDA XML files to S3. It only previews unless you add `--apply`. |
 

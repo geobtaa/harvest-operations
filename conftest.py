@@ -42,7 +42,7 @@ FILES = {
         umedia_harvester umich_oai
     """,
     "pages": """
-        curation_page oai_pmh_browser
+        arcgis_check_page curation_page oai_pmh_browser
         home_page static_admin_pages page_addresses
     """,
     "one_off": """

@@ -25,6 +25,8 @@ page:
     url: https://github.com/geobtaa/harvest-operations/blob/main/static/arcgis.md
   - label: Past reports
     url: /jobs/harvest-task-dashboard/reports/py_arcgis_hub
+  - label: Check one portal
+    url: /arcgis-portal-check
   before:
   - In the dashboard, download both current CSVs and select **Generate Workflow Inputs**.
   - Check that `inputs/harvest-workflow-inputs/py-arcgis-hub.csv` lists every site.

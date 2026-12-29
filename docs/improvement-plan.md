@@ -81,8 +81,8 @@ Nothing runs them automatically today.
   home and harvester pages on 2026-12-28, and the OAI-PMH page on 2026-12-29.*
 - Turn the three nearly identical curation pages into one. *Done 2026-12-29.*
 - Group the home page into harvesters, curation, and reports. *Done 2026-12-28.*
-- Add pages for tasks that currently need the terminal. *PGC and Oregon Digital have
-  pages; the single-portal ArcGIS review still needs one.*
+- Add pages for tasks that currently need the terminal. *Done 2026-12-29: PGC,
+  Oregon Digital, and Check an ArcGIS Portal.*
 
 ### 6. Split the largest files (optional)
 

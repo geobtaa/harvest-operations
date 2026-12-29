@@ -147,6 +147,19 @@ fieldset .option-grid { margin: 0.6rem 0 0; }
 .card--orange { --edge: #e0a878; --tint: #fdeee0; }
 .card--purple { --edge: #b99fc9; --tint: #f1e8f6; }
 .card h2 { margin: 0 -1rem 0.7rem; padding: 0.4rem 1rem; background: var(--tint); font-size: 1.1rem; }
+.card-button {
+  display: block;
+  margin-bottom: 0.7rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.card-button:hover { border-color: var(--ink); }
 .card h3 { margin: 0 0 0.2rem; font-size: 1rem; }
 .card ul { margin: 0 0 0.5rem; padding-left: 1.2rem; }
 .card .page-links { margin: 0.4rem 0 0; }

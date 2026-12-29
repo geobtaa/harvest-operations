@@ -75,6 +75,7 @@
     <aside>
       <section id="harvest" class="card card--orange">
         <h2>Harvesters</h2>
+        <a class="card-button" href="/harvesters">Last runs, results, and harvest records →</a>
         {% if not has_records %}{{ missing_records() }}{% endif %}
         {% for group, items in harvesters.items() %}
         <h3>{{ group }}</h3>
@@ -88,7 +89,8 @@
           {% endfor %}
         </ul>
         {% endfor %}
-        <p><a href="/harvesters">Last runs, results, and harvest records</a></p>
+        <h3>Tools</h3>
+        <p><a href="/arcgis-portal-check" target="_blank">Check an ArcGIS portal</a></p>
       </section>
 
       <section id="curate" class="card card--purple">

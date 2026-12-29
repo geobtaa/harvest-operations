@@ -7,6 +7,7 @@ from dashboard.build_pages_site import (
     load_collection_cycle,
     render_collection_cycle_page,
 )
+from routers import arcgis_check as arcgis_check_router
 from routers import curation as curation_router
 from routers import harvester_pages as harvester_pages_router
 from routers import home as home_router
@@ -24,6 +25,7 @@ app.include_router(jobs_router.router)
 # Before the harvester pages, whose address would match /harvesters/oai-pmh first.
 app.include_router(oai_pmh_router.router)
 app.include_router(harvester_pages_router.router)
+app.include_router(arcgis_check_router.router)
 app.include_router(curation_router.router)
 app.include_router(pasda_s3_router.router)
 
