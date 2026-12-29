@@ -16,7 +16,6 @@ import json
 import logging
 import math
 import re
-import secrets
 import shutil
 import sqlite3
 import subprocess
@@ -52,11 +51,17 @@ from curation.embed_qgis_metadata import (  # noqa: E402
     write_metadata_to_gpkg,
 )
 from curation.thumbnails import create_vector_thumbnail  # noqa: E402
+from curation.shared_steps import (  # noqa: E402
+    CurationConfigError,
+    file_sha256,
+    generate_curated_id,
+    require_mapping,
+    resolve_path,
+    utc_now,
+)
 
 
 LOGGER = logging.getLogger(__name__)
-NANOID_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-NANOID_LENGTH = 12
 REVIEW_COLUMNS = (
     "series_id",
     "snapshot_year",
@@ -150,10 +155,6 @@ GEOMETRY_RESOURCE_TYPES = {
     "curvepolygon": "Polygon data",
     "multisurface": "Polygon data",
 }
-
-
-class CurationConfigError(ValueError):
-    """Raised when a MnCommons job is invalid."""
 
 
 @dataclass(frozen=True)
@@ -291,16 +292,6 @@ class ResourcePackage:
 VectorInspector = Callable[[Path], dict[str, Any]]
 
 
-def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _mapping(value: Any, label: str) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        raise CurationConfigError(f"{label} must be a mapping")
-    return value
-
-
 def _required_text(mapping: dict[str, Any], key: str, label: str) -> str:
     value = clean_text(str(mapping.get(key, "")))
     if not value:
@@ -311,7 +302,7 @@ def _required_text(mapping: dict[str, Any], key: str, label: str) -> str:
 def _metadata_overrides(mapping: dict[str, Any], label: str) -> dict[str, str]:
     """Read curator-selected Aardvark values from a configuration section."""
     raw = mapping.get("metadata_overrides") or {}
-    values = _mapping(raw, f"{label}.metadata_overrides")
+    values = require_mapping(raw, f"{label}.metadata_overrides")
     unknown = sorted(set(values) - set(PRIMARY_FIELD_ORDER))
     if unknown:
         raise CurationConfigError(
@@ -322,13 +313,6 @@ def _metadata_overrides(mapping: dict[str, Any], label: str) -> dict[str, str]:
         str(field): clean_text(str("" if value is None else value))
         for field, value in values.items()
     }
-
-
-def _resolve_path(value: str, config_path: Path) -> Path:
-    path = Path(value).expanduser()
-    return (
-        path.resolve() if path.is_absolute() else (config_path.parent / path).resolve()
-    )
 
 
 def _slug(value: str) -> str:
@@ -348,16 +332,16 @@ def load_job_config(path: Path) -> JobConfig:
     if not config_path.is_file():
         raise CurationConfigError(f"Job configuration does not exist: {config_path}")
     raw = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    root = _mapping(raw, "configuration")
+    root = require_mapping(raw, "configuration")
     if root.get("version") != 1:
         raise CurationConfigError("version must be 1")
 
-    job_raw = _mapping(root.get("job"), "job")
+    job_raw = require_mapping(root.get("job"), "job")
     job_id = _required_text(job_raw, "id", "job")
-    source_dir = _resolve_path(
+    source_dir = resolve_path(
         _required_text(job_raw, "source_directory", "job"), config_path
     )
-    work_dir = _resolve_path(
+    work_dir = resolve_path(
         _required_text(job_raw, "work_directory", "job"), config_path
     )
     if source_dir == work_dir or work_dir.is_relative_to(source_dir):
@@ -365,7 +349,7 @@ def load_job_config(path: Path) -> JobConfig:
             "job.work_directory must be outside the source directory"
         )
 
-    collection_raw = _mapping(root.get("collection"), "collection")
+    collection_raw = require_mapping(root.get("collection"), "collection")
     collection = CollectionSpec(
         collection_id=_required_text(collection_raw, "id", "collection"),
         title=_required_text(collection_raw, "title", "collection"),
@@ -384,7 +368,7 @@ def load_job_config(path: Path) -> JobConfig:
     if not collection.collection_id.startswith("b1g_"):
         raise CurationConfigError("collection.id must be a B1G ID beginning with b1g_")
 
-    metadata_raw = _mapping(root.get("metadata"), "metadata")
+    metadata_raw = require_mapping(root.get("metadata"), "metadata")
     accession_value = metadata_raw.get("accession_date", date.today().isoformat())
     metadata = MetadataDefaults(
         provider=_required_text(metadata_raw, "provider", "metadata"),
@@ -404,7 +388,7 @@ def load_job_config(path: Path) -> JobConfig:
     )
 
     review_raw = root.get("manual_review") or {}
-    review_mapping = _mapping(review_raw, "manual_review")
+    review_mapping = require_mapping(review_raw, "manual_review")
     required_fields_raw = review_mapping.get(
         "required_fields", list(DEFAULT_REQUIRED_REVIEW_FIELDS)
     )
@@ -416,10 +400,10 @@ def load_job_config(path: Path) -> JobConfig:
         )
     required_review_fields = tuple(field.strip() for field in required_fields_raw)
 
-    derivatives_raw = _mapping(root.get("derivatives") or {}, "derivatives")
+    derivatives_raw = require_mapping(root.get("derivatives") or {}, "derivatives")
     pmtiles_value = clean_text(str(derivatives_raw.get("pmtiles_config", "")))
     pmtiles_config = (
-        _resolve_path(pmtiles_value, config_path) if pmtiles_value else None
+        resolve_path(pmtiles_value, config_path) if pmtiles_value else None
     )
     if pmtiles_config is not None and not pmtiles_config.is_file():
         raise CurationConfigError(
@@ -435,7 +419,7 @@ def load_job_config(path: Path) -> JobConfig:
     parsed_series: list[SeriesSpec] = []
     for series_index, series_value in enumerate(series_raw, start=1):
         label = f"series[{series_index}]"
-        series_mapping = _mapping(series_value, label)
+        series_mapping = require_mapping(series_value, label)
         series_id = _required_text(series_mapping, "id", label)
         if series_id in seen_series:
             raise CurationConfigError(f"Duplicate series ID: {series_id}")
@@ -450,7 +434,7 @@ def load_job_config(path: Path) -> JobConfig:
         seen_years: set[int] = set()
         for version_index, version_value in enumerate(version_values, start=1):
             version_label = f"{label}.versions[{version_index}]"
-            version_mapping = _mapping(version_value, version_label)
+            version_mapping = require_mapping(version_value, version_label)
             try:
                 snapshot_year = int(version_mapping.get("snapshot_year"))
             except (TypeError, ValueError) as exc:
@@ -833,14 +817,6 @@ def evaluate_geopackage(
     }
 
 
-def file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def directory_sha256(path: Path) -> str:
     """Hash a directory as ordered relative paths plus file digests."""
     digest = hashlib.sha256()
@@ -869,15 +845,6 @@ def portable_path(path: Path) -> str:
         return path.resolve().relative_to(REPO_ROOT).as_posix()
     except ValueError:
         return str(path.resolve())
-
-
-def generate_curated_id(existing_ids: set[str]) -> str:
-    while True:
-        suffix = "".join(secrets.choice(NANOID_ALPHABET) for _ in range(NANOID_LENGTH))
-        candidate = f"b1g_{suffix}"
-        if candidate not in existing_ids:
-            existing_ids.add(candidate)
-            return candidate
 
 
 def load_manifest(job: JobConfig, *, required: bool = True) -> dict[str, Any]:

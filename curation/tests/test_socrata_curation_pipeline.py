@@ -310,7 +310,7 @@ def test_download_pages_past_the_default_thousand_row_limit(
         partial_path.write_bytes(b"partial geopackage")
 
     monkeypatch.setattr(pipeline.shutil, "which", lambda name: "/usr/bin/ogr2ogr")
-    monkeypatch.setattr(pipeline, "_run_command", fake_run_command)
+    monkeypatch.setattr(pipeline, "run_command", fake_run_command)
 
     result = download_socrata_geopackage(
         API_BASE,
