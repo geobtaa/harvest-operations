@@ -21,7 +21,7 @@ functions belong in `utils/` or at the end of the file.
 | OGM Aardvark | Yes | Done on 2026-12-28 |
 | Hyrax | Yes | Methods moved on 2026-12-28; still in use for Oregon Digital, so add a page |
 | Chicago Luna | Yes | Done on 2026-12-28 |
-| OAI | No | Used for several sites. Move 59 extra methods; do this one last |
+| OAI | Yes | Done on 2026-12-28; used for several sites |
 
 ISGS and PASDA Portal are not listed because they are being
 [deprecated](#deprecated-harvesters).
@@ -65,13 +65,16 @@ gave identical results before and after.
 
 Chicago Luna was done on 2026-12-28. Its saved data was not on this computer, so 8,300
 made-up records were used, many with real map titles. The results were identical before
-and after. OAI is the last one.
+and after.
+
+OAI was done on 2026-12-28. The saved Maryland, Michigan, and Minnesota (UDC) records
+and about 5,200 made-up records gave identical results before and after. The made-up
+records covered Iowa, Washington, and settings that no current site uses.
 
 ### 4. Keep them aligned
 
 **Status:** Added on 2026-12-28 as `tests/test_harvester_template.py`. It fails if a
-harvester class has a method outside the template. OAI, the only one not yet
-aligned, is listed in the test; remove it when it is finished.
+harvester class has a method outside the template.
 
 ## Deprecated harvesters
 
@@ -110,7 +113,6 @@ Portal. Keep them, with a note saying so.
 | `harvesters/pasda.py` | 4,640 | XML parsing, file matching, and registry |
 | `curation/src/curation/mncommons_curation_pipeline.py` | 2,456 | Shared curation steps |
 | `curation/src/curation/arcgis_curation_pipeline.py` | 2,259 | Shared curation steps |
-| `harvesters/oai_qdc.py` | 1,864 | Crosswalk, spatial, and distributions |
 
 The CKAN and Socrata curation pipelines already import shared steps from the
 ArcGIS one. Moving those steps into a neutral file, such as

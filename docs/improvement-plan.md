@@ -66,11 +66,12 @@ Nothing runs them automatically today.
 
 ### 4. Align the harvesters
 
-**Status:** In progress. Only the OAI harvester and the shared run path remain.
+**Status:** In progress. Only the shared run path remains.
 
 - Move the copied ArcGIS, CKAN, and Socrata code into `utils/`. *The upload,
   report, and lookup code moved in step 1.*
-- Bring the last older harvester, OAI, in line with the rules in `AGENTS.md`.
+- Bring the older harvesters in line with the rules in `AGENTS.md`. *Done on
+  2026-12-28.*
 - Run every harvester through one shared path instead of separate copies in
   `main.py`.
 
@@ -83,8 +84,8 @@ Nothing runs them automatically today.
 
 ### 6. Split the largest files (optional)
 
-The task dashboard, PASDA, and OAI files are 1,900 to 5,300 lines each. They
-work, so leave them until the steps above are done.
+The task dashboard and PASDA files are 4,600 to 5,300 lines each, and two curation
+files are over 2,200. They work, so leave them until the steps above are done.
 
 ## Ground rules
 

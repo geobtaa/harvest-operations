@@ -5,9 +5,6 @@ from pathlib import Path
 
 HARVESTERS = Path(__file__).resolve().parents[1] / "harvesters"
 
-# Remove a harvester from this list once its extra methods are moved.
-NOT_YET_ALIGNED = {"oai_qdc"}
-
 
 def class_methods(path: Path) -> set[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -25,5 +22,4 @@ def test_harvester_classes_have_only_template_methods() -> None:
     extra = {
         path.stem: sorted(class_methods(path) - template) for path in HARVESTERS.glob("*.py")
     }
-    # An aligned harvester left in the list also fails, so the list stays accurate.
-    assert {name for name, methods in extra.items() if methods} == NOT_YET_ALIGNED
+    assert {name: methods for name, methods in extra.items() if methods} == {}

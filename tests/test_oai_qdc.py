@@ -1,8 +1,15 @@
 from pathlib import Path
 
 import pandas as pd
+import yaml
 
-from harvesters.oai_qdc import OaiQdcHarvester
+from harvesters.oai_qdc import (
+    OaiQdcHarvester,
+    oai_build_distributions,
+)
+from utils.oai_crosswalk import route_identifier_values
+from utils.oai_pmh import load_configured_sets
+from utils.oai_records import build_record_id, parse_oai_page
 
 
 def _config(sets_csv: Path, **overrides) -> dict:
@@ -102,7 +109,9 @@ def test_oai_qdc_routes_iowa_foxml_identifier_values_to_b1g_image(tmp_path) -> N
         ]
     )
 
-    routed_df = harvester.oai_route_identifier_values(df)
+    routed_df = route_identifier_values(
+        df, harvester.identifier_prefix_field_map, harvester.field_separators
+    )
     row = routed_df.iloc[0]
 
     assert row["Identifier"] == "oai:test:123|https://digital.lib.uiowa.edu/node/123"
@@ -124,12 +133,14 @@ def test_oai_qdc_builds_iowa_ids_with_b1g_prefix_and_without_node(tmp_path) -> N
         )
     )
 
-    record_id = harvester.oai_build_id(
+    record_id = build_record_id(
         {
             "set_spec": "node:244482",
             "oai_identifier": "oai:digital.lib.uiowa.edu:node-38132",
         },
         "https://digital.lib.uiowa.edu/node/38132",
+        harvester.source_id_prefix,
+        harvester.id_set_spec_prefixes_to_strip,
     )
 
     assert record_id == "b1g_iowa_244482_38132"
@@ -155,7 +166,7 @@ def test_oai_qdc_prefers_plss_bbox_over_city_match(tmp_path) -> None:
         ]
     )
 
-    enriched_df = harvester.oai_enrich_spatial_fields(df)
+    enriched_df = harvester.derive_fields(df)
     row = enriched_df.iloc[0]
 
     assert row["Bounding Box"] == "1,2,3,4"
@@ -185,7 +196,7 @@ def test_oai_qdc_does_not_confuse_des_moines_city_with_des_moines_county(
         ]
     )
 
-    enriched_df = harvester.oai_enrich_spatial_fields(df)
+    enriched_df = harvester.derive_fields(df)
     row = enriched_df.iloc[0]
 
     assert row["Bounding Box"] == "DES_MOINES_COUNTY_BBOX"
@@ -225,7 +236,7 @@ def test_oai_qdc_distinguishes_iowa_state_county_and_city_matches(tmp_path) -> N
         ]
     )
 
-    enriched_df = harvester.oai_enrich_spatial_fields(df)
+    enriched_df = harvester.derive_fields(df)
 
     state_row = enriched_df.iloc[0]
     county_row = enriched_df.iloc[1]
@@ -255,17 +266,13 @@ def test_oai_qdc_accepts_inline_sets_without_a_sidecar_csv(tmp_path) -> None:
     harvester = OaiQdcHarvester(config)
 
     assert harvester.sets_csv is None
-    assert harvester.oai_load_sets() == [
+    assert load_configured_sets(harvester.config, harvester.project_root) == [
         {"set_spec": "maps", "set_title": "Map Collection"},
         {"set_spec": "aerials", "set_title": ""},
     ]
 
 
-def test_oai_qdc_parses_standard_oai_dc_records(tmp_path) -> None:
-    config = _config(tmp_path / "unused.csv")
-    config.pop("sets_csv")
-    config["sets"] = [{"set": "maps", "title": "Map Collection"}]
-    harvester = OaiQdcHarvester(config)
+def test_oai_qdc_parses_standard_oai_dc_records() -> None:
     xml_text = """<?xml version="1.0" encoding="UTF-8"?>
     <OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"
       xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/"
@@ -288,7 +295,7 @@ def test_oai_qdc_parses_standard_oai_dc_records(tmp_path) -> None:
     </OAI-PMH>
     """
 
-    records = harvester.oai_parse_xml(
+    records = parse_oai_page(
         xml_text,
         {"set_spec": "maps", "set_title": "Map Collection"},
     )
@@ -347,7 +354,7 @@ def test_oai_qdc_parses_dspace_qdc_and_uses_header_identifier_for_id(
     </OAI-PMH>
     """
 
-    records = harvester.oai_parse_xml(
+    records = parse_oai_page(
         xml_text,
         {"set_spec": "col_11299_57196", "set_title": "County Atlas Series"},
     )
@@ -420,7 +427,12 @@ def test_oai_qdc_filters_with_umd_rdf_and_emits_manifest_distribution(tmp_path) 
 
     records = harvester.flatten(harvester.parse(harvester.fetch()))
     primary_df = harvester.build_dataframe(records)
-    distributions_df = harvester.oai_build_distributions(primary_df)
+    distributions_df = oai_build_distributions(
+        primary_df,
+        harvester.config,
+        harvester.distribution_types,
+        harvester.source_id_prefix,
+    )
 
     assert primary_df["Title"].tolist() == ["Maryland"]
     manifest_rows = distributions_df.loc[
@@ -522,3 +534,21 @@ def test_oai_qdc_reconciles_existing_handle_inventory_during_write(
     assert ignored.to_dict("records") == [
         {"field": "Created At", "nonblank_value_count": "1"}
     ]
+
+
+def test_iowa_settings_name_a_working_manifest_builder() -> None:
+    config = yaml.safe_load(Path("config/iowa-library.yaml").read_text(encoding="utf-8"))
+    harvester = OaiQdcHarvester(config)
+    harvester.load_reference_data()
+    record = pd.DataFrame(
+        [{"ID": "a", "information": "https://digital.lib.uiowa.edu/node/38132"}]
+    )
+
+    distributions = oai_build_distributions(
+        record, config, harvester.distribution_types, harvester.source_id_prefix
+    )
+
+    assert (
+        "https://digital.lib.uiowa.edu/node/38132/iiif-p/manifest"
+        in distributions["distribution_url"].tolist()
+    )

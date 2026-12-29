@@ -9,6 +9,8 @@ import re
 from typing import Any
 from urllib.parse import urlparse
 
+from utils.field_values import normalize_space
+
 
 ALL_RECORDS_SET = "__all__"
 DEFAULT_OAI_USER_AGENT = "BTAA-Geoportal-OAI-PMH/1.0"
@@ -43,10 +45,6 @@ def raise_for_oai_status(response: Any) -> None:
             "allowlist the harvester's public IP address."
         )
     response.raise_for_status()
-
-
-def normalize_space(value: Any) -> str:
-    return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
 def slugify(value: Any) -> str:
