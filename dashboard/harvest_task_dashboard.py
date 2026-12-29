@@ -11,6 +11,8 @@ from urllib.parse import quote, urlencode
 import pandas as pd
 import requests
 
+from harvesters.standalone_websites import count_broken_links
+
 
 UNSCHEDULED_PERIODICITIES = {
     "",
@@ -2172,6 +2174,8 @@ class HarvestTaskDashboardJob:
             report_date_string = report_date.strftime("%Y-%m-%d")
             sites_checked = self._clean_value(summary.get("Sites Checked", ""))
             broken_links = self._clean_value(summary.get("Broken Links", ""))
+            if broken_links.isdigit():
+                broken_links = str(count_broken_links(report_path, int(broken_links)))
             action_rows.append(
                 {
                     "Action Month": report_date.strftime("%B %Y"),

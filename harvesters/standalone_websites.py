@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from pathlib import Path
+import time
 from typing import Any
 
 import pandas as pd
@@ -26,6 +27,8 @@ class StandaloneWebsiteLinkChecker(BaseHarvester):
         )
         config.setdefault("standalone_website_code", "w00_01")
         config.setdefault("timeout", 20)
+        config.setdefault("retry_wait", 15)
+        config.setdefault("retry_timeout", 60)
         config.setdefault("user_agent", "harvest-operations standalone website link checker")
         super().__init__(config)
         self.websites_path = Path(self.config["websites_csv"])
@@ -70,7 +73,13 @@ class StandaloneWebsiteLinkChecker(BaseHarvester):
             )
             print(standalone_website_link_check_log(result))
             results.append(result)
-        return results
+        return retry_inactive_links(
+            candidates,
+            results,
+            session=session,
+            wait=int(self.config["retry_wait"]),
+            timeout=int(self.config["retry_timeout"]),
+        )
 
     def flatten(self, harvested_metadata):
         return harvested_metadata
@@ -123,10 +132,13 @@ class StandaloneWebsiteLinkChecker(BaseHarvester):
             f"{self.today}_{self.report_output_path.name}"
         )
         report_df.to_csv(dated_report_path, index=False, encoding="utf-8")
+        broken_path = broken_links_path(dated_report_path)
+        broken_links_table(link_check_df).to_csv(broken_path, index=False, encoding="utf-8")
 
         return {
             "primary_csv": str(dated_primary_path),
             "report_csv": str(dated_report_path),
+            "broken_links_csv": str(broken_path),
             "checked_count": checked_count,
             "active_count": int(link_check_df["Link Status"].eq("Active").sum()),
             "inactive_count": inactive_count,
@@ -224,10 +236,62 @@ def check_standalone_website_link(
             result["Link Status"] = "Active" if is_active_link_status(response.status_code) else "Inactive"
         finally:
             response.close()
+    except requests.Timeout:
+        result["Link Status"] = "Inactive"
+        result["Error"] = f"no answer within {timeout} seconds"
     except requests.RequestException as exc:
         result["Link Status"] = "Inactive"
         result["Error"] = str(exc)
     return result
+
+
+def retry_inactive_links(
+    candidates: list[dict[str, str]],
+    results: list[dict[str, str]],
+    session: requests.Session,
+    wait: int,
+    timeout: int,
+) -> list[dict[str, str]]:
+    """Try each failed link once more, because some failures are only temporary."""
+    failed = [n for n, result in enumerate(results) if result["Link Status"] == "Inactive"]
+    if not failed:
+        return results
+
+    print(f"[Standalone websites] Trying {len(failed)} failed link(s) again in {wait} seconds.")
+    time.sleep(wait)
+    results = list(results)
+    for n in failed:
+        results[n] = check_standalone_website_link(candidates[n], session=session, timeout=timeout)
+        print(standalone_website_link_check_log(results[n]))
+    return results
+
+
+def broken_links_path(report_path: Path) -> Path:
+    """Return the file beside a report that names its broken links."""
+    return report_path.with_name(report_path.name.replace("_report.csv", "_broken_links.csv"))
+
+
+def broken_links_table(link_check_df: pd.DataFrame) -> pd.DataFrame:
+    broken = link_check_df.loc[link_check_df["Link Status"].eq("Inactive")]
+    reasons = broken["HTTP Status"].radd("HTTP ").where(broken["HTTP Status"].ne(""), broken["Error"])
+    return broken[["ID", "Title", "Identifier"]].assign(Reason=reasons, Reviewed="")
+
+
+def load_broken_links(report_path: Path) -> list[dict[str, Any]]:
+    """Read a report's broken links, noting any that a person marked as working."""
+    path = broken_links_path(report_path)
+    if not path.is_file():
+        return []
+    links = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if "Reviewed" not in links.columns:
+        links["Reviewed"] = ""
+    works = links["Reviewed"].str.strip().str.casefold().str.startswith("works")
+    return links.assign(Works=works).to_dict(orient="records")
+
+
+def count_broken_links(report_path: Path, reported: int) -> int:
+    """Subtract the links that a person marked as working from a report's count."""
+    return max(reported - sum(link["Works"] for link in load_broken_links(report_path)), 0)
 
 
 def clean_link_check_value(value: Any) -> str:

@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from dashboard.build_pages_site import DEFAULT_COLLECTION_CYCLES_PATH, load_collection_cycle
 from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
-from dashboard.harvester_list import build_harvester_list
+from dashboard.harvester_list import build_harvester_list, link_check_reports
 from routers.harvester_pages import templates
 from routers.jobs import load_job_config
 
@@ -33,6 +33,14 @@ def home(request: Request):
 @router.get("/harvesters", response_class=HTMLResponse)
 def all_harvesters(request: Request):
     return templates.TemplateResponse(request, "harvester_list.html", harvester_rows())
+
+
+@router.get("/standalone-website-reports", response_class=HTMLResponse)
+def standalone_website_reports(request: Request):
+    job = HarvestTaskDashboardJob(load_job_config("harvest-task-dashboard"))
+    return templates.TemplateResponse(
+        request, "link_check_reports.html", {"reports": link_check_reports(job)}
+    )
 
 
 @router.get("/static/task-dashboard.html", include_in_schema=False)

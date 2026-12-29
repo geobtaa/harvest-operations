@@ -83,7 +83,7 @@
           {% for item in items %}
           <li>
             <a href="{{ item.url }}" target="_blank">{{ item.label }}</a>
-            {% if item.warning %}<span class="pill pill--warning" title="{{ item.result }}">{{ item.warning }}</span>{% endif %}
+            {% if item.warning %}<a class="pill pill--warning" href="{{ item.reports_url }}" target="_blank" title="{{ item.result }}: open the reports">{{ item.warning }}</a>{% endif %}
             <span class="muted">{{ item.last_run }}</span>
           </li>
           {% endfor %}
