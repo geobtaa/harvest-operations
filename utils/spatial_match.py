@@ -195,6 +195,45 @@ def match_state_spatial(normalized_values, state_lookup, state_alias_lookup):
     return empty_match
 
 
+def load_nation_spatial_lookup(nations_csv_path):
+    """Build a lookup of country rows keyed by lowercase name and alternate name."""
+    lookup = {}
+    nations_df = pd.read_csv(nations_csv_path, encoding="utf-8", dtype=str).fillna("")
+    for _, row in nations_df.iterrows():
+        nation = {
+            "bounding_box": row.get("Bounding Box", ""),
+            "geometry": row.get("Geometry", ""),
+            "geonames": row.get("GeoNames ID", ""),
+        }
+        for name in (row.get("Label", ""), row.get("altLabel", "")):
+            if name.strip():
+                lookup[name.strip().lower()] = nation
+    return lookup
+
+
+def match_nation_spatial_values(place_names, nation_lookup, key):
+    """Return one field for each known country in a pipe-separated list of names."""
+    values = [
+        nation_lookup.get(name.strip().lower(), {}).get(key, "")
+        for name in str(place_names or "").split("|")
+    ]
+    return "|".join(value for value in values if value)
+
+
+def combine_bounding_boxes(bounding_boxes):
+    """Return one bounding box around all boxes in a pipe-separated list."""
+    boxes = [
+        coordinates
+        for coordinates in map(_bbox_coordinates, str(bounding_boxes or "").split("|"))
+        if coordinates
+    ]
+    if not boxes:
+        return ""
+
+    west, south, east, north = zip(*boxes)
+    return f"{min(west)},{min(south)},{max(east)},{max(north)}"
+
+
 def load_plss_bbox_lookup(plss_csv_path, state_abbr):
     plss_lookup = {}
     if not state_abbr:
