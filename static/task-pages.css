@@ -29,6 +29,11 @@ section[id^="triage-"] > section { margin-bottom: 1.4rem; }
 .records thead th:nth-child(1) { width: 34%; }
 .records thead th:nth-child(2) { width: 25%; }
 .records thead th:nth-child(4) { width: 9.5rem; }
+.records--todo thead th:nth-child(1) { width: 28%; }
+.records--todo thead th:nth-child(2) { width: auto; }
+.records--todo thead th:nth-child(3) { width: 11rem; }
+.records--todo thead th:nth-child(4) { width: 13rem; }
+.issue-links a { display: block; margin-bottom: 0.4rem; }
 .records td { overflow-wrap: anywhere; }
 .records .note { white-space: pre-wrap; }
 .timing { font-weight: 700; }

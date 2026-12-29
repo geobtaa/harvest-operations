@@ -1,0 +1,30 @@
+{% extends "saved_page.html" %}
+{% from "record_macros.html" import record_cells, record_button %}
+{% block intro %}For each task, open the Harvest record first, then create or open its GitHub issue. When it is complete, update Last Harvested, remove the Tags, sync, and rerun Triage.{% endblock %}
+{% block content %}
+<main class="card card--green">
+  {% if groups %}
+  <table class="harvesters records records--todo">
+    <thead><tr><th>Record</th><th>Timing</th><th>Harvest record</th><th>GitHub issue</th></tr></thead>
+    {% for group in groups %}
+    <tbody>
+      <tr><th colspan="4" scope="rowgroup">{{ group.label }} <span class="muted">({{ group.records | length }})</span></th></tr>
+      {% for record in group.records %}
+      <tr>
+        {{ record_cells(record, record.full_name) }}
+        <td>{{ record_button(record, "Open record") }}</td>
+        <td class="issue-links">
+          {% for issue in record.issues %}
+          <a href="{{ issue.url }}" target="_blank" rel="noreferrer">{{ issue.label }}</a>
+          {% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>Nothing is queued. Choose work from Triage.</p>
+  {% endif %}
+</main>
+{% endblock %}

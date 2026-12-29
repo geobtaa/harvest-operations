@@ -26,7 +26,7 @@ Each step is one commit.
 | 1 | Remove unused code | None | Done 2026-12-29 |
 | 2 | Retire the pages with no links | Those pages go away | Done 2026-12-29 |
 | 3 | Describe each page once, and have each button build only its own pages | None | Done 2026-12-29 |
-| 4 | Use one template and one set of styles, matching the rest of the dashboard | Pages look different | Triage done 2026-12-29 |
+| 4 | Use one template and one set of styles, matching the rest of the dashboard | Pages look different | Triage and To do done 2026-12-29 |
 | 5 | Split what is left into smaller files | None | |
 
 ### Step 2: what was retired
@@ -54,7 +54,8 @@ the same code. File names are no longer in the settings files.
   such as `templates/triage.html`.
 - `static/task-pages.css` has the extra styles. Each saved page carries a copy of its
   styles, because it is also published on the public site.
-- `dashboard/triage_page.py` works out what Triage shows.
+- `dashboard/triage_page.py` and `dashboard/todo_page.py` work out what those pages show.
+  Both use `dashboard/record_details.py`.
 
 ### Step 5: the smaller files
 

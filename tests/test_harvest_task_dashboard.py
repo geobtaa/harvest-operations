@@ -820,7 +820,7 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "Collections Triage" in review_dashboard_html
     assert "Harvest Tasks To Do" in todo_dashboard_html
     assert "Geology Index" in review_dashboard_html
-    assert "No harvest tasks were found" in todo_dashboard_html
+    assert "Nothing is queued." in todo_dashboard_html
     assert "Get Latest Source CSVs" not in retrospective_dashboard_html
     assert "ArcGIS Hubs Harvest Report - 2026-03-30" in retrospective_dashboard_html
     assert "Socrata Harvest Report - 2026-03-30" in retrospective_dashboard_html
@@ -1260,30 +1260,26 @@ def test_harvest_task_dashboard_splits_review_and_todo_views(
     assert 'href="https://geomg.lib.umn.edu/admin/documents/calendar-due/edit" target="_blank" rel="noreferrer">Update</a>' in review_html
 
     assert "Harvest Tasks To Do" in todo_html
-    assert "To do (2)" in todo_html
-    assert "<th class=\"actions\">Harvest record</th>" in todo_html
-    assert "<th class=\"actions\">GitHub issues</th>" in todo_html
+    assert "Due now <span" in todo_html
+    assert todo_html.index("Tag Due Task") < todo_html.index("Scheduled <span")
+    assert todo_html.index("Scheduled <span") < todo_html.index("Tag Future Task")
     assert "Tag Due Task" in todo_html
     assert "Tag Future Task" in todo_html
     assert "Calendar Due Task" not in todo_html
     assert "Calendar Future Task" not in todo_html
     assert "Calendar No Last Harvested Task" not in todo_html
     assert "Harvest record:" not in todo_html
-    assert "<h3>" not in todo_html
     assert "Create Harvest task issue" in todo_html
     assert "Create Review due issue" in todo_html
     assert "template=harvest-task.md" in todo_html
     assert "template=review-due.md" in todo_html
     assert "github.com/geobtaa/harvest-operations/issues/new" in todo_html
-    assert 'class="todo-issue-actions"' in todo_html
-    assert 'class="action-link" href="https://geomg.lib.umn.edu/admin/documents/tag-due/edit" target="_blank" rel="noreferrer">Harvest record</a>' in todo_html
+    assert 'href="https://geomg.lib.umn.edu/admin/documents/tag-due/edit" target="_blank" rel="noreferrer">Open record</a>' in todo_html
     assert todo_html.index(
         'href="https://geomg.lib.umn.edu/admin/documents/tag-due/edit"'
     ) < todo_html.index("Create Harvest task issue")
     assert "Tags: queue:pending_updates" in todo_html
     assert "Tags: queue:pending_updates" not in review_html
-    assert 'class="triage-view"' in todo_html
-    assert "border-radius: 0" in todo_html
 
 
 def test_harvest_task_dashboard_creates_reviews_section_for_due_irregular_review_tags(
@@ -1781,8 +1777,11 @@ def test_todo_issue_choices_are_hidden_when_a_template_issue_exists(
         }
 
     monkeypatch.setattr(job, "_fetch_existing_issue_index", fake_fetch_existing_issue_index)
-    issue_html = job._render_issue_links(row)
+    issue_links = job._issue_links(row)
 
-    assert "Open issue #456" in issue_html
-    assert "Create Harvest task issue" not in issue_html
-    assert "Create Review due issue" not in issue_html
+    assert issue_links == [
+        {
+            "label": "Open issue #456",
+            "url": "https://github.com/geobtaa/harvest-operations/issues/456",
+        }
+    ]

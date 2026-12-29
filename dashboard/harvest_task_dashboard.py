@@ -13,6 +13,7 @@ import pandas as pd
 import requests
 
 from dashboard.page_templates import render_saved_page
+from dashboard.todo_page import build_todo
 from dashboard.triage_page import build_triage
 from harvesters.standalone_websites import count_broken_links
 
@@ -275,7 +276,9 @@ class HarvestTaskDashboardJob:
             )
         if name == "todo":
             task_df = self._build_task_dataframe(harvest_df, websites_df)
-            return self._render_todo_html(self._filter_todo_tasks(task_df))
+            return render_saved_page(
+                "todo.html", title=PAGES[name].title, **build_todo(self, task_df)
+            )
         if name == "retrospective":
             return self._render_retrospective_html(self._filter_harvest_view(harvest_df))
         if name == "institutions":
@@ -826,7 +829,6 @@ class HarvestTaskDashboardJob:
             intro_text=self._institution_report_intro_text(),
             empty_message="No harvest records were found in the input file.",
             include_table_of_contents=True,
-            metadata_only_timing=True,
             task_cell_renderer=self._render_admin_record_list_task_cell,
         )
 
@@ -842,7 +844,6 @@ class HarvestTaskDashboardJob:
             intro_text=self._map_collection_report_intro_text(),
             empty_message="No map collection records were found in the input file.",
             include_table_of_contents=True,
-            metadata_only_timing=True,
             metadata_renderer=self._render_map_collection_metadata_cell,
             task_cell_renderer=self._render_admin_record_list_task_cell,
         )
@@ -863,7 +864,6 @@ class HarvestTaskDashboardJob:
             ),
             empty_message="No standalone website records were found in the input file.",
             include_table_of_contents=True,
-            metadata_only_timing=True,
             record_action_renderer=self._render_standalone_issue_links,
             header_action_html=self._render_new_standalone_website_issue_link(),
             task_cell_renderer=self._render_standalone_website_task_cell,
@@ -877,7 +877,6 @@ class HarvestTaskDashboardJob:
         intro_text: str,
         empty_message: str,
         include_table_of_contents: bool = False,
-        metadata_only_timing: bool = False,
         metadata_renderer: Callable[[pd.Series | dict[str, Any]], str] | None = None,
         record_action_renderer: Callable[[pd.Series | dict[str, Any]], str] | None = None,
         task_cell_renderer: Callable[[pd.Series | dict[str, Any]], str] | None = None,
@@ -1001,11 +1000,7 @@ class HarvestTaskDashboardJob:
                 ]
             )
             for _, row in group_df.iterrows():
-                detail_html = (
-                    (metadata_renderer or self._render_record_metadata_cell)(row)
-                    if metadata_only_timing
-                    else self._render_timing_cell(row, self._record_due_label(row))
-                )
+                detail_html = (metadata_renderer or self._render_record_metadata_cell)(row)
                 if record_action_renderer is not None:
                     action_html = record_action_renderer(row)
                     if action_html:
@@ -1716,215 +1711,6 @@ class HarvestTaskDashboardJob:
         html_parts.extend(["</body>", "</html>"])
         return "\n".join(html_parts)
 
-    def _render_todo_html(self, task_df: pd.DataFrame) -> str:
-        report_title = PAGES["todo"].title
-        html_parts = [
-            "<!DOCTYPE html>",
-            "<html lang=\"en\">",
-            "<head>",
-            "  <meta charset=\"UTF-8\">",
-            f"  <title>{escape(report_title)}</title>",
-            "  <style>",
-            "    :root {",
-            "      color-scheme: light;",
-            "      --ink: #17324d;",
-            "      --muted: #5b6b7d;",
-            "      --line: #d7e1ec;",
-            "      --line-strong: #bfd0e2;",
-            "      --panel: #ffffff;",
-            "      --panel-soft: #f6f9fc;",
-            "      --bg: #eef3f8;",
-            "      --accent: #1f6fb2;",
-            "      --accent-soft: #dcecff;",
-            "      --reviews: #0f766e;",
-            "      --reviews-soft: #d8f3ee;",
-            "      --due: #b42318;",
-            "      --due-soft: #fee4e2;",
-            "      --scheduled: #b76e00;",
-            "      --scheduled-soft: #fff1d6;",
-            "      --no-schedule: #667085;",
-            "      --no-schedule-soft: #edf1f5;",
-            "    }",
-            "    * { box-sizing: border-box; }",
-            "    body { margin: 1.5rem auto; max-width: 1180px; padding: 0 1rem 2.5rem; font-family: \"Segoe UI\", sans-serif; line-height: 1.35; color: var(--ink); }",
-            "    h1, h2, h3, p { margin-top: 0; }",
-            "    h1 { margin-bottom: 0.4rem; }",
-            "    h2 { margin-bottom: 0.9rem; }",
-            "    h3 { margin-bottom: 0; font-size: 1rem; }",
-            "    a { color: var(--accent); }",
-            "    .restricted-login-glyph { display: inline-block; margin-left: 0.25rem; font-size: 0.86em; vertical-align: text-top; }",
-            "    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; margin: 1.25rem 0 1.5rem; }",
-            "    .card { border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 14px; padding: 0.8rem 0.9rem; }",
-            "    .card strong { display: block; margin-top: 0.2rem; font-size: 1.5rem; }",
-            "    .card.card--reviews { border-top-color: var(--reviews); }",
-            "    .card.card--due { border-top-color: var(--due); }",
-            "    .card.card--scheduled { border-top-color: var(--scheduled); }",
-            "    .card.card--no-schedule { border-top-color: var(--no-schedule); }",
-            "    .due-section { margin-top: 1.6rem; }",
-            "    .section-header { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.8rem; }",
-            "    .section-pill { display: inline-flex; align-items: center; padding: 0.25rem 0.7rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; }",
-            "    .section-pill--reviews { color: var(--reviews); }",
-            "    .section-pill--due { color: var(--due); }",
-            "    .section-pill--scheduled { color: var(--scheduled); }",
-            "    .section-pill--no-schedule { color: var(--no-schedule); }",
-            "    .workflow-block { margin: 0.9rem 0 1.15rem; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }",
-            "    .workflow-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.75rem 0.95rem; border-bottom: 1px solid var(--line); }",
-            "    .workflow-meta { color: var(--muted); font-size: 0.82rem; }",
-            "    .workflow-run-queue { margin: 1rem 0 1.5rem; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }",
-            "    .workflow-run-queue > p { padding: 0 1rem 1rem; }",
-            "    .workflow-run-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem; border-bottom: 1px solid var(--line); }",
-            "    .workflow-run-header h2 { margin-bottom: 0; }",
-            "    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }",
-            "    th, td { padding: 0.55rem 0.7rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }",
-            "    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }",
-            "    tbody tr:last-child td { border-bottom: none; }",
-            "    .task-name { font-weight: 700; margin-bottom: 0.2rem; }",
-            "    .task-meta, .timing-meta { color: var(--muted); font-size: 0.82rem; margin-top: 0.18rem; }",
-            "    .task-meta code, .timing-meta code, .muted code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }",
-            "    .date-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; font-weight: 700; }",
-            "    .status-pill { display: inline-flex; align-items: center; padding: 0.18rem 0.55rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }",
-            "    .status-pill--reviews { color: var(--reviews); }",
-            "    .status-pill--due { color: var(--due); }",
-            "    .status-pill--scheduled { color: var(--scheduled); }",
-            "    .status-pill--no-schedule { color: var(--no-schedule); }",
-            "    .website-name { font-weight: 600; }",
-            "    .muted { color: var(--muted); }",
-            "    code { border: 1px solid var(--line); padding: 0.08rem 0.32rem; border-radius: 6px; }",
-            "    .actions { min-width: 170px; }",
-            "    .action-link { display: inline-flex; align-items: center; margin: 0.1rem 0.3rem 0.1rem 0; padding: 0.34rem 0.62rem; border: 1px solid var(--line-strong); border-radius: 999px; text-decoration: none; color: var(--accent); font-size: 0.84rem; font-weight: 600; }",
-            "    .action-link:hover { border-color: var(--accent); }",
-            "    .source-box { border: 1px solid var(--line); border-radius: 16px; padding: 1rem; margin: 1rem 0 1.4rem; }",
-            "    .source-box ul { margin: 0.5rem 0 0; padding-left: 1.15rem; }",
-            "    .tag-cheat-sheet { margin: 1rem 0 1.5rem; padding: 0.9rem 1rem; border: 1px solid var(--line-strong); border-left: 5px solid var(--accent); border-radius: 10px; background: var(--panel-soft); }",
-            "    .tag-cheat-sheet h2 { margin-bottom: 0.35rem; font-size: 1.05rem; }",
-            "    .tag-cheat-sheet p { margin-bottom: 0.65rem; color: var(--muted); font-size: 0.88rem; }",
-            "    .tag-cheat-sheet dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.38rem 0.7rem; margin: 0; font-size: 0.86rem; }",
-            "    .tag-cheat-sheet dt { font-weight: 700; }",
-            "    .tag-cheat-sheet dd { margin: 0; color: var(--muted); }",
-            "    .triage-overview { --current: #2e7d32; margin: 1.1rem 0 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-soft); }",
-            "    .triage-overview h2 { margin-bottom: 0.2rem; }",
-            "    .triage-overview-intro { margin-bottom: 0.8rem; color: var(--muted); font-size: 0.88rem; }",
-            "    .workload-bar { display: flex; min-height: 2.5rem; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); }",
-            "    .workload-segment { display: flex; align-items: center; justify-content: center; min-width: 2.3rem; padding: 0.35rem; font-weight: 800; }",
-            "    .workload-segment--due { background: var(--due); color: #ffffff; }",
-            "    .workload-segment--soon { background: var(--scheduled); color: #ffffff; }",
-            "    .workload-segment--next { background: var(--scheduled-soft); color: var(--ink); }",
-            "    .workload-segment--current { background: var(--current); color: #ffffff; }",
-            "    .workload-legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; margin: 0.65rem 0 0; padding: 0; list-style: none; font-size: 0.82rem; }",
-            "    .workload-legend li { display: flex; align-items: flex-start; gap: 0.35rem; }",
-            "    .workload-key { flex: 0 0 auto; width: 0.75rem; height: 0.75rem; margin-top: 0.17rem; border-radius: 2px; }",
-            "    .workload-key--due { background: var(--due); }",
-            "    .workload-key--soon { background: var(--scheduled); }",
-            "    .workload-key--next { background: var(--scheduled-soft); border: 1px solid var(--line-strong); }",
-            "    .workload-key--current { background: var(--current); }",
-            "    .triage-toc { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 1.15rem; padding: 0.9rem 1rem; border: 1px solid var(--line-strong); border-radius: 10px; background: rgba(255, 255, 255, 0.97); box-shadow: 0 2px 8px rgba(23, 50, 77, 0.08); }",
-            "    .triage-toc strong { margin-right: 0.2rem; font-size: 1.08rem; }",
-            "    .triage-toc a { display: inline-flex; gap: 0.35rem; padding: 0.42rem 0.68rem; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--panel-soft); color: var(--ink); text-decoration: none; font-size: 0.94rem; font-weight: 700; }",
-            "    .triage-toc a:hover { border-color: var(--accent); color: var(--accent); }",
-            "    .triage-toc .triage-toc-group { background: var(--accent-soft); border-color: var(--accent); }",
-            "    .triage-toc-count { color: var(--muted); font-weight: 600; }",
-            "    .triage-area-heading { margin: 2rem 0 0.8rem; padding: 0.8rem 0 0.55rem; border-bottom: 3px solid var(--accent); scroll-margin-top: 4.3rem; }",
-            "    .triage-area-heading h2 { margin-bottom: 0.15rem; font-size: 1.65rem; }",
-            "    .triage-area-heading p { margin-bottom: 0; color: var(--muted); }",
-            "    .triage-area-heading--reviews { border-bottom-color: var(--reviews); }",
-            "    .triage-view .due-section { margin-top: 1.4rem; }",
-            "    .triage-view--review .due-section { scroll-margin-top: 4.3rem; }",
-            "    .triage-view .workflow-block { margin: 0; border-radius: 0; }",
-            "    .triage-view .section-pill, .triage-view .status-pill, .triage-view code { border-radius: 0; }",
-            "    .triage-view--review .action-link { border-color: var(--accent); border-radius: 6px; background-color: var(--accent); color: #ffffff; }",
-            "    .triage-view--review .action-link:hover { border-color: var(--ink); background-color: var(--ink); }",
-            "    .triage-work-date { font-weight: 700; }",
-            "    .triage-work-date--due { color: var(--due); }",
-            "    .review-flag { display: inline-flex; align-items: center; margin-bottom: 0.28rem; padding: 0.28rem 0.5rem; border: 2px solid currentColor; border-radius: 6px; font-size: 0.78rem; font-weight: 800; }",
-            "    .review-flag--due { color: var(--due); background: var(--due-soft); }",
-            "    .review-flag--upcoming { color: var(--scheduled); background: var(--scheduled-soft); }",
-            "    .triage-view--review table { table-layout: fixed; }",
-            "    .triage-view--review .task-column { width: 31%; }",
-            "    .triage-view--review .timing-column { width: 22%; }",
-            "    .triage-view--review .admin-notes { width: 31%; overflow-wrap: anywhere; }",
-            "    .triage-view--review .actions { width: 16%; min-width: 0; }",
-            "    .admin-note { color: var(--ink); white-space: pre-wrap; }",
-            "    .todo-issue-actions { display: grid; justify-items: start; gap: 0.45rem; }",
-            "    .todo-issue-actions .action-link { margin: 0; }",
-            "    @media (max-width: 840px) { body { padding: 0 0.7rem 2rem; } .workflow-header { align-items: flex-start; flex-direction: column; } .tag-cheat-sheet dl { grid-template-columns: 1fr; gap: 0.2rem; } .tag-cheat-sheet dd { margin-bottom: 0.35rem; } .workload-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } .triage-toc { position: static; } .triage-area-heading { scroll-margin-top: 1rem; } table, thead, tbody, th, td, tr { display: block; } thead { display: none; } tbody tr { padding: 0.45rem 0.7rem; } td { border-bottom: none; padding: 0.25rem 0; } td::before { content: attr(data-label); display: block; color: var(--muted); font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.1rem; } .actions, .triage-view--review .task-column, .triage-view--review .timing-column, .triage-view--review .admin-notes, .triage-view--review .actions { width: auto; min-width: 0; } .actions { padding-top: 0.25rem; } }",
-            "  </style>",
-            "</head>",
-            '<body class="triage-view">',
-        ]
-
-        html_parts.extend(
-            [
-                f"  <h1>{escape(report_title)}</h1>",
-                "  <p class=\"muted\">For each queued task, open the Harvest record first, then create or open "
-                "its GitHub issue. When complete, update Last Harvested, remove the Tags, "
-                "sync, and rerun Triage.</p>",
-            ]
-        )
-        if task_df.empty:
-            html_parts.extend(
-                [
-                    "  <p>No harvest tasks were found in the input file.</p>",
-                    "</body>",
-                    "</html>",
-                ]
-            )
-            return "\n".join(html_parts)
-
-        task_df = task_df.assign(
-            __section_date_display=task_df["Tag Due Date"],
-            __tag_due_sort=pd.to_datetime(task_df["Tag Due Date"], errors="coerce"),
-        ).sort_values(["__tag_due_sort", "Tag Due Date", "Title"])
-        html_parts.extend(
-            [
-                "  <section class=\"due-section section-pill--due\">",
-                "    <div class=\"section-header\">",
-                f"      <h2>To do ({len(task_df)})</h2>",
-                "    </div>",
-                "    <div class=\"workflow-block\">",
-                "      <table>",
-                "        <thead>",
-                "          <tr>",
-                "            <th class=\"task-column\">Task</th>",
-                "            <th class=\"timing-column\">Timing</th>",
-                "            <th class=\"actions\">Harvest record</th>",
-                "            <th class=\"actions\">GitHub issues</th>",
-                "          </tr>",
-                "        </thead>",
-                "        <tbody>",
-            ]
-        )
-        for _, row in task_df.iterrows():
-            html_parts.extend(
-                [
-                    "          <tr>",
-                    f"            <td data-label=\"Task\">{self._render_task_cell(row, include_harvest_record=False)}</td>",
-                    f"            <td data-label=\"Timing\">{self._render_timing_cell(row, 'To do')}</td>",
-                    f"            <td class=\"actions\" data-label=\"Harvest record\">{self._render_harvest_record_action_link(row)}</td>",
-                    f"            <td class=\"actions\" data-label=\"GitHub issues\"><div class=\"todo-issue-actions\">{self._render_issue_links(row)}</div></td>",
-                    "          </tr>",
-                ]
-            )
-        html_parts.extend(
-            [
-                "        </tbody>",
-                "      </table>",
-                "    </div>",
-                "  </section>",
-                "</body>",
-                "</html>",
-            ]
-        )
-        return "\n".join(html_parts)
-
-    def _filter_todo_tasks(self, task_df: pd.DataFrame) -> pd.DataFrame:
-        if task_df.empty:
-            return task_df.copy()
-
-        working_df = task_df.copy()
-        self._ensure_columns(working_df, ["Tag Due Status"])
-        todo_mask = working_df["Tag Due Status"].isin(["Due", "Scheduled"])
-        return working_df.loc[todo_mask].copy()
-
     def _render_retrospective_action_cell(self, row: pd.Series | dict[str, Any]) -> str:
         action_type = self._clean_value(row.get("Type", "")) or "Reviewed"
         action_date = self._clean_value(row.get("Action Date", "")) or "Unknown date"
@@ -1998,7 +1784,6 @@ class HarvestTaskDashboardJob:
     def _render_task_cell(
         self,
         row: pd.Series | dict[str, Any],
-        include_harvest_record: bool = True,
     ) -> str:
         display_name = escape(self._build_display_name(row))
         task_id = self._clean_value(row.get("ID", ""))
@@ -2012,9 +1797,8 @@ class HarvestTaskDashboardJob:
         )
 
         task_parts = [f'<div class="task-name">{display_name}</div>']
-        if include_harvest_record:
-            harvest_record_html = self._render_record_link(task_id, self._harvest_record_url(task_id))
-            task_parts.append(f'<div class="task-meta">Harvest record: {harvest_record_html}</div>')
+        harvest_record_html = self._render_record_link(task_id, self._harvest_record_url(task_id))
+        task_parts.append(f'<div class="task-meta">Harvest record: {harvest_record_html}</div>')
         task_parts.extend(
             [
                 f'<div class="task-meta">Identifier: {identifier_html}</div>',
@@ -2083,44 +1867,6 @@ class HarvestTaskDashboardJob:
             return None
         return f"https://geo.btaa.org/catalog/{quote(cleaned_id, safe='')}"
 
-    def _render_timing_cell(self, row: pd.Series | dict[str, Any], due_label: str) -> str:
-        section_date = self._clean_value(row.get("__section_date_display", row.get("Due Date", ""))) or "No schedule"
-        last_harvested = self._clean_value(row.get("Last Harvested", "")) or "Not yet harvested"
-        periodicity = self._clean_value(row.get("Accrual Periodicity", "")) or "Not provided"
-
-        if due_label in {"Triage", "To be reviewed"}:
-            schedule_status = self._clean_value(row.get("Schedule Due Status", ""))
-            review_status = self._clean_value(row.get("Review Status", ""))
-            if schedule_status and schedule_status != "No Schedule":
-                pill_label = f"Review {schedule_status}".strip()
-            elif review_status and review_status != "No Review":
-                pill_label = f"Review {review_status}".strip()
-            else:
-                pill_label = self._clean_value(row.get("Due Status", "")) or due_label
-            pill_class = self._status_pill_class(pill_label)
-        elif due_label == "To do":
-            tag_status = self._clean_value(row.get("Tag Due Status", ""))
-            pill_label = f"Tag {tag_status}".strip() if tag_status else "No tag"
-            pill_class = self._status_pill_class(pill_label)
-        else:
-            pill_label = self._clean_value(row.get("Due Status", "")) or due_label
-            pill_class = self._status_pill_class(pill_label)
-
-        tag_values = self._clean_value(row.get("Tags", ""))
-        tag_line = (
-            f'<div class="timing-meta">Tags: {escape(tag_values)}</div>'
-            if due_label in {"Triage", "To do"} and tag_values
-            else ""
-        )
-
-        return (
-            f'<div class="date-line"><span class="status-pill {pill_class}">{escape(pill_label)}</span>'
-            f'<span>{escape(section_date)}</span></div>'
-            f'<div class="timing-meta">Last harvested: {escape(last_harvested)}</div>'
-            f'<div class="timing-meta">Periodicity: {escape(periodicity)}</div>'
-            f"{tag_line}"
-        )
-
     def _render_record_metadata_cell(self, row: pd.Series | dict[str, Any]) -> str:
         if self._clean_value(row.get("Hide Record Metadata", "")).lower() in {
             "1",
@@ -2152,24 +1898,6 @@ class HarvestTaskDashboardJob:
             f'<div class="timing-meta">Geoportal items: {escape(geoportal_count)}</div>'
             f'<div class="timing-meta">Last harvested: {escape(last_harvested)}</div>'
         )
-
-    def _record_due_label(self, row: pd.Series | dict[str, Any]) -> str:
-        if self._clean_value(row.get("Review Date", "")) and not self._has_pending_harvest_tag(row):
-            return "To be reviewed"
-        return "To be harvested"
-
-    def _status_pill_class(self, status_label: str) -> str:
-        status_classes = {
-            "Due": "status-pill--due",
-            "Scheduled": "status-pill--scheduled",
-            "No Schedule": "status-pill--no-schedule",
-            "Review Due": "status-pill--reviews",
-            "Review Scheduled": "status-pill--scheduled",
-            "Review No Review": "status-pill--no-schedule",
-            "Tag Due": "status-pill--due",
-            "Tag Scheduled": "status-pill--scheduled",
-        }
-        return status_classes.get(status_label, "status-pill--no-schedule")
 
     def _harvest_record_url(self, record_id: str) -> str | None:
         cleaned_id = self._clean_value(record_id)
@@ -2207,20 +1935,6 @@ class HarvestTaskDashboardJob:
         return (
             f'<a href="{escape(url, quote=True)}" target="_blank" rel="noreferrer">'
             f"<code>{escaped_label}</code></a>{restricted_glyph}"
-        )
-
-    def _render_harvest_record_action_link(
-        self,
-        row: pd.Series | dict[str, Any],
-    ) -> str:
-        task_id = self._clean_value(row.get("ID", ""))
-        record_url = self._harvest_record_url(task_id)
-        if not task_id or not record_url:
-            return "<span class=\"muted\">No harvest record</span>"
-        restricted_glyph = self._restricted_login_glyph(record_url)
-        return (
-            f'<a class="action-link" href="{escape(record_url, quote=True)}" '
-            f'target="_blank" rel="noreferrer">Harvest record</a>{restricted_glyph}'
         )
 
     def _restricted_login_glyph(self, url: str | None) -> str:
@@ -2596,13 +2310,8 @@ class HarvestTaskDashboardJob:
                 return True
         return False
 
-    def _render_issue_links(
-        self,
-        row: pd.Series | dict[str, Any],
-    ) -> str:
-        if not self.issue_repositories:
-            return "<span class=\"muted\">No issue target configured</span>"
-
+    def _issue_links(self, row: pd.Series | dict[str, Any]) -> list[dict[str, str]]:
+        """Link to the task's GitHub issue, or to a new one from each template."""
         links = []
         for issue_repository in self.issue_repositories:
             existing_issue = self._find_existing_issue(row, issue_repository)
@@ -2622,9 +2331,7 @@ class HarvestTaskDashboardJob:
                 issue_label = "Closed issue" if issue_state == "closed" else "Open issue"
                 issue_number = self._clean_value(existing_issue.get("number", ""))
                 label = f"{issue_label} #{issue_number}" if issue_number else issue_label
-                links.append(
-                    f'<a class="action-link" href="{escape(existing_issue["html_url"], quote=True)}" target="_blank" rel="noreferrer">{escape(label)}</a>'
-                )
+                links.append({"label": label, "url": existing_issue["html_url"]})
                 continue
 
             for issue_template in TODO_ISSUE_TEMPLATES:
@@ -2642,9 +2349,9 @@ class HarvestTaskDashboardJob:
                     issue_type=issue_type,
                 )
                 links.append(
-                    f'<a class="action-link" href="{escape(issue_url, quote=True)}" target="_blank" rel="noreferrer">Create {escape(str(issue_template["label"]))} issue</a>'
+                    {"label": f"Create {issue_template['label']} issue", "url": issue_url}
                 )
-        return "".join(links)
+        return links
 
     def _render_standalone_issue_links(self, row: pd.Series | dict[str, Any]) -> str:
         if not self.issue_repositories:

@@ -1,4 +1,5 @@
 {% extends "saved_page.html" %}
+{% from "record_macros.html" import record_cells, record_button %}
 {% macro records_table(groups) %}
 <table class="harvesters records">
   <thead><tr><th>Record</th><th>Timing</th><th>Admin notes</th><th>Harvest record</th></tr></thead>
@@ -7,18 +8,9 @@
     <tr><th colspan="4" scope="rowgroup">{{ group.label }} <span class="muted">({{ group.records | length }})</span></th></tr>
     {% for record in group.records %}
     <tr>
-      <td>
-        <strong{% if record.name != record.full_name %} title="{{ record.full_name }}" aria-label="{{ record.full_name }}"{% endif %}>{{ record.name }}</strong>
-        <div class="detail">Identifier: {% for item in record.identifiers %}<a href="{{ item.url }}" target="_blank" rel="noreferrer">{{ item.label }}</a>{{ ", " if not loop.last }}{% else %}None{% endfor %}{% if record.code %} · Geoportal: <a href="{{ record.code_url }}" target="_blank" rel="noreferrer">{{ record.code }}</a>{% endif %}</div>
-      </td>
-      <td>
-        <span class="timing{% if record.state %} timing--{{ record.state }}{% endif %}">{{ record.timing }}</span>
-        {% for detail in record.details %}
-        <div class="detail">{{ detail }}</div>
-        {% endfor %}
-      </td>
+      {{ record_cells(record, record.name) }}
       <td class="note">{{ record.note }}</td>
-      <td>{% if record.record_url %}<a class="record-button" href="{{ record.record_url }}" target="_blank" rel="noreferrer">Update</a> <span title="Restricted login required" aria-label="restricted login required">🔒</span>{% else %}<span class="muted">None</span>{% endif %}</td>
+      <td>{{ record_button(record, "Update") }}</td>
     </tr>
     {% endfor %}
   </tbody>
