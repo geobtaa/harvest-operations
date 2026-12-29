@@ -1,0 +1,62 @@
+# Simplifying the task dashboard
+
+Part of the [improvement plan](../improvement-plan.md).
+
+The task dashboard builds Triage, the harvest reports, and the record lists. All of
+it is in one file, `dashboard/harvest_task_dashboard.py`, which had 5,083 lines when
+this work started.
+
+## What makes it hard to change
+
+- **Every page is described twice:** once for saving it as a file, and once for
+  showing it on screen.
+- **Every button builds all nine pages,** then keeps only the ones it needs.
+- **Five page builders each have their own copy of the styles,** about 290 lines in
+  all.
+- **Some pages have no links to them:** the old full dashboard, the "due only" page,
+  and the "records" page.
+- **Unused code was left behind,** mostly from when reports were only for ArcGIS.
+
+## Steps
+
+Each step is one commit.
+
+| Step | What changes | Visible change? | Status |
+| --- | --- | --- | --- |
+| 1 | Remove unused code | None | Done 2026-12-29 |
+| 2 | Retire the pages with no links | Those pages go away | Waiting for a decision |
+| 3 | Describe each page once, and have each button build only its own pages | None | |
+| 4 | Use one template and one set of styles, matching the rest of the dashboard | Pages look different | |
+| 5 | Split what is left into smaller files | None | |
+
+### Step 2: files to decide on
+
+Confirm that no one uses these files in `reports/` before retiring them. Older
+versions stay in the Git history.
+
+- `harvest-task-dashboard.html`
+- `harvest-task-dashboard-due.html`, which is also copied to the public site at
+  `latest/due/`, so someone may have bookmarked it
+- `harvest-task-dashboard-records.html`
+- `harvest-task-dashboard.csv`
+
+### Step 5: the smaller files
+
+- Loading records
+- Deciding what is due
+- GitHub issues
+- Harvest reports
+- Building pages
+
+## Preparing for the harvester refactor
+
+- **Replacing GBL Admin:** Step 5 puts all reading of the GBL Admin files in one
+  place. Switching to the new tool's API should then mostly mean changing one file.
+- **The `queue:` and `due:` tags:** Move these rules without redesigning them, because
+  the new tool may replace them.
+
+## Checking each step
+
+Build every page from the real records before and after the change, then compare
+them. Steps 1, 3, and 5 should produce identical pages. In step 2, the remaining pages
+should be identical.

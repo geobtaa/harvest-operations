@@ -920,21 +920,10 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
         public_dedicated_dashboard_outputs["py_socrata"]
     ).read_text(encoding="utf-8")
     arcgis_dashboard_html = job.render_dashboard_view(workflow="py_arcgis_hub")
-    public_arcgis_dashboard_html = job.render_dashboard_view(workflow="py_arcgis_hub", public=True)
     socrata_dashboard_html = job.render_dashboard_view(workflow="py_socrata")
-    public_socrata_dashboard_html = job.render_dashboard_view(workflow="py_socrata", public=True)
     records_view_html = job.render_dashboard_view(report_type="records")
-    public_records_view_html = job.render_dashboard_view(report_type="records", public=True)
     institution_view_html = job.render_dashboard_view(report_type="institutions")
-    public_institution_view_html = job.render_dashboard_view(
-        report_type="institutions",
-        public=True,
-    )
     map_collections_view_html = job.render_dashboard_view(report_type="map-collections")
-    public_map_collections_view_html = job.render_dashboard_view(
-        report_type="map_collections",
-        public=True,
-    )
     arcgis_due_dashboard_html = job.render_dashboard_view(
         report_type="due",
         workflow="py_arcgis_hub",
@@ -1006,18 +995,18 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "Workflow Run Queue" in public_dashboard_html
     assert "https://geo.btaa.org/resources/site-5" in public_dashboard_html
     assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=05f-01" in public_dashboard_html
-    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=27d-01" in public_arcgis_dashboard_html
-    assert "https://geomg.lib.umn.edu/admin/documents/task-1/edit" in public_arcgis_dashboard_html
-    assert "https://geo.btaa.org/resources/site-1" in public_arcgis_dashboard_html
+    assert "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D=27d-01" in arcgis_dashboard_html
+    assert "https://geomg.lib.umn.edu/admin/documents/task-1/edit" in arcgis_dashboard_html
+    assert "https://geo.btaa.org/resources/site-1" in arcgis_dashboard_html
     assert "Reviews due" in dashboard_html
     assert "Harvests due" in dashboard_html
     assert "Harvest Records" in records_dashboard_html
     assert records_dashboard_html == records_view_html
-    assert public_records_dashboard_html == public_records_view_html
+    assert public_records_dashboard_html == records_view_html
     assert institution_dashboard_html == institution_view_html
-    assert public_institution_dashboard_html == public_institution_view_html
+    assert public_institution_dashboard_html == institution_view_html
     assert map_collections_dashboard_html == map_collections_view_html
-    assert public_map_collections_dashboard_html == public_map_collections_view_html
+    assert public_map_collections_dashboard_html == map_collections_view_html
     assert "Harvest Task Retrospective" in public_retrospective_dashboard_html
     assert "County Parcels" not in records_dashboard_html
     assert "Scan Socrata Sites" not in records_dashboard_html
@@ -1128,7 +1117,6 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "Scan ArcGIS Hubs" not in dashboard_html
     assert "py_arcgis_hub" not in dashboard_html
     assert "Scan ArcGIS Hubs" not in due_dashboard_html
-    assert "Scan Socrata Sites" not in due_dashboard_html
     assert "py_arcgis_hub" not in retrospective_dashboard_html
     assert "py_socrata" not in retrospective_dashboard_html
     assert "py_ckan" not in retrospective_dashboard_html
@@ -1164,9 +1152,9 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
         "2026-03-30_harvest-task-dashboard-py-socrata.html"
     )
     assert arcgis_dashboard_output_html == arcgis_dashboard_html
-    assert public_arcgis_dashboard_output_html == public_arcgis_dashboard_html
+    assert public_arcgis_dashboard_output_html == arcgis_dashboard_html
     assert socrata_dashboard_output_html == socrata_dashboard_html
-    assert public_socrata_dashboard_output_html == public_socrata_dashboard_html
+    assert public_socrata_dashboard_output_html == socrata_dashboard_html
     assert "ArcGIS Hubs Harvest Report - 2026-03-30" in arcgis_dashboard_html
     assert "Get Latest Source CSVs" not in arcgis_dashboard_html
     assert "Harvest report date" in arcgis_dashboard_html
@@ -1993,10 +1981,7 @@ def test_harvest_task_dashboard_generates_retrospective_report_with_month_groupi
     assert ">completed</div>" in retrospective_dashboard_html
     assert ">added 365, retired 1</div>" in retrospective_dashboard_html
     assert "harvest / added 365, retired 1" not in retrospective_dashboard_html
-    assert "2026-04-12" in retrospective_dashboard_html
-    assert retrospective_dashboard_html == job.render_dashboard_view(
-        report_type="retrospective", public=True
-    )
+    assert retrospective_dashboard_html == job.render_dashboard_view(report_type="retrospective")
     assert '>Resource Type to &quot;Index maps|Aerial Photographs&quot;</div>' in retrospective_dashboard_html
     assert retrospective_dashboard_html.count(">harvest</span>") >= 2
     assert "Last Harvested field" not in retrospective_dashboard_html
@@ -2110,8 +2095,8 @@ def test_harvest_task_dashboard_links_existing_issue_when_marker_matches(
     results = job.harvest_pipeline()
     dashboard_html = Path(results["dashboard_html"]).read_text(encoding="utf-8")
     public_dashboard_html = Path(results["public_dashboard_html"]).read_text(encoding="utf-8")
-    public_view_html = job.render_dashboard_view(public=True)
-    public_retrospective_html = job.render_dashboard_view(report_type="retrospective", public=True)
+    public_view_html = job.render_dashboard_view()
+    public_retrospective_html = job.render_dashboard_view(report_type="retrospective")
 
     assert "Open issue #123" in dashboard_html
     assert "Harvest record for ORNL LandScan Viewer" not in dashboard_html

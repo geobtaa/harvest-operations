@@ -480,7 +480,6 @@ class HarvestTaskDashboardJob:
         report_type: str = "full",
         workflow: str = "",
         report_date: str = "",
-        public: bool = False,
     ) -> str:
         harvest_df = self._load_csv(self.harvest_records_path)
         websites_df = self._load_csv(self.websites_path)
@@ -508,7 +507,6 @@ class HarvestTaskDashboardJob:
                 self._filter_harvest_view(harvest_df, scoped_workflow),
                 workflow=scoped_workflow,
                 embedded=embedded,
-                public=public,
                 historical_report_path=historical_report_path,
             )
         if normalized_report_type == "due":
@@ -517,7 +515,6 @@ class HarvestTaskDashboardJob:
                 task_df,
                 embedded=embedded,
                 report_title=self._report_title(report_type="due", workflow=scoped_workflow),
-                public=public,
             )
         if normalized_report_type in {"review", "to-be-reviewed", "to_be_reviewed"}:
             triage_task_df = self._build_task_dataframe(
@@ -534,7 +531,6 @@ class HarvestTaskDashboardJob:
                 task_df,
                 embedded=embedded,
                 report_title=self._report_title(report_type="review", workflow=scoped_workflow),
-                public=public,
                 section_mode="review",
             )
         if normalized_report_type in {"todo", "to-do", "to_do"}:
@@ -553,7 +549,6 @@ class HarvestTaskDashboardJob:
                 task_df,
                 embedded=embedded,
                 report_title=self._report_title(report_type="todo", workflow=scoped_workflow),
-                public=public,
                 section_mode="todo",
             )
         if normalized_report_type == "records":
@@ -561,7 +556,6 @@ class HarvestTaskDashboardJob:
                 self._filter_harvest_view(harvest_df, scoped_workflow),
                 embedded=embedded,
                 report_title=self._report_title(report_type="records", workflow=scoped_workflow),
-                public=public,
             )
         if normalized_report_type in {"institution", "institutions"}:
             institution_harvest_df = (
@@ -576,7 +570,6 @@ class HarvestTaskDashboardJob:
                     report_type="institutions",
                     workflow=scoped_workflow,
                 ),
-                public=public,
             )
         if normalized_report_type in {
             "map-collection",
@@ -596,27 +589,23 @@ class HarvestTaskDashboardJob:
                     report_type="map-collections",
                     workflow=scoped_workflow,
                 ),
-                public=public,
             )
         if normalized_report_type in {"standalone", "standalone-websites", "standalone_websites"}:
             return self._render_standalone_website_list_html(
                 standalone_websites_df,
                 embedded=embedded,
                 report_title=self._report_title(report_type="standalone"),
-                public=public,
             )
         if normalized_report_type == "retrospective":
             return self._render_retrospective_html(
                 self._filter_harvest_view(harvest_df, scoped_workflow),
                 embedded=embedded,
                 report_title=self._report_title(report_type="retrospective", workflow=scoped_workflow),
-                public=False,
             )
         return self._render_dashboard_html(
             self._filter_task_view(task_df, scoped_workflow),
             embedded=embedded,
             report_title=self._report_title(workflow=scoped_workflow),
-            public=public,
             include_source_download_box=True,
             workflow_queue_df=(
                 self._filter_task_view(task_df, scoped_workflow)
@@ -766,20 +755,13 @@ class HarvestTaskDashboardJob:
             base_task["Schedule Due Date"] = (
                 schedule_due_date.strftime("%Y-%m-%d") if schedule_due_date is not None else ""
             )
-            base_task["Schedule Due Status"] = self._determine_schedule_due_status(
-                schedule_due_date,
-                row_dict.get("Accrual Periodicity", ""),
-            )
+            base_task["Schedule Due Status"] = self._determine_due_status(schedule_due_date)
             base_task["Tag Due Date"] = (
                 tag_due_date.strftime("%Y-%m-%d") if tag_due_date is not None else ""
             )
             base_task["Tag Due Status"] = self._determine_tag_due_status(tag_due_date)
             base_task["Due Date"] = due_date.strftime("%Y-%m-%d") if due_date is not None else ""
-            base_task["Due Status"] = self._determine_due_status(
-                due_date,
-                row_dict.get("Accrual Periodicity", ""),
-                row_dict,
-            )
+            base_task["Due Status"] = self._determine_due_status(due_date)
             base_task["Days Until Due"] = (
                 str((due_date - self.today).days) if due_date is not None else ""
             )
@@ -793,7 +775,7 @@ class HarvestTaskDashboardJob:
                 last_reviewed.strftime("%Y-%m-%d") if last_reviewed is not None else ""
             )
             base_task["Review Date"] = review_date.strftime("%Y-%m-%d") if review_date is not None else ""
-            base_task["Review Status"] = self._determine_review_status(review_date, row_dict)
+            base_task["Review Status"] = self._determine_review_status(review_date)
 
             identifier_values = self._extract_identifier_values(row_dict.get("Identifier", ""))
             matched_websites = []
@@ -895,10 +877,7 @@ class HarvestTaskDashboardJob:
                 consolidated_row["Due Date"] = (
                     due_date.strftime("%Y-%m-%d") if due_date is not None else ""
                 )
-                consolidated_row["Due Status"] = self._determine_due_status(
-                    due_date,
-                    periodicity_override,
-                )
+                consolidated_row["Due Status"] = self._determine_due_status(due_date)
             else:
                 consolidated_row["Due Date"] = self._select_due_date(group)
                 consolidated_row["Due Status"] = self._select_due_status(group)
@@ -1349,13 +1328,9 @@ class HarvestTaskDashboardJob:
                         else ""
                     ),
                     "Due Date": due_date.strftime("%Y-%m-%d") if due_date is not None else "",
-                    "Due Status": self._determine_due_status(
-                        due_date,
-                        row_dict.get("Accrual Periodicity", ""),
-                        row_dict,
-                    ),
+                    "Due Status": self._determine_due_status(due_date),
                     "Review Date": review_date.strftime("%Y-%m-%d") if review_date is not None else "",
-                    "Review Status": self._determine_review_status(review_date, row_dict),
+                    "Review Status": self._determine_review_status(review_date),
                     "__display_name": self._build_display_name(row_dict),
                     "__periodicity_group": self._periodicity_group_label(
                         row_dict.get("Accrual Periodicity", "")
@@ -1473,7 +1448,6 @@ class HarvestTaskDashboardJob:
         harvest_df: pd.DataFrame,
         embedded: bool = False,
         report_title: str = "Harvest Records",
-        public: bool = False,
     ) -> str:
         record_df = self._build_record_list_dataframe(harvest_df)
         return self._render_grouped_record_list_html(
@@ -1481,7 +1455,6 @@ class HarvestTaskDashboardJob:
             group_column="__periodicity_group",
             embedded=embedded,
             report_title=report_title,
-            public=public,
             intro_text=(
                 "This view lists harvest records grouped by accrual periodicity, "
                 "with current timing details and public BTAA links."
@@ -1494,7 +1467,6 @@ class HarvestTaskDashboardJob:
         harvest_df: pd.DataFrame,
         embedded: bool = False,
         report_title: str = "Harvest Records by Institution",
-        public: bool = False,
     ) -> str:
         record_df = self._build_institution_record_list_dataframe(harvest_df)
         return self._render_grouped_record_list_html(
@@ -1502,16 +1474,11 @@ class HarvestTaskDashboardJob:
             group_column="__institution_group",
             embedded=embedded,
             report_title=report_title,
-            public=public,
             intro_text=self._institution_report_intro_text(),
             empty_message="No harvest records were found in the input file.",
             include_table_of_contents=True,
             metadata_only_timing=True,
-            task_cell_renderer=(
-                (lambda row: self._render_task_cell(row, public=True))
-                if public
-                else self._render_admin_record_list_task_cell
-            ),
+            task_cell_renderer=self._render_admin_record_list_task_cell,
         )
 
     def _render_map_collection_record_list_html(
@@ -1519,7 +1486,6 @@ class HarvestTaskDashboardJob:
         harvest_df: pd.DataFrame,
         embedded: bool = False,
         report_title: str = "Map Collections",
-        public: bool = False,
     ) -> str:
         record_df = self._build_map_collection_record_list_dataframe(harvest_df)
         return self._render_grouped_record_list_html(
@@ -1527,17 +1493,12 @@ class HarvestTaskDashboardJob:
             group_column="__institution_group",
             embedded=embedded,
             report_title=report_title,
-            public=public,
             intro_text=self._map_collection_report_intro_text(),
             empty_message="No map collection records were found in the input file.",
             include_table_of_contents=True,
             metadata_only_timing=True,
             metadata_renderer=self._render_map_collection_metadata_cell,
-            task_cell_renderer=(
-                (lambda row: self._render_task_cell(row, public=True))
-                if public
-                else self._render_admin_record_list_task_cell
-            ),
+            task_cell_renderer=self._render_admin_record_list_task_cell,
         )
 
     def _render_standalone_website_list_html(
@@ -1545,7 +1506,6 @@ class HarvestTaskDashboardJob:
         standalone_websites_df: pd.DataFrame,
         embedded: bool = False,
         report_title: str = "Standalone Websites by Institution",
-        public: bool = False,
     ) -> str:
         record_df = self._build_standalone_website_list_dataframe(standalone_websites_df)
         return self._render_grouped_record_list_html(
@@ -1553,7 +1513,6 @@ class HarvestTaskDashboardJob:
             group_column="__institution_group",
             embedded=embedded,
             report_title=report_title,
-            public=public,
             intro_text=(
                 "This view lists standalone website records that are not harvested, "
                 "grouped by institution code prefix derived from the record ID, "
@@ -1563,15 +1522,8 @@ class HarvestTaskDashboardJob:
             include_table_of_contents=True,
             metadata_only_timing=True,
             record_action_renderer=self._render_standalone_issue_links,
-            header_action_html=self._render_new_standalone_website_issue_link(public=public),
+            header_action_html=self._render_new_standalone_website_issue_link(),
             task_cell_renderer=self._render_standalone_website_task_cell,
-            source_download_items=[
-                {
-                    "label": "websites.csv",
-                    "url": SOURCE_WEBSITES_EXPORT_URL,
-                    "save_as": str(self.websites_path),
-                }
-            ],
         )
 
     def _render_grouped_record_list_html(
@@ -1580,17 +1532,14 @@ class HarvestTaskDashboardJob:
         group_column: str,
         embedded: bool,
         report_title: str,
-        public: bool,
         intro_text: str,
         empty_message: str,
         include_table_of_contents: bool = False,
         metadata_only_timing: bool = False,
         metadata_renderer: Callable[[pd.Series | dict[str, Any]], str] | None = None,
-        record_action_renderer: Callable[[pd.Series | dict[str, Any], bool], str] | None = None,
-        record_cell_public: bool = True,
+        record_action_renderer: Callable[[pd.Series | dict[str, Any]], str] | None = None,
         task_cell_renderer: Callable[[pd.Series | dict[str, Any]], str] | None = None,
         header_action_html: str = "",
-        source_download_items: list[dict[str, str | None]] | None = None,
     ) -> str:
         html_parts = [
             "<!DOCTYPE html>",
@@ -1717,13 +1666,13 @@ class HarvestTaskDashboardJob:
                     else self._render_timing_cell(row, self._record_due_label(row))
                 )
                 if record_action_renderer is not None:
-                    action_html = record_action_renderer(row, public=public)
+                    action_html = record_action_renderer(row)
                     if action_html:
                         detail_html = f"{detail_html}<div class=\"record-actions\">{action_html}</div>"
                 html_parts.extend(
                     [
                         "      <article class=\"record-item\">",
-                        f"        <div>{(task_cell_renderer or (lambda item: self._render_task_cell(item, public=record_cell_public)))(row)}</div>",
+                        f"        <div>{(task_cell_renderer or self._render_task_cell)(row)}</div>",
                         f"        <div>{detail_html}</div>",
                         "      </article>",
                     ]
@@ -1743,7 +1692,6 @@ class HarvestTaskDashboardJob:
         harvest_df: pd.DataFrame,
         workflow: str,
         embedded: bool = False,
-        public: bool = False,
         historical_report_path: Path | None = None,
     ) -> str:
         workflow_name = self._clean_value(workflow) or "unspecified"
@@ -1902,7 +1850,7 @@ class HarvestTaskDashboardJob:
             html_parts.extend(
                 [
                     f"        <tr{row_class}>",
-                    f"          <td data-label=\"Harvest Record\">{self._render_task_cell(row, public=public)}</td>",
+                    f"          <td data-label=\"Harvest Record\">{self._render_task_cell(row)}</td>",
                     f"          <td data-label=\"Harvest Run\">{self._render_harvest_report_status_cell(row)}</td>",
                     f"          <td class=\"number-cell\" data-label=\"Total Records Found\">{self._render_harvest_report_number_cell(row, 'Total Records Found')}</td>",
                     f"          <td class=\"number-cell\" data-label=\"New Records\">{self._render_harvest_report_number_cell(row, 'New Records')}</td>",
@@ -2161,9 +2109,6 @@ class HarvestTaskDashboardJob:
 
         return code_counts
 
-    def _build_arcgis_retrospective_rows(self) -> list[dict[str, str]]:
-        return self._build_harvest_report_retrospective_rows("py_arcgis_hub")
-
     def _build_standalone_website_retrospective_rows(self) -> list[dict[str, str]]:
         action_rows: list[dict[str, str]] = []
         for report_date, report_path in self._standalone_website_report_paths():
@@ -2323,25 +2268,11 @@ class HarvestTaskDashboardJob:
         ).reset_index(drop=True)
         return retrospective_df
 
-    def _build_retrospective_summary(self, retrospective_df: pd.DataFrame) -> dict[str, int]:
-        if retrospective_df.empty:
-            return {"total": 0, "harvested": 0, "reviewed": 0, "months": 0}
-
-        action_types = retrospective_df.get("Type", pd.Series(dtype=str))
-        month_values = retrospective_df.get("Action Month", pd.Series(dtype=str))
-        return {
-            "total": int(len(retrospective_df)),
-            "harvested": int(action_types.isin(["Harvested", "Harvest", "harvest"]).sum()),
-            "reviewed": int((action_types == "Reviewed").sum()),
-            "months": int(month_values[month_values.astype(str).str.len() > 0].nunique()),
-        }
-
     def _render_retrospective_html(
         self,
         harvest_df: pd.DataFrame,
         embedded: bool = False,
         report_title: str = "Harvest Task Retrospective",
-        public: bool = False,
     ) -> str:
         retrospective_df = self._build_retrospective_dataframe(harvest_df)
 
@@ -2447,7 +2378,7 @@ class HarvestTaskDashboardJob:
                 html_parts.extend(
                     [
                         "          <tr>",
-                        f"            <td data-label=\"Record\">{self._render_retrospective_record_cell(row, public=public)}</td>",
+                        f"            <td data-label=\"Record\">{self._render_retrospective_record_cell(row)}</td>",
                         f"            <td data-label=\"Action\">{self._render_retrospective_action_cell(row)}</td>",
                         f"            <td data-label=\"Details\">{self._render_retrospective_details_cell(row)}</td>",
                         "          </tr>",
@@ -2470,7 +2401,6 @@ class HarvestTaskDashboardJob:
         task_df: pd.DataFrame,
         embedded: bool = False,
         report_title: str = "Harvest Task Dashboard",
-        public: bool = False,
         include_source_download_box: bool = False,
         workflow_queue_df: pd.DataFrame | None = None,
         section_mode: str = "default",
@@ -2788,18 +2718,16 @@ class HarvestTaskDashboardJob:
                 for _, row in workflow_group.iterrows():
                     if section_mode == "todo":
                         harvest_record_html = self._render_harvest_record_action_link(row)
-                        issue_html = self._render_issue_links(
-                            row, public=public, template_choices=True
-                        )
+                        issue_html = self._render_issue_links(row, template_choices=True)
                     elif is_triage_view:
                         action_html = self._render_harvest_record_action_link(row, label="Update")
                     else:
-                        action_html = self._render_issue_links(row, public=public)
+                        action_html = self._render_issue_links(row)
                     if section_mode == "todo":
                         html_parts.extend(
                             [
                                 "          <tr>",
-                                f"            <td data-label=\"Task\">{self._render_task_cell(row, public=public, include_harvest_record=False)}</td>",
+                                f"            <td data-label=\"Task\">{self._render_task_cell(row, include_harvest_record=False)}</td>",
                                 f"            <td data-label=\"Timing\">{self._render_timing_cell(row, due_label)}</td>",
                                 f"            <td class=\"actions\" data-label=\"Harvest record\">{harvest_record_html}</td>",
                                 f"            <td class=\"actions\" data-label=\"GitHub issues\"><div class=\"todo-issue-actions\">{issue_html}</div></td>",
@@ -2816,7 +2744,7 @@ class HarvestTaskDashboardJob:
                         html_parts.extend(
                             [
                                 "          <tr>",
-                                f"            <td class=\"task-column\" data-label=\"Task\">{self._render_task_cell(row, public=public, include_harvest_record=not is_triage_view, truncate_title=section_mode == 'review')}</td>",
+                                f"            <td class=\"task-column\" data-label=\"Task\">{self._render_task_cell(row, include_harvest_record=not is_triage_view, truncate_title=section_mode == 'review')}</td>",
                                 f"            <td class=\"timing-column\" data-label=\"Timing\">{self._render_triage_timing_cell(row) if section_mode == 'review' else self._render_timing_cell(row, due_label)}</td>",
                                 *([admin_note_cell] if admin_note_cell else []),
                                 f"            <td class=\"actions\" data-label=\"{escape(action_heading)}\">{action_html}</td>",
@@ -2971,16 +2899,6 @@ class HarvestTaskDashboardJob:
         harvest_due_mask = task_df.get("Due Status", pd.Series("", index=task_df.index)) == "Due"
         return task_df.loc[review_due_mask | harvest_due_mask].copy()
 
-    def _filter_review_tasks(self, task_df: pd.DataFrame) -> pd.DataFrame:
-        if task_df.empty:
-            return task_df.copy()
-
-        working_df = task_df.copy()
-        self._ensure_columns(working_df, ["Last Harvested", "Schedule Due Status"])
-        has_last_harvested = working_df["Last Harvested"].map(self._clean_value).astype(bool)
-        review_due_mask = working_df["Schedule Due Status"] == "Due"
-        return working_df.loc[has_last_harvested & review_due_mask].copy()
-
     def _filter_todo_tasks(self, task_df: pd.DataFrame) -> pd.DataFrame:
         if task_df.empty:
             return task_df.copy()
@@ -3045,7 +2963,6 @@ class HarvestTaskDashboardJob:
     def _render_retrospective_record_cell(
         self,
         row: pd.Series | dict[str, Any],
-        public: bool = False,
     ) -> str:
         report_href = self._clean_value(
             row.get("Public Report Href", "") or row.get("Report Href", "")
@@ -3056,41 +2973,13 @@ class HarvestTaskDashboardJob:
                 f'<div class="task-name"><a href="{escape(report_href, quote=True)}">'
                 f"{display_name}</a></div>"
             )
-        return self._render_task_cell(row, public=public)
+        return self._render_task_cell(row)
 
     def _render_retrospective_details_cell(self, row: pd.Series | dict[str, Any]) -> str:
         details = self._clean_value(row.get("Details", "")) or "Not provided"
         if not details or details == "Not provided":
             return ""
         return f'<div class="detail-meta">{escape(details)}</div>'
-
-    def _render_workflow_last_harvested_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        last_harvested = self._clean_value(row.get("Last Harvested", "")) or "Not yet harvested"
-        return f"<div>{escape(last_harvested)}</div>"
-
-    def _render_endpoint_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        endpoint_url = self._clean_value(row.get("Endpoint URL", ""))
-        endpoint_description = self._clean_value(row.get("Endpoint Description", ""))
-        website_platform = self._clean_value(row.get("Website Platform", ""))
-        parts: list[str] = []
-        if endpoint_url:
-            parts.append(
-                f'<a class="endpoint-link" href="{escape(endpoint_url, quote=True)}" target="_blank" rel="noreferrer">{escape(endpoint_url)}</a>'
-            )
-        else:
-            parts.append("<span class=\"detail-meta\">Not provided</span>")
-
-        metadata = self._format_unique_values([endpoint_description, website_platform])
-        if metadata:
-            parts.append(f'<div class="detail-meta">{escape(metadata)}</div>')
-        return "".join(parts)
-
-    def _render_arcgis_report_number_cell(
-        self,
-        row: pd.Series | dict[str, Any],
-        column: str,
-    ) -> str:
-        return self._render_harvest_report_number_cell(row, column)
 
     def _render_harvest_report_number_cell(
         self,
@@ -3101,9 +2990,6 @@ class HarvestTaskDashboardJob:
         if not value:
             return '<span class="detail-meta">Not available</span>'
         return escape(value)
-
-    def _render_arcgis_report_status_cell(self, row: pd.Series | dict[str, Any]) -> str:
-        return self._render_harvest_report_status_cell(row)
 
     def _render_harvest_report_status_cell(self, row: pd.Series | dict[str, Any]) -> str:
         run_status = self._clean_value(row.get("Harvest Run", "")) or "unknown"
@@ -3119,9 +3005,6 @@ class HarvestTaskDashboardJob:
         if run_message and self._is_harvest_report_error(row):
             parts.append(f'<div class="detail-meta">{escape(run_message)}</div>')
         return "".join(parts)
-
-    def _is_arcgis_report_error(self, row: pd.Series | dict[str, Any]) -> bool:
-        return self._is_harvest_report_error(row)
 
     def _is_harvest_report_error(self, row: pd.Series | dict[str, Any]) -> bool:
         return self._clean_value(row.get("Harvest Run", "")).lower() == "error"
@@ -3141,7 +3024,6 @@ class HarvestTaskDashboardJob:
     def _render_task_cell(
         self,
         row: pd.Series | dict[str, Any],
-        public: bool = False,
         include_harvest_record: bool = True,
         truncate_title: bool = False,
     ) -> str:
@@ -3663,23 +3545,7 @@ class HarvestTaskDashboardJob:
             return pd.DateOffset(months=interval)
         return pd.DateOffset(years=interval)
 
-    def _determine_due_status(
-        self,
-        due_date: pd.Timestamp | None,
-        periodicity: str,
-        row: pd.Series | dict[str, Any] | None = None,
-    ) -> str:
-        if due_date is None:
-            return "No Schedule"
-        if due_date <= self.today:
-            return "Due"
-        return "Scheduled"
-
-    def _determine_schedule_due_status(
-        self,
-        due_date: pd.Timestamp | None,
-        periodicity: str,
-    ) -> str:
+    def _determine_due_status(self, due_date: pd.Timestamp | None) -> str:
         if due_date is None:
             return "No Schedule"
         if due_date <= self.today:
@@ -3738,11 +3604,7 @@ class HarvestTaskDashboardJob:
 
         return max(review_dates) if review_dates else None
 
-    def _determine_review_status(
-        self,
-        review_date: pd.Timestamp | None,
-        row: pd.Series | dict[str, Any] | None = None,
-    ) -> str:
+    def _determine_review_status(self, review_date: pd.Timestamp | None) -> str:
         if review_date is None:
             return "No Review"
         if review_date <= self.today:
@@ -3860,19 +3722,6 @@ class HarvestTaskDashboardJob:
         if word_boundary >= max_length // 2:
             candidate = candidate[:word_boundary].rstrip()
         return f"{candidate}…"
-
-    def _build_website_name(self, row: pd.Series | dict[str, Any]) -> str:
-        candidates = [
-            "Website Title",
-            "Website Name",
-            "Website Site Name",
-            "Website ID",
-        ]
-        for candidate in candidates:
-            value = self._clean_value(row.get(candidate, ""))
-            if value:
-                return value
-        return "None"
 
     def _select_due_date(self, group: pd.DataFrame) -> str:
         due_dates = sorted(
@@ -4066,7 +3915,6 @@ class HarvestTaskDashboardJob:
     def _render_issue_links(
         self,
         row: pd.Series | dict[str, Any],
-        public: bool = False,
         template_choices: bool = False,
     ) -> str:
         if not self.issue_repositories:
@@ -4121,9 +3969,7 @@ class HarvestTaskDashboardJob:
                 )
         return "".join(links)
 
-    def _render_standalone_issue_links(
-        self, row: pd.Series | dict[str, Any], public: bool = False
-    ) -> str:
+    def _render_standalone_issue_links(self, row: pd.Series | dict[str, Any]) -> str:
         if not self.issue_repositories:
             return ""
 
@@ -4147,7 +3993,7 @@ class HarvestTaskDashboardJob:
             )
         return "".join(links)
 
-    def _render_new_standalone_website_issue_link(self, public: bool = False) -> str:
+    def _render_new_standalone_website_issue_link(self) -> str:
         if not self.issue_repositories:
             return ""
 
@@ -4609,10 +4455,6 @@ class HarvestTaskDashboardJob:
         filename = f"{date_prefix}_{configured_path.name}"
         return configured_path.parent / filename
 
-    def _dated_directory(self, configured_path: Path) -> Path:
-        dated_name = f"{self.today.strftime('%Y-%m-%d')}_{configured_path.name}"
-        return configured_path.parent / dated_name
-
     def _dedicated_workflow_output_path(self, workflow: str) -> Path:
         workflow_slug = self._slugify(self._clean_value(workflow) or "unspecified")
         filename = f"{self.output_dashboard_html.stem}-{workflow_slug}{self.output_dashboard_html.suffix}"
@@ -4681,9 +4523,6 @@ class HarvestTaskDashboardJob:
         ).reset_index(drop=True)
         return working_df.drop(columns=["__last_harvested_sort", "__display_name"])
 
-    def _attach_arcgis_report_numbers(self, harvest_df: pd.DataFrame) -> pd.DataFrame:
-        return self._attach_harvest_report_numbers(harvest_df, "py_arcgis_hub")
-
     def _attach_harvest_report_numbers(
         self,
         harvest_df: pd.DataFrame,
@@ -4728,9 +4567,6 @@ class HarvestTaskDashboardJob:
             report_rows.append(record)
         return pd.DataFrame(report_rows, columns=working_df.columns.union(report_df.columns)).fillna("")
 
-    def _load_latest_arcgis_report(self) -> pd.DataFrame:
-        return self._load_latest_harvest_report("py_arcgis_hub")
-
     def _load_latest_harvest_report(self, workflow: str) -> pd.DataFrame:
         workflow_name = self._clean_value(workflow)
         if workflow_name == "py_arcgis_hub" and self._latest_arcgis_report_cache is not None:
@@ -4766,9 +4602,6 @@ class HarvestTaskDashboardJob:
         elif workflow_name == "py_ckan":
             self._latest_ckan_report_cache = report_df
 
-    def _arcgis_report_totals(self, harvest_df: pd.DataFrame) -> dict[str, str]:
-        return self._harvest_report_totals(harvest_df, "py_arcgis_hub")
-
     def _harvest_report_totals(
         self,
         harvest_df: pd.DataFrame,
@@ -4787,17 +4620,11 @@ class HarvestTaskDashboardJob:
             totals[column] = str(int(values.sum())) if values.notna().any() else ""
         return totals
 
-    def _latest_arcgis_report_path(self) -> Path | None:
-        return self._latest_harvest_report_path("py_arcgis_hub")
-
     def _latest_harvest_report_path(self, workflow: str) -> Path | None:
         candidates = self._harvest_report_paths(workflow)
         if not candidates:
             return None
         return max(candidates, key=lambda item: (item[0], item[1].name))[1]
-
-    def _arcgis_report_paths(self) -> list[tuple[pd.Timestamp, Path]]:
-        return self._harvest_report_paths("py_arcgis_hub")
 
     def _harvest_report_paths(self, workflow: str) -> list[tuple[pd.Timestamp, Path]]:
         workflow_name = self._clean_value(workflow)
@@ -4855,9 +4682,6 @@ class HarvestTaskDashboardJob:
             report_df["Code"].map(self._clean_value).str.upper() != "TOTAL"
         ].copy()
 
-    def _arcgis_report_totals_for_path(self, report_path: Path) -> dict[str, str]:
-        return self._harvest_report_totals_for_path(report_path)
-
     def _harvest_report_totals_for_path(self, report_path: Path) -> dict[str, str]:
         report_df = self._load_csv(report_path)
         self._ensure_columns(report_df, ["Code", *ARCGIS_REPORT_NUMBER_COLUMNS])
@@ -4880,17 +4704,11 @@ class HarvestTaskDashboardJob:
             totals[column] = str(int(values.sum())) if values.notna().any() else ""
         return totals
 
-    def _arcgis_report_totals_details(self, totals: dict[str, str]) -> str:
-        return self._harvest_report_totals_details(totals)
-
     def _harvest_report_totals_details(self, totals: dict[str, str]) -> str:
         return "; ".join(
             f"{column}: {self._clean_value(totals.get(column, '')) or 'Not available'}"
             for column in ARCGIS_REPORT_NUMBER_COLUMNS
         )
-
-    def _arcgis_report_href(self, report_date: str, public: bool = False) -> str:
-        return self._harvest_report_href("py_arcgis_hub", report_date, public=public)
 
     def _harvest_report_href(self, workflow: str, report_date: str, public: bool = False) -> str:
         workflow_slug = self._slugify(workflow)
@@ -4904,9 +4722,6 @@ class HarvestTaskDashboardJob:
             f"{self.output_dashboard_html.suffix}"
         )
 
-    def _latest_arcgis_report_date(self) -> str:
-        return self._latest_harvest_report_date("py_arcgis_hub")
-
     def _latest_harvest_report_date(self, workflow: str) -> str:
         report_path = self._latest_harvest_report_path(workflow)
         if report_path is None:
@@ -4916,9 +4731,6 @@ class HarvestTaskDashboardJob:
         if match is None:
             return ""
         return match.group(1)
-
-    def _arcgis_report_lookup(self, report_df: pd.DataFrame) -> dict[str, dict[str, str]]:
-        return self._harvest_report_lookup(report_df)
 
     def _harvest_report_lookup(self, report_df: pd.DataFrame) -> dict[str, dict[str, str]]:
         lookup: dict[str, dict[str, str]] = {}
@@ -4931,13 +4743,6 @@ class HarvestTaskDashboardJob:
                 lookup.setdefault(key, metrics)
         return lookup
 
-    def _arcgis_report_metrics_for_row(
-        self,
-        row: pd.Series | dict[str, Any],
-        report_lookup: dict[str, dict[str, str]],
-    ) -> dict[str, str] | None:
-        return self._harvest_report_metrics_for_row(row, report_lookup)
-
     def _harvest_report_metrics_for_row(
         self,
         row: pd.Series | dict[str, Any],
@@ -4947,9 +4752,6 @@ class HarvestTaskDashboardJob:
             if key in report_lookup:
                 return report_lookup[key]
         return None
-
-    def _arcgis_report_match_keys(self, row: pd.Series | dict[str, Any]) -> list[str]:
-        return self._harvest_report_match_keys(row)
 
     def _harvest_report_match_keys(self, row: pd.Series | dict[str, Any]) -> list[str]:
         keys = [
