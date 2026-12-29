@@ -16,3 +16,21 @@ headers:
   Origin: https://luna.lib.uchicago.edu
   Accept-Encoding: gzip, deflate, br
   Connection: keep-alive
+
+# Text for this harvester's page in the dashboard.
+page:
+  title: Chicago Luna Harvester
+  summary: Builds records from the University of Chicago's [LUNA map collection](https://luna.lib.uchicago.edu/luna/servlet/iiif/collection/s/sn5b01).
+  before:
+  - This page does not contact LUNA. To get new data, run `uv run python scripts/chicago_luna_download.py`
+    in the terminal, which creates `inputs/chicago_luna.json`.
+  - If the raw CSV named by `input_csv` in `config/chicago-luna.yaml` is on this computer,
+    the harvester reads that instead. To use a new download, remove that setting first.
+  after:
+  - Read the messages above for errors, and check that the counts look reasonable.
+  - Review the files before uploading them.
+  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
+    tags, and sync it. Then close the GitHub issue.'
+  outputs:
+  - '`outputs/YYYY-MM-DD_chicago_luna_primary.csv`: all harvested records.'
+  - '`outputs/YYYY-MM-DD_chicago_luna_distributions.csv`: the links for those records.'

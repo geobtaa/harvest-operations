@@ -1,0 +1,63 @@
+<fieldset>
+  <legend>Source</legend>
+  <label>
+    Mode
+    <select name="source_mode">
+      {% if not repositories %}<option value="local_json">Local JSON folder</option>{% endif %}
+      <option value="github_tarball">GitHub: the whole repository (tarball)</option>
+      <option value="github_commits" selected>GitHub: recent changes only</option>
+    </select>
+  </label>
+</fieldset>
+
+<fieldset data-show-when="source_mode=github_tarball,github_commits">
+  <legend>GitHub repository</legend>
+  <div class="option-grid">
+    <label>Owner <input name="github_owner" value="OpenGeoMetadata" required /></label>
+    <label>
+      Repository
+      {% if repositories %}
+      <select name="github_repo">
+        {% for repository in repositories %}
+        <option value="{{ repository.repository }}"{% if repository.repository == "edu.utexas" %} selected{% endif %}>{{ repository.repository }}{% if repository.code %} ({{ repository.code }}){% endif %}</option>
+        {% endfor %}
+      </select>
+      {% else %}
+      <input name="github_repo" value="edu.wisc" required />
+      {% endif %}
+    </label>
+    <label>Branch or tag <input name="github_ref" value="main" /></label>
+    {% if repositories %}
+    <label>Metadata folder <input name="github_path" value="metadata-aardvark" /></label>
+    {% endif %}
+    <label>Name of the setting that holds your GitHub token <input name="github_token_env" value="GITHUB_TOKEN" /></label>
+  </div>
+</fieldset>
+
+<fieldset data-show-when="source_mode=github_commits">
+  <legend>Which changes</legend>
+  <label>
+    Choose by
+    <select data-choice="commits">
+      <option value="recent" selected>Number of recent commits</option>
+      <option value="since">Date</option>
+    </select>
+  </label>
+  <div class="option-grid">
+    <label data-show-when="commits=recent">
+      Commit count
+      <input name="github_recent_commits" type="number" min="1" step="1" value="4" required />
+    </label>
+    <label data-show-when="commits=since">
+      Since
+      <input name="github_since" type="date" required />
+    </label>
+  </div>
+</fieldset>
+
+{% if repositories %}
+<label class="check-option">
+  <input type="checkbox" name="preserve_source_metadata" value="true" />
+  Preserve source metadata values. This skips filtering, derivation, cleaning, and validation. Code, Publication State, Date Accessioned, and Provenance are added only when the source does not provide them.
+</label>
+{% endif %}

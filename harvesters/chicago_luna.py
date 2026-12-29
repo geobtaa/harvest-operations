@@ -103,11 +103,10 @@ class ChicagoLunaHarvester(BaseHarvester):
             return records
 
         if not self.input_json or not os.path.exists(self.input_json):
-            print(
-                f"[Chicago Luna] Error: no local input found. "
-                f"Tried input_csv={self.input_csv or '<unset>'} and input_json={self.input_json}"
+            raise FileNotFoundError(
+                f"{self.input_json} is not on this computer. "
+                "Run scripts/chicago_luna_download.py first."
             )
-            return []
 
         bundle = chicago_luna_load_bundle(self.input_json)
         print(

@@ -1,0 +1,17 @@
+{% macro task(name, label) %}
+<div class="task" data-task="{{ name }}">
+  <button type="button">{{ label }}</button>
+  <span class="run-status" data-state="idle" role="status">Not run yet</span>
+  <p class="task-error" hidden></p>
+</div>
+{% endmacro %}
+{% macro report(kind, label) %}<a href="/jobs/harvest-task-dashboard/view?report={{ kind }}" target="_blank">{{ label }}</a>{% endmacro %}
+{% macro page_head(title) %}
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="/static/dashboard.css" />
+</head>
+{% endmacro %}
+{% macro missing_records() %}<p class="task-error"><code>harvest-records.csv</code> is not on this computer, so some dates are missing. Download it in step 1.</p>{% endmacro %}

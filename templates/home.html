@@ -1,0 +1,106 @@
+{% from "macros.html" import task, report, page_head, missing_records %}
+<!DOCTYPE html>
+<html lang="en">
+{{ page_head("Harvest Task Dashboard") }}
+<body class="home">
+  <header class="home-header">
+    <h1>Harvest Task Dashboard</h1>
+    <a href="/static/workflow-overview.html">Workflow Overview</a>
+  </header>
+
+  {% if priorities %}
+  <section class="priorities" aria-label="Collection priorities">
+    <a href="/collection-priorities">{{ priorities.title }}</a>
+    {% for area in priorities.focus_areas %}
+    {% set status = "waiting" if area.status == "blocked" else area.status or "" %}
+    <span>{{ area.title }}{% if status %} <span class="pill pill--{{ status }}">{{ status | replace("-", " ") | replace("_", " ") | capitalize }}</span>{% endif %}</span>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <div class="home-columns">
+    <main>
+      <section id="triage" class="card card--green">
+        <h2>Start here: refresh Triage</h2>
+        <ol class="steps">
+          <li>
+            <h3>Download both current CSVs</h3>
+            <ul>
+              <li><a href="https://geomg.lib.umn.edu/admin/documents?f%5Bb1g_publication_state_s%5D%5B%5D=draft&amp;f%5Bgbl_resourceClass_sm%5D%5B%5D=Series" target="_blank" rel="noreferrer">Harvest records</a> 🔒: save as <code>inputs/harvest-records.csv</code></li>
+              <li><a href="https://geomg.lib.umn.edu/admin/documents?f%5Bb1g_publication_state_s%5D%5B%5D=published&amp;f%5Bgbl_resourceClass_sm%5D%5B%5D=Websites" target="_blank" rel="noreferrer">Websites</a> 🔒: save as <code>reference_data/websites.csv</code></li>
+            </ul>
+          </li>
+          <li>
+            <h3>Prepare a fresh file for each harvester</h3>
+            {{ task("source-csvs", "Generate Workflow Inputs") }}
+          </li>
+          <li>
+            <h3>Refresh the review and to-do queues</h3>
+            {{ task("triage", "Run Triage") }}
+          </li>
+          <li>
+            <h3>Choose the next work</h3>
+            <p>Update and sync the Harvest records you choose, then repeat steps 1–3. Create GitHub issues from To do.</p>
+            <p class="page-links">{{ report("review", "Open Triage") }} {{ report("todo", "Open To do") }}</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="report" class="card card--blue">
+        <h2>Reports and lists</h2>
+        <div class="columns">
+          <div>
+            <h3>At the end of each session</h3>
+            {{ task("reports", "Run Reports") }}
+            <p class="page-links">
+              {{ report("retrospective", "Retrospective") }}
+              <a href="/jobs/harvest-task-dashboard/reports/py_arcgis_hub" target="_blank">ArcGIS Hub</a>
+              <a href="/jobs/harvest-task-dashboard/reports/py_socrata" target="_blank">Socrata</a>
+              <a href="/jobs/harvest-task-dashboard/reports/py_ckan" target="_blank">CKAN</a>
+            </p>
+          </div>
+          <div>
+            <h3>When you need updated lists</h3>
+            {{ task("lists", "Run Lists") }}
+            <p class="page-links">
+              {{ report("institutions", "Institutions") }}
+              {{ report("map-collections", "Map collections") }}
+              {{ report("standalone", "Websites") }}
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside>
+      <section id="harvest" class="card card--orange">
+        <h2>Harvesters</h2>
+        {% if not has_records %}{{ missing_records() }}{% endif %}
+        {% for group, items in harvesters.items() %}
+        <h3>{{ group }}</h3>
+        <ul class="harvester-links">
+          {% for item in items %}
+          <li>
+            <a href="{{ item.url }}" target="_blank">{{ item.label }}</a>
+            {% if item.warning %}<span class="pill pill--warning" title="{{ item.result }}">{{ item.warning }}</span>{% endif %}
+            <span class="muted">{{ item.last_run }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endfor %}
+        <p><a href="/harvesters">Last runs, results, and harvest records</a></p>
+      </section>
+
+      <section id="curate" class="card card--purple">
+        <h2>Data curation pipelines</h2>
+        <p class="page-links">
+          <a href="/static/arcgis-curation-pipeline.html" target="_blank">ArcGIS</a>
+          <a href="/static/ckan-curation-pipeline.html" target="_blank">CKAN</a>
+          <a href="/static/socrata-curation-pipeline.html" target="_blank">Socrata</a>
+        </p>
+      </section>
+    </aside>
+  </div>
+  <script src="/static/home.js"></script>
+</body>
+</html>

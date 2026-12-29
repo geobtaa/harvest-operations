@@ -43,7 +43,7 @@ FILES = {
     """,
     "pages": """
         arcgis_curation_browser ckan_curation_browser oai_pmh_browser
-        socrata_curation_browser static_admin_pages task_dashboard_static
+        home_page socrata_curation_browser static_admin_pages page_addresses
     """,
     "one_off": """
         arcgis_landing_page_thumbnails arcgis_to_openindexmap

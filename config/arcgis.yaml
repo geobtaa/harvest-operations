@@ -15,3 +15,36 @@ hub_metadata_csv: reference_data/websites.csv
 output_primary_csv: outputs/arcgis_primary.csv
 output_distributions_csv: outputs/arcgis_distributions.csv
 output_report_csv: reports/arcgis/arcgis_report.csv
+
+# Text for this harvester's page in the dashboard.
+page:
+  title: ArcGIS Harvester
+  summary: Harvests web service datasets from the ArcGIS Hub sites in the harvest records.
+  links:
+  - label: Guide
+    url: https://github.com/geobtaa/harvest-operations/blob/main/static/arcgis.md
+  - label: Past reports
+    url: /jobs/harvest-task-dashboard/reports/py_arcgis_hub
+  before:
+  - In the dashboard, download both current CSVs and select **Generate Workflow Inputs**.
+  - Check that `inputs/harvest-workflow-inputs/py-arcgis-hub.csv` lists every site. Records
+    from a missing site would be listed to unpublish.
+  - Commit or keep a copy of the ArcGIS registry files, which a full run replaces.
+  after:
+  - Read the messages above for errors, and check that the counts look reasonable.
+  - Open the harvest report. If any site has an `error`, do not upload the files, because
+    its records may be listed to unpublish.
+  - Upload the files listed under Upload.
+  - Run Reports in the dashboard, then commit the report and the registry files.
+  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
+    tags, and sync it. Then close the GitHub issue.'
+  outputs:
+  - '`outputs/YYYY-MM-DD_arcgis_primary.csv`: all harvested records, plus the updated Harvest
+    records.'
+  - '`outputs/YYYY-MM-DD_arcgis_distributions.csv`: the links for those records.'
+  - '`reports/arcgis/YYYY-MM-DD_arcgis_report.csv`: status and record counts for each site.'
+  - '`outputs/to_upload/`: new records, records to unpublish, and links to add or delete,
+    found by comparing with the registry.'
+  - '`registry/arcgis_primary_registry.csv` and `registry/arcgis_distributions_registry.csv`:
+    replaced with the current records at the end of the run.'
+  - A test run writes `outputs/YYYY-MM-DD_test_arcgis_*.csv` instead.

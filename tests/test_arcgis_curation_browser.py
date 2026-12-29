@@ -204,7 +204,6 @@ def test_failed_pipeline_stream_includes_the_last_error_line() -> None:
 
 def test_arcgis_curation_page_exposes_browser_workflow() -> None:
     html = Path("static/arcgis-curation-pipeline.html").read_text(encoding="utf-8")
-    dashboard_html = Path("static/task-dashboard.html").read_text(encoding="utf-8")
 
     assert "arcgis_curation_pipeline" in html
     for address in ("jobs", "yaml", "status", "run-stream"):
@@ -227,4 +226,3 @@ def test_arcgis_curation_page_exposes_browser_workflow() -> None:
     # People confirm their review and run each later stage themselves.
     assert "confirmReview()" in html
     assert "runStage('postprocess')" not in html
-    assert "/static/arcgis-curation-pipeline.html" in dashboard_html

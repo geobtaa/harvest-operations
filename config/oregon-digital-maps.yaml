@@ -20,3 +20,22 @@ linked_data_timeout: 15
 linked_data_cache_json: inputs/oregon-maps-json/linked_data_cache.json
 output_primary_csv: outputs/oregon-digital-maps_primary.csv
 output_distributions_csv: outputs/oregon-digital-maps_distributions.csv
+
+# Text for this harvester's page in the dashboard.
+page:
+  title: Oregon Digital Maps Harvester
+  summary: Builds records from downloaded Oregon Digital map files.
+  links:
+  - label: Guide
+    url: https://github.com/geobtaa/harvest-operations/blob/main/harvesters/oregon_digital_workflow.md
+  before:
+  - This page does not download the maps. The JSON files must already be in `inputs/oregon-maps-json/`.
+    The guide explains how to get them.
+  after:
+  - Read the messages above for errors, and check that the counts look reasonable.
+  - Review the files before uploading them.
+  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
+    tags, and sync it. Then close the GitHub issue.'
+  outputs:
+  - '`outputs/YYYY-MM-DD_oregon-digital-maps_primary.csv`: all harvested records.'
+  - '`outputs/YYYY-MM-DD_oregon-digital-maps_distributions.csv`: the links for those records.'

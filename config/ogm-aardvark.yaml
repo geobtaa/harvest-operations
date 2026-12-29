@@ -27,3 +27,20 @@ harvest_workflow: py_ogm_aardvark
 # github_recent_commits: 4
 # or:
 # github_since: "2026-06-01T00:00:00Z"
+
+# Text for this harvester's page in the dashboard.
+page:
+  title: OpenGeoMetadata Aardvark Harvester
+  summary: Harvests Aardvark JSON records from any OpenGeoMetadata repository.
+  before:
+  - Choose the repository. If its metadata is in a folder, such as `metadata-aardvark`, enter
+    the folder too.
+  - Recent changes only is best for a repository you have harvested before.
+  after:
+  - Read the messages above for errors, and check that the counts look reasonable.
+  - Review the files before uploading them.
+  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
+    tags, and sync it. Then close the GitHub issue.'
+  outputs:
+  - '`outputs/YYYY-MM-DD_ogm_aardvark_primary.csv`: all harvested records.'
+  - '`outputs/YYYY-MM-DD_ogm_aardvark_distributions.csv`: the links for those records.'

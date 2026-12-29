@@ -1,0 +1,31 @@
+{% from "macros.html" import page_head, missing_records %}
+<!DOCTYPE html>
+<html lang="en">
+{{ page_head("Harvesters") }}
+<body class="home">
+  <header>
+    <a href="/">← Harvest Task Dashboard</a>
+    <h1>Harvesters</h1>
+    <p class="lede">Dates come from the shared harvest reports, or from Last Harvested in <code>harvest-records.csv</code>.</p>
+    {% if not has_records %}{{ missing_records() }}{% endif %}
+  </header>
+  <main class="card card--orange">
+    <table class="harvesters">
+      <thead><tr><th>Harvester</th><th>Last run</th><th>Result</th><th>Links</th></tr></thead>
+      {% for group, items in harvesters.items() %}
+      <tbody>
+        <tr><th colspan="4" scope="rowgroup">{{ group }}</th></tr>
+        {% for item in items %}
+        <tr>
+          <td><a href="{{ item.url }}" target="_blank">{{ item.label }}</a></td>
+          <td>{{ item.last_run or "Not recorded" }}{% if item.note %} <span class="muted">({{ item.note }})</span>{% endif %}</td>
+          <td>{% if item.result %}<span class="pill pill--{{ item.state }}">{{ item.result }}</span>{% endif %}</td>
+          <td>{% if item.reports_url %}<a href="{{ item.reports_url }}" target="_blank">Past reports</a>{% elif item.record_url %}<a href="{{ item.record_url }}" target="_blank" rel="noreferrer">Harvest record</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% endfor %}
+    </table>
+  </main>
+</body>
+</html>

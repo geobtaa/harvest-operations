@@ -19,3 +19,20 @@ output_distributions_csv: outputs/ogmWisc_distributions.csv
 # github_recent_commits: 25
 # github_since: "2026-05-12T00:00:00Z"
 # github_token_env: GITHUB_TOKEN
+
+# Text for this harvester's page in the dashboard.
+page:
+  title: OpenGeoMetadata Wisconsin Harvester
+  summary: Converts UW-Madison's GeoBlacklight 1.0 records from OpenGeoMetadata.
+  before:
+  - Choose where to read the records from. Recent changes only is best if you have harvested
+    them before.
+  - The local folder option reads `inputs/ogmWisc`.
+  after:
+  - Read the messages above for errors, and check that the counts look reasonable.
+  - Review the files before uploading them.
+  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
+    tags, and sync it. Then close the GitHub issue.'
+  outputs:
+  - '`outputs/YYYY-MM-DD_ogmWisc_primary.csv`: all harvested records.'
+  - '`outputs/YYYY-MM-DD_ogmWisc_distributions.csv`: the links for those records.'

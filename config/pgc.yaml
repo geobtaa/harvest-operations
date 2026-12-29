@@ -17,3 +17,23 @@ build_uploads: true
 page_size: 1000
 timeout: 60
 user_agent: GeoBTAA harvest-operations PGC harvester
+
+# Text for this harvester's page in the dashboard.
+page:
+  title: Polar Geospatial Center Harvester
+  summary: Harvests public Arctic and Antarctic maps from the Polar Geospatial Center's map
+    catalog.
+  before:
+  - Check that `inputs/05d-06/primary.csv` and `inputs/05d-06/distributions.csv` are on this
+    computer. They hold the existing records, so the harvest can keep their IDs.
+  after:
+  - Read the messages above for errors, and check that the counts look reasonable.
+  - If upload files were built, check the records to unpublish before uploading. They come
+    from comparing with the previous output file on this computer.
+  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
+    tags, and sync it. Then close the GitHub issue.'
+  outputs:
+  - '`outputs/YYYY-MM-DD_pgc_primary.csv`: all harvested records.'
+  - '`outputs/YYYY-MM-DD_pgc_distributions.csv`: the links for those records.'
+  - '`outputs/to_upload/`: new records, records to unpublish, and link changes. These are
+    built only if an earlier output file is on this computer.'

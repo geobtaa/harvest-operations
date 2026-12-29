@@ -1,124 +1,98 @@
-import re
-from pathlib import Path
+"""Check the harvester pages, which are all built from one template."""
 
-from dashboard.harvest_task_dashboard import FREQUENT_HARVESTERS
+from pathlib import Path
+import re
+
+import pytest
+
+from routers import jobs
+from routers.harvester_pages import OLD_PAGES, format_text
+from tests.page_helpers import get
 
 
 ROOT = Path(__file__).resolve().parents[1]
+HARVESTER_PAGES = sorted(
+    path.stem for path in (ROOT / "config").glob("*.yaml") if "\npage:\n" in path.read_text("utf-8")
+)
 
 
-DASHBOARD_HTML = (ROOT / "static" / "task-dashboard.html").read_text(encoding="utf-8")
-# The dashboard page loads this list from the server.
-FREQUENT_PAGES = {harvester["static_page"]["url"] for harvester in FREQUENT_HARVESTERS}
+def page(job_id: str) -> str:
+    status, _, html = get(f"/harvesters/{job_id}")
+    assert status == 200
+    return html
+
+
+@pytest.mark.parametrize("job_id", HARVESTER_PAGES)
+def test_each_harvester_page_runs_its_own_job(job_id) -> None:
+    html = page(job_id)
+
+    assert f'data-stream="/jobs/{job_id}/stream"' in html
+    assert 'id="run-button"' in html
+    assert jobs.load_job_config(job_id)["type"] in jobs.HARVESTER_REGISTRY
+    # Every option the page sends must be one that the harvester accepts.
+    names = set(re.findall(r'<(?:input|select)[^>]* name="([^"]+)"', html))
+    assert names <= jobs.HARVEST_OPTIONS.get(jobs.load_job_config(job_id)["type"], set())
+    # No setting was left out or left unformatted.
+    assert "`" not in html
+    assert "](" not in html
+    assert "<li></li>" not in html
 
 
 def test_dashboard_links_open_existing_pages() -> None:
-    linked_pages = set(re.findall(r'href="/(static/[^"#?]+)', DASHBOARD_HTML))
-    linked_pages |= {url.lstrip("/") for url in FREQUENT_PAGES}
+    links = set(re.findall(r'href="(/(?:static|harvesters)/[^"#?]+)', get("/")[2]))
 
-    assert linked_pages
-    assert [page for page in sorted(linked_pages) if not (ROOT / page).is_file()] == []
-
-
-def test_dashboard_links_to_ogm_aardvark_page() -> None:
-    assert "/static/ogm-aardvark.html" in DASHBOARD_HTML
-    assert "OpenGeoMetadata Aardvark Harvester" in DASHBOARD_HTML
+    assert [link for link in sorted(links) if get(link)[0] != 200] == []
+    assert {f"/harvesters/{job_id}" for job_id in HARVESTER_PAGES} <= links
 
 
-def test_static_ogm_aardvark_page_runs_expected_job() -> None:
-    page_html = (ROOT / "static" / "ogm-aardvark.html").read_text(encoding="utf-8")
-
-    assert 'fetch("/jobs/ogm-aardvark/run"' in page_html
-    assert 'fetch("/jobs/ogm-aardvark/repositories")' in page_html
-    assert 'value="github_commits" selected' in page_html
-    assert 'name="github_repo"' in page_html
-    assert "Loading repositories..." in page_html
-    assert 'name="github_path"' in page_html
-    assert 'value="metadata-aardvark"' in page_html
-    assert 'name="github_recent_commits"' in page_html
-    assert 'value="4"' in page_html
-    assert 'name="github_since_date"' in page_html
-    assert 'value="2026-06-01"' in page_html
-    assert 'name="preserve_source_metadata"' in page_html
-    assert "payload = {" in page_html
-    assert "preserve_source_metadata:" in page_html
-    assert "Preserve source metadata values" in page_html
-    assert 'fetch("/jobs/ogm-aardvark/run"' in page_html
+def test_old_page_addresses_open_the_new_pages() -> None:
+    assert OLD_PAGES["pasda-metadata"] == "pasda"
+    for old_name, job_id in OLD_PAGES.items():
+        _, headers, _ = get(f"/static/{old_name}.html")
+        assert headers["location"] == f"/harvesters/{job_id}"
+        assert job_id in HARVESTER_PAGES
 
 
-def test_static_ogm_wisc_page_accepts_github_commit_options() -> None:
-    page_html = (ROOT / "static" / "ogmWisc.html").read_text(encoding="utf-8")
-
-    assert 'fetch("/jobs/ogmWisc/run"' in page_html
-    assert 'value="github_commits" selected' in page_html
-    assert 'name="github_recent_commits"' in page_html
-    assert 'value="4"' in page_html
-    assert 'name="github_since_date"' in page_html
-    assert 'value="2026-06-01"' in page_html
-    assert "payload.github_since" in page_html
+def test_jobs_without_a_page_are_not_found() -> None:
+    assert get("/harvesters/harvest-task-triage")[0] == 404
+    assert get("/harvesters/missing")[0] == 404
 
 
-def test_static_hdx_page_runs_metadata_download_from_browser() -> None:
-    page_html = (ROOT / "static" / "hdx.html").read_text(encoding="utf-8")
-
-    assert "Download Metadata" in page_html
-    assert "/run-hdx-download-stream" in page_html
-    assert "Got to the scripts folder" not in page_html
-
-
-def test_static_umedia_page_accepts_an_inclusive_date_added_cutoff() -> None:
-    page_html = (ROOT / "static" / "umedia.html").read_text(encoding="utf-8")
-
-    assert "uMedia Harvester" in page_html
-    assert 'name="date_added_on_or_after"' in page_html
-    assert 'type="date"' in page_html
-    assert "date_added" in page_html
-    assert "/jobs/umedia/stream?" in page_html
-    assert "new URLSearchParams" in page_html
-    assert "Upload deltas are" in page_html
+def test_page_text_is_escaped_and_formatted() -> None:
+    assert format_text("Open `a_b.csv` & [this](https://example.org/x) **now** <b>") == (
+        'Open <code>a_b.csv</code> &amp; <a href="https://example.org/x">this</a> '
+        "<strong>now</strong> &lt;b&gt;"
+    )
 
 
-def test_static_ckan_page_runs_stream_endpoint_from_browser() -> None:
-    page_html = (ROOT / "static" / "ckan.html").read_text(encoding="utf-8")
+def test_ogm_pages_offer_their_repositories() -> None:
+    aardvark = page("ogm-aardvark")
+    for repository in jobs.load_ogm_repo_options():
+        assert f'<option value="{repository["repository"]}"' in aardvark
+    assert 'value="edu.utexas" selected' in aardvark
+    assert 'name="preserve_source_metadata"' in aardvark
+    assert "local_json" not in aardvark
 
-    assert "/static/ckan.html" in FREQUENT_PAGES
-    assert "CKAN Harvester" in page_html
-    assert "/jobs/ckan/stream" in page_html
-
-
-def test_static_socrata_page_shows_stream_progress_and_status() -> None:
-    page_html = (ROOT / "static" / "socrata.html").read_text(encoding="utf-8")
-
-    assert "/jobs/socrata/stream" in page_html
-    assert 'id="run-status"' in page_html
-    assert 'id="run-button"' in page_html
-    assert "Connecting to the Socrata harvest stream" in page_html
-    assert "Socrata harvest completed successfully" in page_html
-    assert "button.disabled = true" in page_html
+    wisconsin = page("ogmWisc")
+    assert 'name="github_repo" value="edu.wisc"' in wisconsin
+    assert "preserve_source_metadata" not in wisconsin
 
 
-def test_static_arcgis_page_links_to_rendered_guide_and_reports() -> None:
-    page_html = (ROOT / "static" / "arcgis.html").read_text(encoding="utf-8")
+def test_pages_keep_their_extra_steps() -> None:
+    assert 'data-stream="/run-hdx-download-stream"' in page("hdx")
+    assert re.search(r'name="date_added_on_or_after" type="date" required', page("umedia"))
+    assert 'name="test_run"' in page("arcgis")
+    assert "/static/pasda-s3.js" in page("pasda")
+    assert 'id="pasda-s3-workflow"' in page("pasda")
+
+
+def test_arcgis_page_links_to_guide_and_reports() -> None:
+    html = page("arcgis")
     guide_markdown = (ROOT / "static" / "arcgis.md").read_text(encoding="utf-8")
 
-    assert "github.com/geobtaa/harvest-operations/blob/main/static/arcgis.md" in page_html
-    assert "/jobs/harvest-task-dashboard/reports/py_arcgis_hub" in page_html
-    assert "reports/arcgis/" in page_html
-    assert 'id="run-status"' in page_html
-    assert 'id="run-button"' in page_html
-    assert "button.disabled = true" in page_html
+    assert "github.com/geobtaa/harvest-operations/blob/main/static/arcgis.md" in html
+    assert "/jobs/harvest-task-dashboard/reports/py_arcgis_hub" in html
     assert "## Quick start" in guide_markdown
     assert "## Troubleshooting" in guide_markdown
     assert "Updating the registries alone does not create a" in guide_markdown
     assert "dashboard history entry" in guide_markdown
-
-
-def test_static_pasda_metadata_page_runs_metadata_directory_stream_endpoint() -> None:
-    page_html = (ROOT / "static" / "pasda-metadata.html").read_text(encoding="utf-8")
-
-    assert "/static/pasda-metadata.html" in FREQUENT_PAGES
-    assert "PASDA Metadata Directory Harvester" in page_html
-    assert "/jobs/pasda/stream" in page_html
-    assert "This can take awhile to run" in page_html
-    assert "terminal-style messages" in page_html
-    assert "run-status" in page_html

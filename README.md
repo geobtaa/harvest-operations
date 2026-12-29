@@ -33,8 +33,9 @@ The repository includes:
 | `harvesters/` | Source-specific harvester implementations such as ArcGIS, CKAN, Socrata, PASDA, HDX, OAI-QDC, and others. |
 | `harvesters/base.py` | Shared base class for the common harvest pipeline. |
 | `routers/` | FastAPI routers, including job execution endpoints such as `/jobs/{job_id}/stream` and `/jobs/{job_id}/run`. |
-| `static/` | HTML pages used as the browser admin interface for launching harvesters and related tools. |
-| `config/` | YAML job definitions. These connect a job id to a harvester type plus the input and output file paths it should use. |
+| `static/` | The curation and OAI-PMH pages, plus shared styles and scripts. |
+| `templates/` | The home page, the one template used for every harvester page, and the options some of them offer. |
+| `config/` | YAML job definitions. These connect a job id to a harvester type plus the input and output file paths it should use. A `page:` section holds the text for the harvester's page. |
 | `schemas/` | Metadata schema files, schema maps, controlled value files, and other schema-support assets. |
 | `utils/` | Reusable helpers for field derivation, cleaning, validation, file IO, spatial matching, and output writing. |
 | `scripts/` | Standalone Python scripts for one-off jobs and operational tasks that are not all wired into FastAPI. This includes download helpers, comparison tools, report builders, and data transforms. |
@@ -53,17 +54,25 @@ There are two common ways jobs are run in this repository.
 
 ### Browser-driven harvesters
 
-The FastAPI app serves a lightweight admin UI from `/` using the files in `static/`. From that landing page, a user can open a source page such as the ArcGIS or Socrata harvester page and start a run in the browser.
+The FastAPI app opens the Harvest Task Dashboard at `/`. From there, a user can open a harvester's page, such as `/harvesters/arcgis`, and start a run in the browser.
 
-Depending on the page, the browser either:
+The page calls `/jobs/{job_id}/stream`, which runs the harvest in the background and shows its
+messages as it goes. It ends with Completed or Failed, and links to the output files. Closing
+the page stops the harvest, unless it has started saving files; then it finishes.
 
-- calls `/jobs/{job_id}/stream`, which runs the harvest in the background and shows its
-  messages as it goes, or
-- calls `/jobs/{job_id}/run`, which returns the results when the job is finished.
+The same script works from the terminal. Use `--option` for the choices offered on the page:
 
-The streaming endpoint runs `scripts/run_harvest.py`, which also works from the terminal,
-for example `uv run python scripts/run_harvest.py ckan`. Closing the page stops the
-harvest, unless it has started saving files; then it finishes.
+```bash
+uv run python scripts/run_harvest.py ckan
+uv run python scripts/run_harvest.py arcgis --option test_run=true
+```
+
+The dashboard's own tasks, such as Triage and Reports, use `/jobs/{job_id}/run`.
+
+**To add or change a harvester page,** edit the `page:` section of its file in `config/`. The
+shared layout is in `templates/harvester.html`. For a new page, also add the
+harvester to `HARVESTERS` in `dashboard/harvester_list.py`, which fills the home page's list. If the harvester has options, list them in `HARVEST_OPTIONS` in
+`routers/jobs.py` and add a form in `templates/options/`.
 
 The staged ArcGIS dataset curation workflow has its own **ArcGIS Curation
 Pipeline** page. It reads YAML jobs from `curation/jobs/`, exposes each pipeline
@@ -87,10 +96,9 @@ For example, the ArcGIS browser workflow is:
 
 1. Start the FastAPI app locally.
 2. Open `http://localhost:8000/`.
-3. Open the ArcGIS harvester page.
-4. Upload the ArcGIS hubs CSV input if needed.
-5. Click the run button in the browser.
-6. Watch progress stream back to the page while the server runs the harvester.
+3. Download both current CSVs and select **Generate Workflow Inputs**.
+4. Open the ArcGIS harvester page and select **Run Harvester**.
+5. When the run ends, follow the steps under **What to do next**.
 
 ### One-off scripts
 

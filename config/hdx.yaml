@@ -14,3 +14,26 @@ rows: 200                     # page size for HDX API
 q: ""                         # free-text search (optional)
 fq_extra: ""                  # additional CKAN filter, e.g. "organization:world-bank"
 throttle: 0.1                 # seconds to sleep between API pages
+
+# Text for this harvester's page in the dashboard.
+page:
+  title: HDX Harvester
+  summary: Harvests datasets with geographic data from the Humanitarian Data Exchange (HDX).
+  before:
+  - Do step 1 first. The harvester reads the file it downloads.
+  prepare:
+    title: 'Step 1: download the metadata'
+    text: This creates `inputs/hdx_geodata.json`.
+    button: Download Metadata
+    stream: /run-hdx-download-stream
+  after:
+  - Read the messages above for errors, and check that the counts look reasonable.
+  - If upload files were built, check the records to unpublish before uploading. They come
+    from comparing with the previous output file on this computer.
+  - 'Update the Harvest record: set Last Harvested, remove the finished `queue:` and `due:`
+    tags, and sync it. Then close the GitHub issue.'
+  outputs:
+  - '`outputs/YYYY-MM-DD_hdx_primary.csv`: all harvested records.'
+  - '`outputs/YYYY-MM-DD_hdx_distributions.csv`: the links for those records.'
+  - '`outputs/to_upload/`: new records, records to unpublish, and link changes. These are
+    built only if an earlier output file is on this computer.'

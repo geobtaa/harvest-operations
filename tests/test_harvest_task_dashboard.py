@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 import pandas as pd
@@ -13,7 +12,7 @@ from dashboard.harvest_task_dashboard import (
 def test_harvest_task_dashboard_links_ckan_workflow_to_static_page() -> None:
     assert HARVEST_WORKFLOW_STATIC_PAGES["py_ckan"] == {
         "label": "CKAN Harvester",
-        "url": "/static/ckan.html",
+        "url": "/harvesters/ckan",
     }
 
 
@@ -23,102 +22,6 @@ def test_review_due_issue_template_is_available() -> None:
     assert 'title: "[Review due] "' in template
     assert "## Review Summary" in template
     assert "## Harvest Record Details" in template
-
-
-def test_harvest_task_dashboard_lists_frequent_harvesters(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.chdir(tmp_path)
-    arcgis_reports_dir = tmp_path / "reports" / "arcgis"
-    socrata_reports_dir = tmp_path / "reports" / "socrata"
-    ckan_reports_dir = tmp_path / "reports" / "ckan"
-    standalone_reports_dir = tmp_path / "reports" / "standalone-websites"
-    for reports_dir, filename in (
-        (arcgis_reports_dir, "2026-06-01_arcgis_report.csv"),
-        (socrata_reports_dir, "2026-06-02_socrata_report.csv"),
-        (ckan_reports_dir, "2026-06-03_ckan_report.csv"),
-    ):
-        reports_dir.mkdir(parents=True)
-        reports_dir.joinpath(filename).write_text("Code\nTOTAL\n", encoding="utf-8")
-    standalone_reports_dir.mkdir(parents=True)
-    standalone_reports_dir.joinpath(
-        "2026-06-06_standalone_websites_report.csv"
-    ).write_text(
-        "Run Date,Sites Checked,Broken Links\n2026-06-06,102,13\n",
-        encoding="utf-8",
-    )
-
-    hdx_output_path = tmp_path / "outputs" / "hdx_primary.csv"
-    pasda_registry_path = tmp_path / "registry" / "pasda_metadata_registry.csv"
-    hdx_output_path.parent.mkdir()
-    pasda_registry_path.parent.mkdir()
-    hdx_output_path.write_text("ID\n", encoding="utf-8")
-    pasda_registry_path.write_text("ID\n", encoding="utf-8")
-    os.utime(hdx_output_path, (0, pd.Timestamp("2026-06-04 10:30").timestamp()))
-    os.utime(pasda_registry_path, (0, pd.Timestamp("2026-06-05 11:45").timestamp()))
-    harvest_records_path = tmp_path / "harvest-records.csv"
-    pd.DataFrame(
-        [
-            {
-                "Title": "Harvest record for Humanitarian Data Exchange",
-                "ID": "harvest_99-1400",
-                "Code": "99-1400",
-                "Harvest Workflow": "py_hdx",
-                "Last Harvested": "2026-06-30",
-            },
-            {
-                "Title": "Harvest record for PASDA Geospatial Data Archive",
-                "ID": "harvest_08a-04",
-                "Identifier": "08a-04",
-                "Harvest Workflow": "py_pasda_metadata_directory",
-                "Last Harvested": "2026-07-05",
-            },
-        ]
-    ).to_csv(harvest_records_path, index=False)
-
-    harvesters = HarvestTaskDashboardJob(
-        {
-            "harvest_records_csv": str(harvest_records_path),
-            "arcgis_reports_dir": str(arcgis_reports_dir),
-            "socrata_reports_dir": str(socrata_reports_dir),
-            "ckan_reports_dir": str(ckan_reports_dir),
-            "standalone_websites_reports_dir": str(standalone_reports_dir),
-        }
-    ).build_frequent_harvesters()["harvesters"]
-
-    assert [harvester["workflow"] for harvester in harvesters] == [
-        "py_arcgis_hub",
-        "py_socrata",
-        "py_hdx",
-        "py_ckan",
-        "standalone-websites",
-        "pasda-metadata",
-    ]
-    assert [harvester["last_run"] for harvester in harvesters] == [
-        "2026-06-01",
-        "2026-06-02",
-        "2026-06-30",
-        "2026-06-03",
-        "2026-06-06",
-        "2026-07-05",
-    ]
-    assert [harvester["group"] for harvester in harvesters] == [
-        "Batch tasks",
-        "Batch tasks",
-        "Single-site tasks",
-        "Batch tasks",
-        "Batch tasks",
-        "Single-site tasks",
-    ]
-    assert harvesters[2]["harvest_record_url"] == (
-        "https://geomg.lib.umn.edu/admin/documents/harvest_99-1400/edit"
-    )
-    assert harvesters[-1]["harvest_record_url"] == (
-        "https://geomg.lib.umn.edu/admin/documents/harvest_08a-04/edit"
-    )
-    assert harvesters[-1]["static_page_url"] == "/static/pasda-metadata.html"
-    assert harvesters[-2]["static_page_url"] == "/static/standalone-websites.html"
 
 
 def test_harvest_task_dashboard_lists_and_renders_historical_workflow_reports(
@@ -1087,9 +990,9 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
     assert "f%5Bb1g_publication_state_s%5D%5B%5D=draft" in dashboard_html
     assert "Workflow Run Queue" in dashboard_html
     assert "Open ArcGIS Harvester" in dashboard_html
-    assert "/static/arcgis.html" in dashboard_html
+    assert "/harvesters/arcgis" in dashboard_html
     assert "Open Socrata Harvester" in dashboard_html
-    assert "/static/socrata.html" in dashboard_html
+    assert "/harvesters/socrata" in dashboard_html
     assert "Open PASDA Harvester" in dashboard_html
     assert "within the next month" in dashboard_html
     assert dashboard_html == public_dashboard_html
@@ -1319,14 +1222,14 @@ def test_harvest_task_dashboard_generates_outputs_and_workflow_splits(
         "py_socrata",
         "py_pasda",
     ]
-    assert workflow_queue["workflows"][0]["static_page_url"] == "/static/arcgis.html"
+    assert workflow_queue["workflows"][0]["static_page_url"] == "/harvesters/arcgis"
     assert workflow_queue["workflows"][0]["queue_count"] == 1
     assert workflow_queue["workflows"][0]["due_now_count"] == 1
     assert workflow_queue["workflows"][0]["workflow_input_csv"].endswith(
         "harvest-workflow-inputs/py-arcgis-hub.csv"
     )
-    assert workflow_queue["workflows"][1]["static_page_url"] == "/static/socrata.html"
-    assert workflow_queue["workflows"][2]["static_page_url"] == "/static/pasda-metadata.html"
+    assert workflow_queue["workflows"][1]["static_page_url"] == "/harvesters/socrata"
+    assert workflow_queue["workflows"][2]["static_page_url"] == "/harvesters/pasda"
     assert workflow_queue["workflows"][2]["next_due_date"] == "2026-04-05"
     assert workflow_queue["workflows"][2]["due_now_count"] == 0
     assert workflow_queue["source_downloads"][0]["url"].endswith(

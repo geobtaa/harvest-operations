@@ -2,9 +2,11 @@
 
 Part of the [improvement plan](../improvement-plan.md).
 
-This is based on the page code. The pages were not reviewed in a browser.
+**Status:** The harvester pages were finished on 2026-12-28 (steps 1, 2, and 4 below, and
+the PGC and Hyrax pages), and so was the home page. Next are the curation and OAI-PMH
+pages, then a page for the single-portal ArcGIS review.
 
-## What is there now
+## What was there before
 
 - There are 19 HTML pages, each with its own styles and scripts.
 - 10 harvester pages have no link back to the dashboard.
@@ -12,19 +14,21 @@ This is based on the page code. The pages were not reviewed in a browser.
   about 13 lines.
 - Harvesters report progress in different ways, and some hide errors.
 
-## Proposed home page
+## Home page
 
-Keep the four-step Triage workflow at the top, since it is the daily starting
-point. Reorganize the rest into three groups:
+*Done 2026-12-28.* The list of harvesters is in `dashboard/harvester_list.py`.
 
-| Group | Contents |
+The page has two columns, so the harvesters show without scrolling:
+
+| Section | Contents |
 | --- | --- |
-| **Harvest** | All harvesters in one list, with last run date and status |
-| **Curate** | ArcGIS, CKAN, and Socrata curation pipelines |
-| **Report** | Triage, To do, retrospective, institution lists, and past reports |
+| **Start here** (left) | The four Triage steps |
+| **Reports and lists** (left) | Run Reports, Run Lists, and links to what they make |
+| **Harvesters** (right) | Every harvester, with its last run date and any errors |
+| **Data curation pipelines** (right) | ArcGIS, CKAN, and Socrata |
 
-The curation pipelines are currently listed under "Other Harvesters," which makes
-them hard to find.
+A second page, `/harvesters`, has results and harvest records. A result appears only for ArcGIS, Socrata,
+CKAN, and Standalone Websites, because only they save shared reports.
 
 ## Proposed harvester page
 
@@ -42,17 +46,17 @@ Every harvester page would have the same parts in the same order:
 ## Work to do
 
 1. **Create shared styles and scripts.** Add one `static/dashboard.css` and one
-   `static/run-job.js`. Start from the styles on the task dashboard page.
+   `static/run-job.js`. Start from the styles on the task dashboard page. *Done.*
 2. **Create one harvester page template.** Fill it in from each harvester's YAML
-   file. A new harvester then gets a page without new HTML.
+   file. A new harvester then gets a page without new HTML. *Done. The text is in the
+   `page:` section of each settings file, and old page addresses still work.*
 3. **Combine the three curation pages** into one, with the source as a setting.
    Combine their three route files the same way.
 4. **Run jobs in the background** so other pages keep working, and allow only one
-   run of the same harvester at a time.
+   run of the same harvester at a time. *Done.*
 5. **Add pages for terminal-only tasks:** PGC, Hyrax, and single-portal ArcGIS
-   review.
+   review. *PGC and Hyrax (Oregon Digital) are done.*
 6. **Update the README.** It still describes the old home page and a CSV upload
-   step that no longer exists.
+   step that no longer exists. *Done.*
 
-Step 2 can use Jinja2, a common Python page template tool. It is already installed
-through another package but should be added to `pyproject.toml`.
+Step 2 uses Jinja2, a common Python page template tool.

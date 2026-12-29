@@ -108,12 +108,12 @@ ArcGIS compares against the shared registry. With two people harvesting, the
 - **The dashboard freezes during some jobs.** *Reproduced.* Jobs started through
   `/jobs/{id}/run`, including Triage and Reports, block every other page until
   they finish. Several harvest pages did the same while waiting on a slow site;
-  *those were fixed 2026-12-28.*
+  *all were fixed 2026-12-28.*
 - **Errors are hidden.** *From reading.* If an ArcGIS, CKAN, or HDX harvest
   crashes, the page says only "Stream closed." *Fixed 2026-12-28.*
 - **PGC and uMedia cannot run through the shared job route.** *Reproduced.*
   Neither is in the harvester list in `routers/jobs.py`. uMedia has its own page;
-  PGC works only from the terminal. *Both were added 2026-12-28; PGC still needs
+  PGC works only from the terminal. *Both were added 2026-12-28, and PGC has
   a page.*
 - **Logs can mix.** *From reading.* Running PASDA and the website link check
   together can send messages to the wrong page. *Fixed 2026-12-28.*
@@ -129,8 +129,10 @@ ArcGIS compares against the shared registry. With two people harvesting, the
 - A second harvest on the same day replaces that day's report, so its "new" and
   "unpublished" counts cover only the second run. *From reading.*
 
-- If the HDX download file is missing, the harvester writes an empty output and
-  then fails with a confusing message. *Reproduced.*
+- If the HDX download file was missing, the harvester wrote an empty output and could
+  list every record to unpublish. Chicago Luna and the two OpenGeoMetadata harvesters
+  also handled missing local files badly. *Reproduced and fixed 2026-12-28: they stop
+  and say what is missing.*
 - `scripts/build_uploads.py` stops the whole program on some errors. When the
   dashboard calls it, that could stop the server. *From reading.*
 - A creator-name pattern in `arcgis_clean_creator_values` can never match. It is

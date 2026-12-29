@@ -77,10 +77,12 @@ Nothing runs them automatically today.
 
 ### 5. Refresh the dashboard
 
-- Give every page the same header, styles, run button, and log window.
+- Give every page the same header, styles, run button, and log window. *Done for the
+  home and harvester pages on 2026-12-28.*
 - Turn the three nearly identical curation pages into one.
-- Group the home page into Harvest, Curate, and Report.
-- Add pages for tasks that currently need the terminal.
+- Group the home page into harvesters, curation, and reports. *Done 2026-12-28.*
+- Add pages for tasks that currently need the terminal. *PGC and Oregon Digital have
+  pages; the single-portal ArcGIS review still needs one.*
 
 ### 6. Split the largest files (optional)
 

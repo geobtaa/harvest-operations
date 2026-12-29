@@ -13,13 +13,13 @@ functions belong in `utils/` or at the end of the file.
 | CKAN | Yes | Done: uses the shared report code |
 | Socrata | Yes | Done: uses the shared report code |
 | uMedia | Yes | Done: added to the harvester list |
-| PGC | Yes | In the harvester list; add a page |
+| PGC | Yes | Done: in the harvester list, with a page |
 | OGM Wisconsin | Mostly | Default values are set in the wrong step |
 | PASDA | Partly | Most template steps are empty; the work happens in `write_outputs` |
 | Standalone websites | Partly | A link checker, not a harvester; document it as an exception |
 | HDX | Yes | Done on 2026-12-28 |
 | OGM Aardvark | Yes | Done on 2026-12-28 |
-| Hyrax | Yes | Methods moved on 2026-12-28; still in use for Oregon Digital, so add a page |
+| Hyrax | Yes | Methods moved on 2026-12-28; still in use for Oregon Digital, which has a page |
 | Chicago Luna | Yes | Done on 2026-12-28 |
 | OAI | Yes | Done on 2026-12-28; used for several sites |
 
