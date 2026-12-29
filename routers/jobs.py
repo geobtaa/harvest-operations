@@ -197,7 +197,6 @@ async def stream_job(job_id: str, request: Request):
 
 @router.get("/jobs/harvest-task-dashboard/view", response_class=HTMLResponse)
 async def view_harvest_task_dashboard(
-    embedded: bool = Query(default=False),
     report: str = Query(default="review"),
     workflow: str = Query(default=""),
     report_date: str = Query(default=""),
@@ -207,7 +206,6 @@ async def view_harvest_task_dashboard(
     try:
         return HTMLResponse(
             content=dashboard_job.render_dashboard_view(
-                embedded=embedded,
                 report_type=report,
                 workflow=workflow,
                 report_date=report_date,

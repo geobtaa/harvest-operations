@@ -3,10 +3,6 @@ type: task_dashboard
 harvest_records_csv: inputs/harvest-records.csv
 websites_csv: reference_data/websites.csv
 geoportal_api_facet_url: https://lib-geoportal-prd-web-01.oit.umn.edu/api/v1/search/facets/b1g_code_s
-output_dashboard_html: reports/harvest-task-dashboard.html
-output_review_dashboard_html: reports/harvest-task-dashboard-review.html
-output_todo_dashboard_html: reports/harvest-task-dashboard-todo.html
-output_retrospective_dashboard_html: reports/harvest-task-dashboard-retrospective.html
 standalone_websites_reports_dir: reports/standalone-websites
 output_workflow_dir: inputs/harvest-workflow-inputs
 arcgis_reports_dir: reports/arcgis

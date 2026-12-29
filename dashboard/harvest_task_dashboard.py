@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+from dataclasses import dataclass
 from html import escape
 import os
 from pathlib import Path
@@ -56,6 +57,7 @@ DEFAULT_GEO_API_FACET_URL = ""
 DEFAULT_GEO_API_TIMEOUT_SECONDS = 10
 GEO_API_FACET_PAGE_SIZE = 100
 OTHER_INSTITUTION_LABEL = "Other"
+DEFAULT_PAGES_DIR = "reports"
 DEFAULT_ARCGIS_REPORTS_DIR = "reports/arcgis"
 DEFAULT_SOCRATA_REPORTS_DIR = "reports/socrata"
 DEFAULT_CKAN_REPORTS_DIR = "reports/ckan"
@@ -114,6 +116,25 @@ HARVEST_REPORT_WORKFLOW_CONFIG = {
 }
 
 
+@dataclass(frozen=True)
+class Page:
+    title: str
+    button: str  # the dashboard task that saves this page
+    file_name: str
+
+
+# Every page, under the name used in its web address.
+PAGE_FILE_PREFIX = "harvest-task-dashboard"
+PAGES = {
+    "review": Page("Collections Triage", "triage", "review"),
+    "todo": Page("Harvest Tasks To Do", "triage", "todo"),
+    "retrospective": Page("Harvest Task Retrospective", "reports", "retrospective"),
+    "institutions": Page("Harvest Records by Institution", "lists", "institutions"),
+    "map-collections": Page("Map Collections", "lists", "map-collections"),
+    "standalone": Page("Standalone Websites by Institution", "lists", "standalone-websites"),
+}
+
+
 class HarvestTaskDashboardJob:
     def __init__(self, config: dict[str, Any]):
         self.config = config
@@ -127,64 +148,7 @@ class HarvestTaskDashboardJob:
             config.get("harvest_records_csv", DEFAULT_HARVEST_RECORDS_CSV)
         )
         self.websites_path = Path(config.get("websites_csv", DEFAULT_WEBSITES_CSV))
-        # The other pages are named after this one, which is no longer made.
-        self.output_dashboard_html = Path(
-            config.get("output_dashboard_html", "reports/harvest-task-dashboard.html")
-        )
-        self.output_review_dashboard_html = Path(
-            config.get(
-                "output_review_dashboard_html",
-                self.output_dashboard_html.with_name(
-                    f"{self.output_dashboard_html.stem}-review{self.output_dashboard_html.suffix}"
-                ),
-            )
-        )
-        self.output_todo_dashboard_html = Path(
-            config.get(
-                "output_todo_dashboard_html",
-                self.output_dashboard_html.with_name(
-                    f"{self.output_dashboard_html.stem}-todo{self.output_dashboard_html.suffix}"
-                ),
-            )
-        )
-        self.output_institution_dashboard_html = Path(
-            config.get(
-                "output_institution_dashboard_html",
-                self.output_dashboard_html.with_name(
-                    f"{self.output_dashboard_html.stem}-institutions{self.output_dashboard_html.suffix}"
-                ),
-            )
-        )
-        self.output_map_collections_dashboard_html = Path(
-            config.get(
-                "output_map_collections_dashboard_html",
-                self.output_dashboard_html.with_name(
-                    f"{self.output_dashboard_html.stem}-map-collections{self.output_dashboard_html.suffix}"
-                ),
-            )
-        )
-        self.output_standalone_dashboard_html = Path(
-            config.get(
-                "output_standalone_dashboard_html",
-                self.output_dashboard_html.with_name(
-                    f"{self.output_dashboard_html.stem}-standalone-websites{self.output_dashboard_html.suffix}"
-                ),
-            )
-        )
-        self.output_retrospective_dashboard_html = Path(
-            config.get(
-                "output_retrospective_dashboard_html",
-                "reports/harvest-task-dashboard-retrospective.html",
-            )
-        )
-        # Dashboard reports are shared by local and public views. The public result
-        # keys remain as aliases for callers that consumed the earlier API.
-        self.output_public_review_dashboard_html = self.output_review_dashboard_html
-        self.output_public_todo_dashboard_html = self.output_todo_dashboard_html
-        self.output_public_institution_dashboard_html = self.output_institution_dashboard_html
-        self.output_public_map_collections_dashboard_html = self.output_map_collections_dashboard_html
-        self.output_public_standalone_dashboard_html = self.output_standalone_dashboard_html
-        self.output_public_retrospective_dashboard_html = self.output_retrospective_dashboard_html
+        self.pages_dir = Path(config.get("pages_dir", DEFAULT_PAGES_DIR))
         self.output_workflow_dir = Path(
             config.get("output_workflow_dir", "inputs/harvest-workflow-inputs")
         )
@@ -253,215 +217,90 @@ class HarvestTaskDashboardJob:
         self._latest_ckan_report_cache: pd.DataFrame | None = None
 
     def harvest_pipeline(self) -> dict[str, Any]:
+        """Do the work behind one dashboard button, or behind all of them."""
         harvest_df = self._load_csv(self.harvest_records_path)
         websites_df = self._load_csv(self.websites_path)
-        standalone_websites_df = self._filter_standalone_websites(websites_df)
-
-        triage_task_df = self._build_task_dataframe(harvest_df, websites_df)
-        main_harvest_df = self._filter_harvest_view(harvest_df)
-        review_dashboard_html = self._render_dashboard_html(
-            triage_task_df,
-            report_title=self._report_title(report_type="review"),
-            section_mode="review",
-        )
-        todo_dashboard_html = self._render_dashboard_html(
-            self._filter_todo_tasks(triage_task_df),
-            report_title=self._report_title(report_type="todo"),
-            section_mode="todo",
-        )
-        institution_dashboard_html = self._render_institution_record_list_html(
-            harvest_df,
-            report_title=self._report_title(report_type="institutions"),
-        )
-        map_collections_dashboard_html = self._render_map_collection_record_list_html(
-            harvest_df,
-            report_title=self._report_title(report_type="map-collections"),
-        )
-        standalone_dashboard_html = self._render_standalone_website_list_html(
-            standalone_websites_df,
-            report_title=self._report_title(report_type="standalone"),
-        )
-        retrospective_dashboard_html = self._render_retrospective_html(
-            main_harvest_df,
-            report_title=self._report_title(report_type="retrospective"),
-        )
-
         results: dict[str, Any] = {
             "status": "completed",
             "dashboard_task": self.dashboard_task,
+            "pages": {},
         }
 
         if self.dashboard_task in {"all", "source_csvs"}:
             results["workflow_inputs"] = self._write_workflow_inputs(harvest_df)
             results["workflow_count"] = len(results["workflow_inputs"])
 
-        if self.dashboard_task in {"all", "triage"}:
-            review_output_path = self._write_text(
-                review_dashboard_html, self.output_public_review_dashboard_html
-            )
-            todo_output_path = self._write_text(
-                todo_dashboard_html, self.output_public_todo_dashboard_html
-            )
-            results.update(
-                {
-                    "review_dashboard_html": str(review_output_path),
-                    "public_review_dashboard_html": str(review_output_path),
-                    "todo_dashboard_html": str(todo_output_path),
-                    "public_todo_dashboard_html": str(todo_output_path),
-                }
-            )
+        for name, page in PAGES.items():
+            if self.dashboard_task in {"all", page.button}:
+                path = self.pages_dir / f"{PAGE_FILE_PREFIX}-{page.file_name}.html"
+                self._write_text(self._render_page(name, harvest_df, websites_df), path)
+                results["pages"][name] = str(path)
 
         if self.dashboard_task in {"all", "reports"}:
-            retrospective_output_path = self._write_text(
-                retrospective_dashboard_html,
-                self.output_public_retrospective_dashboard_html,
-            )
-            results.update(
-                {
-                    "retrospective_dashboard_html": str(retrospective_output_path),
-                    "public_retrospective_dashboard_html": str(retrospective_output_path),
-                }
-            )
-            dedicated_dashboard_outputs = self._write_dedicated_workflow_dashboards(harvest_df)
-            results["dedicated_dashboard_html"] = dedicated_dashboard_outputs
-            results["public_dedicated_dashboard_html"] = dedicated_dashboard_outputs
+            results["harvest_reports"] = self._write_dedicated_workflow_dashboards(harvest_df)
             removed_legacy_reports = self._cleanup_legacy_dated_dashboard_reports()
             results["removed_legacy_report_count"] = len(removed_legacy_reports)
             if removed_legacy_reports:
                 results["removed_legacy_reports"] = removed_legacy_reports
 
-        if self.dashboard_task in {"all", "lists"}:
-            institution_output_path = self._write_text(
-                institution_dashboard_html,
-                self.output_public_institution_dashboard_html,
-            )
-            map_collections_output_path = self._write_text(
-                map_collections_dashboard_html,
-                self.output_public_map_collections_dashboard_html,
-            )
-            standalone_output_path = self._write_text(
-                standalone_dashboard_html,
-                self.output_public_standalone_dashboard_html,
-            )
-            results.update(
-                {
-                    "institution_dashboard_html": str(institution_output_path),
-                    "public_institution_dashboard_html": str(institution_output_path),
-                    "map_collections_dashboard_html": str(map_collections_output_path),
-                    "public_map_collections_dashboard_html": str(map_collections_output_path),
-                    "standalone_dashboard_html": str(standalone_output_path),
-                    "public_standalone_dashboard_html": str(standalone_output_path),
-                }
-            )
-
         return results
 
     def render_dashboard_view(
         self,
-        embedded: bool = False,
         report_type: str = "review",
         workflow: str = "",
         report_date: str = "",
     ) -> str:
-        harvest_df = self._load_csv(self.harvest_records_path)
-        websites_df = self._load_csv(self.websites_path)
-        standalone_websites_df = self._filter_standalone_websites(websites_df)
-        normalized_report_type = self._clean_value(report_type).lower()
-        scoped_workflow = self._clean_value(workflow)
-        report_workflow, workflow_from_report_type = self._extract_workflow_from_report_type(
-            normalized_report_type
+        """Show one page on screen, or one harvest report if a workflow is given."""
+        workflow_name = self._clean_value(workflow)
+        if workflow_name:
+            return self._render_harvest_report_view(workflow_name, report_date)
+        if report_type not in PAGES:
+            raise ValueError(f"There is no report named {report_type}.")
+        return self._render_page(
+            report_type,
+            self._load_csv(self.harvest_records_path),
+            self._load_csv(self.websites_path),
         )
-        if workflow_from_report_type:
-            scoped_workflow = report_workflow
-        if self._use_combined_workflow_view(scoped_workflow):
-            historical_report_path = None
-            if report_date:
-                historical_report_path = self._harvest_report_path_for_date(
-                    scoped_workflow, report_date
+
+    def _render_page(
+        self, name: str, harvest_df: pd.DataFrame, websites_df: pd.DataFrame
+    ) -> str:
+        """Build one of the PAGES. Saving a page and showing it both come here."""
+        if name == "review":
+            return self._render_dashboard_html(
+                self._build_task_dataframe(harvest_df, websites_df), section_mode="review"
+            )
+        if name == "todo":
+            task_df = self._build_task_dataframe(harvest_df, websites_df)
+            return self._render_dashboard_html(
+                self._filter_todo_tasks(task_df), section_mode="todo"
+            )
+        if name == "retrospective":
+            return self._render_retrospective_html(self._filter_harvest_view(harvest_df))
+        if name == "institutions":
+            return self._render_institution_record_list_html(harvest_df)
+        if name == "map-collections":
+            return self._render_map_collection_record_list_html(harvest_df)
+        return self._render_standalone_website_list_html(
+            self._filter_standalone_websites(websites_df)
+        )
+
+    def _render_harvest_report_view(self, workflow: str, report_date: str = "") -> str:
+        if workflow not in self.dedicated_workflow_views:
+            raise ValueError(f"There are no harvest reports for {workflow}.")
+        report_path = None
+        if report_date:
+            report_path = self._harvest_report_path_for_date(workflow, report_date)
+            if report_path is None:
+                raise ValueError(
+                    f"No {self._workflow_view_label(workflow)} report was found for {report_date}."
                 )
-                if historical_report_path is None:
-                    raise ValueError(
-                        f"No {self._workflow_view_label(scoped_workflow)} report was found for {report_date}."
-                    )
-            return self._render_combined_workflow_html(
-                self._filter_harvest_view(harvest_df, scoped_workflow),
-                workflow=scoped_workflow,
-                embedded=embedded,
-                historical_report_path=historical_report_path,
-            )
-        if normalized_report_type in {"review", "to-be-reviewed", "to_be_reviewed"}:
-            triage_task_df = self._build_task_dataframe(harvest_df, websites_df)
-            task_df = (
-                self._filter_task_view(triage_task_df, scoped_workflow)
-                if scoped_workflow
-                else triage_task_df
-            )
-            return self._render_dashboard_html(
-                task_df,
-                embedded=embedded,
-                report_title=self._report_title(report_type="review", workflow=scoped_workflow),
-                section_mode="review",
-            )
-        if normalized_report_type in {"todo", "to-do", "to_do"}:
-            triage_task_df = self._build_task_dataframe(harvest_df, websites_df)
-            todo_source_df = (
-                self._filter_task_view(triage_task_df, scoped_workflow)
-                if scoped_workflow
-                else triage_task_df
-            )
-            task_df = self._filter_todo_tasks(todo_source_df)
-            return self._render_dashboard_html(
-                task_df,
-                embedded=embedded,
-                report_title=self._report_title(report_type="todo", workflow=scoped_workflow),
-                section_mode="todo",
-            )
-        if normalized_report_type in {"institution", "institutions"}:
-            institution_harvest_df = (
-                self._filter_harvest_view(harvest_df, scoped_workflow)
-                if scoped_workflow
-                else harvest_df.copy()
-            )
-            return self._render_institution_record_list_html(
-                institution_harvest_df,
-                embedded=embedded,
-                report_title=self._report_title(
-                    report_type="institutions",
-                    workflow=scoped_workflow,
-                ),
-            )
-        if normalized_report_type in {
-            "map-collection",
-            "map-collections",
-            "map_collection",
-            "map_collections",
-        }:
-            map_collection_harvest_df = (
-                self._filter_harvest_view(harvest_df, scoped_workflow)
-                if scoped_workflow
-                else harvest_df.copy()
-            )
-            return self._render_map_collection_record_list_html(
-                map_collection_harvest_df,
-                embedded=embedded,
-                report_title=self._report_title(
-                    report_type="map-collections",
-                    workflow=scoped_workflow,
-                ),
-            )
-        if normalized_report_type in {"standalone", "standalone-websites", "standalone_websites"}:
-            return self._render_standalone_website_list_html(
-                standalone_websites_df,
-                embedded=embedded,
-                report_title=self._report_title(report_type="standalone"),
-            )
-        if normalized_report_type == "retrospective":
-            return self._render_retrospective_html(
-                self._filter_harvest_view(harvest_df, scoped_workflow),
-                embedded=embedded,
-                report_title=self._report_title(report_type="retrospective", workflow=scoped_workflow),
-            )
-        raise ValueError(f"There is no report named {report_type}.")
+        return self._render_combined_workflow_html(
+            self._filter_harvest_view(self._load_csv(self.harvest_records_path), workflow),
+            workflow=workflow,
+            historical_report_path=report_path,
+        )
 
     def render_workflow_report_archive(self, workflow: str) -> str:
         workflow_name = self._clean_value(workflow)
@@ -700,12 +539,11 @@ class HarvestTaskDashboardJob:
         return configured_path
 
     def _cleanup_legacy_dated_dashboard_reports(self) -> list[str]:
-        reports_dir = self.output_dashboard_html.parent
-        if not reports_dir.exists():
+        if not self.pages_dir.exists():
             return []
 
         removed_paths: list[str] = []
-        for report_path in sorted(reports_dir.iterdir()):
+        for report_path in sorted(self.pages_dir.iterdir()):
             if not report_path.is_file():
                 continue
             if not self._is_legacy_dated_dashboard_report(report_path.name):
@@ -979,15 +817,12 @@ class HarvestTaskDashboardJob:
     def _render_institution_record_list_html(
         self,
         harvest_df: pd.DataFrame,
-        embedded: bool = False,
-        report_title: str = "Harvest Records by Institution",
     ) -> str:
         record_df = self._build_institution_record_list_dataframe(harvest_df)
         return self._render_grouped_record_list_html(
             record_df=record_df,
             group_column="__institution_group",
-            embedded=embedded,
-            report_title=report_title,
+            report_title=PAGES["institutions"].title,
             intro_text=self._institution_report_intro_text(),
             empty_message="No harvest records were found in the input file.",
             include_table_of_contents=True,
@@ -998,15 +833,12 @@ class HarvestTaskDashboardJob:
     def _render_map_collection_record_list_html(
         self,
         harvest_df: pd.DataFrame,
-        embedded: bool = False,
-        report_title: str = "Map Collections",
     ) -> str:
         record_df = self._build_map_collection_record_list_dataframe(harvest_df)
         return self._render_grouped_record_list_html(
             record_df=record_df,
             group_column="__institution_group",
-            embedded=embedded,
-            report_title=report_title,
+            report_title=PAGES["map-collections"].title,
             intro_text=self._map_collection_report_intro_text(),
             empty_message="No map collection records were found in the input file.",
             include_table_of_contents=True,
@@ -1018,15 +850,12 @@ class HarvestTaskDashboardJob:
     def _render_standalone_website_list_html(
         self,
         standalone_websites_df: pd.DataFrame,
-        embedded: bool = False,
-        report_title: str = "Standalone Websites by Institution",
     ) -> str:
         record_df = self._build_standalone_website_list_dataframe(standalone_websites_df)
         return self._render_grouped_record_list_html(
             record_df=record_df,
             group_column="__institution_group",
-            embedded=embedded,
-            report_title=report_title,
+            report_title=PAGES["standalone"].title,
             intro_text=(
                 "This view lists standalone website records that are not harvested, "
                 "grouped by institution code prefix derived from the record ID, "
@@ -1044,7 +873,6 @@ class HarvestTaskDashboardJob:
         self,
         record_df: pd.DataFrame,
         group_column: str,
-        embedded: bool,
         report_title: str,
         intro_text: str,
         empty_message: str,
@@ -1118,15 +946,14 @@ class HarvestTaskDashboardJob:
             "<body>",
         ]
 
-        if not embedded:
-            html_parts.extend(
-                [
-                    f"  <h1>{escape(report_title)}</h1>",
-                    f"  <p class=\"muted\">{escape(intro_text)}</p>",
-                ]
-            )
-            if header_action_html:
-                html_parts.append(f"  <div class=\"header-actions\">{header_action_html}</div>")
+        html_parts.extend(
+            [
+                f"  <h1>{escape(report_title)}</h1>",
+                f"  <p class=\"muted\">{escape(intro_text)}</p>",
+            ]
+        )
+        if header_action_html:
+            html_parts.append(f"  <div class=\"header-actions\">{header_action_html}</div>")
 
         if record_df.empty:
             html_parts.extend(
@@ -1205,7 +1032,6 @@ class HarvestTaskDashboardJob:
         self,
         harvest_df: pd.DataFrame,
         workflow: str,
-        embedded: bool = False,
         historical_report_path: Path | None = None,
     ) -> str:
         workflow_name = self._clean_value(workflow) or "unspecified"
@@ -1303,21 +1129,20 @@ class HarvestTaskDashboardJob:
             "<body>",
         ]
 
-        if not embedded:
-            subtitle = (
-                self._harvest_report_description(workflow_name)
-                if is_harvest_report
-                else (
-                    f"Generated from <code>{escape(str(self.harvest_records_path))}</code>. "
-                    f"This view combines the current workflow status with the active {escape(workflow_label)} harvest record list."
-                )
+        subtitle = (
+            self._harvest_report_description(workflow_name)
+            if is_harvest_report
+            else (
+                f"Generated from <code>{escape(str(self.harvest_records_path))}</code>. "
+                f"This view combines the current workflow status with the active {escape(workflow_label)} harvest record list."
             )
-            html_parts.extend(
-                [
-                    f"  <h1>{escape(page_title)}</h1>",
-                    f"  <p class=\"muted\">{subtitle}</p>",
-                ]
-            )
+        )
+        html_parts.extend(
+            [
+                f"  <h1>{escape(page_title)}</h1>",
+                f"  <p class=\"muted\">{subtitle}</p>",
+            ]
+        )
 
         html_parts.extend(
             [
@@ -1391,23 +1216,6 @@ class HarvestTaskDashboardJob:
             ]
         )
         return "\n".join(html_parts)
-
-    def _filter_task_view(self, task_df: pd.DataFrame, workflow: str = "") -> pd.DataFrame:
-        if task_df.empty:
-            return task_df.copy()
-
-        workflow_name = self._clean_value(workflow)
-        view_df = task_df.copy()
-        self._ensure_columns(view_df, ["Effective Harvest Workflow"])
-        normalized_workflow = view_df["Effective Harvest Workflow"].map(self._clean_value)
-        if workflow_name:
-            return view_df.loc[normalized_workflow == workflow_name].copy()
-
-        if not self.dedicated_workflow_views:
-            return view_df
-
-        dedicated_workflows = set(self.dedicated_workflow_views)
-        return view_df.loc[~normalized_workflow.isin(dedicated_workflows)].copy()
 
     def _filter_harvest_view(self, harvest_df: pd.DataFrame, workflow: str = "") -> pd.DataFrame:
         if harvest_df.empty:
@@ -1785,9 +1593,8 @@ class HarvestTaskDashboardJob:
     def _render_retrospective_html(
         self,
         harvest_df: pd.DataFrame,
-        embedded: bool = False,
-        report_title: str = "Harvest Task Retrospective",
     ) -> str:
+        report_title = PAGES["retrospective"].title
         retrospective_df = self._build_retrospective_dataframe(harvest_df)
 
         html_parts = [
@@ -1850,13 +1657,12 @@ class HarvestTaskDashboardJob:
             "<body>",
         ]
 
-        if not embedded:
-            html_parts.extend(
-                [
-                    f"  <h1>{escape(report_title)}</h1>",
-                    "  <p class=\"muted\">This list shows recorded harvest tasks over time, organized by source and date. It is not a complete history and may only reflect the most recent task for a source.</p>",
-                ]
-            )
+        html_parts.extend(
+            [
+                f"  <h1>{escape(report_title)}</h1>",
+                "  <p class=\"muted\">This list shows recorded harvest tasks over time, organized by source and date. It is not a complete history and may only reflect the most recent task for a source.</p>",
+            ]
+        )
 
         if retrospective_df.empty:
             html_parts.extend(
@@ -1913,15 +1719,13 @@ class HarvestTaskDashboardJob:
     def _render_dashboard_html(
         self,
         task_df: pd.DataFrame,
-        embedded: bool = False,
-        report_title: str = "Harvest Task Dashboard",
         section_mode: str = "review",
     ) -> str:
+        report_title = PAGES[section_mode].title
         sections = self._build_dashboard_sections(task_df, section_mode=section_mode)
-        body_class = ""
         if section_mode == "review":
             body_class = ' class="triage-view triage-view--review"'
-        elif section_mode == "todo":
+        else:
             body_class = ' class="triage-view"'
 
         html_parts = [
@@ -2058,38 +1862,32 @@ class HarvestTaskDashboardJob:
             f"<body{body_class}>",
         ]
 
-        if not embedded:
-            if section_mode == "review":
-                subtitle = (
-                    "Choose work here by Accrual Periodicity. Monthly, quarterly, annual, and "
-                    "other scheduled records need reharvesting; irregular records need review. "
-                    "Update the Harvest record with a queue tag and due date, sync it, and rerun "
-                    "Triage to add it to To do."
-                )
-            elif report_title == "Harvest Tasks To Do":
-                subtitle = (
-                    "For each queued task, open the Harvest record first, then create or open "
-                    "its GitHub issue. When complete, update Last Harvested, remove the Tags, "
-                    "sync, and rerun Triage."
-                )
-            else:
-                subtitle = (
-                    f"Generated from <code>{escape(str(self.harvest_records_path))}</code> and "
-                    f"<code>{escape(str(self.websites_path))}</code>."
-                )
+        if section_mode == "review":
+            subtitle = (
+                "Choose work here by Accrual Periodicity. Monthly, quarterly, annual, and "
+                "other scheduled records need reharvesting; irregular records need review. "
+                "Update the Harvest record with a queue tag and due date, sync it, and rerun "
+                "Triage to add it to To do."
+            )
+        else:
+            subtitle = (
+                "For each queued task, open the Harvest record first, then create or open "
+                "its GitHub issue. When complete, update Last Harvested, remove the Tags, "
+                "sync, and rerun Triage."
+            )
+        html_parts.extend(
+            [
+                f"  <h1>{escape(report_title)}</h1>",
+                f"  <p class=\"muted\">{subtitle}</p>",
+            ]
+        )
+        if section_mode == "review":
             html_parts.extend(
                 [
-                    f"  <h1>{escape(report_title)}</h1>",
-                    f"  <p class=\"muted\">{subtitle}</p>",
+                    self._render_triage_table_of_contents(sections),
+                    self._render_dashboard_tag_cheat_sheet(),
                 ]
             )
-            if section_mode == "review":
-                html_parts.extend(
-                    [
-                        self._render_triage_table_of_contents(sections),
-                        self._render_dashboard_tag_cheat_sheet(),
-                    ]
-                )
 
         if not sections:
             html_parts.extend(
@@ -3818,8 +3616,7 @@ class HarvestTaskDashboardJob:
 
     def _dedicated_workflow_output_path(self, workflow: str) -> Path:
         workflow_slug = self._slugify(self._clean_value(workflow) or "unspecified")
-        filename = f"{self.output_dashboard_html.stem}-{workflow_slug}{self.output_dashboard_html.suffix}"
-        return self.output_dashboard_html.with_name(filename)
+        return self.pages_dir / f"{PAGE_FILE_PREFIX}-{workflow_slug}.html"
 
     def _slugify(self, value: str) -> str:
         slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
@@ -3843,15 +3640,6 @@ class HarvestTaskDashboardJob:
         for column in required_columns:
             if column not in df.columns:
                 df[column] = ""
-
-    def _extract_workflow_from_report_type(self, report_type: str) -> tuple[str, bool]:
-        workflow_name = self._clean_value(report_type)
-        if workflow_name in self.dedicated_workflow_views:
-            return workflow_name, True
-        return "", False
-
-    def _use_combined_workflow_view(self, workflow: str) -> bool:
-        return self._clean_value(workflow) in self.dedicated_workflow_views
 
     def _latest_harvest_date(self, harvest_df: pd.DataFrame) -> str:
         if harvest_df.empty:
@@ -4078,10 +3866,7 @@ class HarvestTaskDashboardJob:
                 f"{self.public_dashboard_site_base_path}/{report_date}"
                 f"/workflows/{workflow_slug}/"
             )
-        return (
-            f"/reports/{report_date}_{self.output_dashboard_html.stem}-{workflow_slug}"
-            f"{self.output_dashboard_html.suffix}"
-        )
+        return f"/reports/{report_date}_{PAGE_FILE_PREFIX}-{workflow_slug}.html"
 
     def _latest_harvest_report_date(self, workflow: str) -> str:
         report_path = self._latest_harvest_report_path(workflow)
@@ -4180,38 +3965,6 @@ class HarvestTaskDashboardJob:
             return CKAN_REPORT_FILENAME_PATTERN
         return None
 
-    def _report_title(self, report_type: str = "full", workflow: str = "") -> str:
-        workflow_name = self._clean_value(workflow)
-        if report_type == "retrospective":
-            base_title = "Harvest Task Retrospective"
-        elif report_type == "due":
-            base_title = "Harvest Tasks Due Now"
-        elif report_type in {"review", "to-be-reviewed", "to_be_reviewed"}:
-            base_title = "Collections Triage"
-        elif report_type in {"todo", "to-do", "to_do"}:
-            base_title = "Harvest Tasks To Do"
-        elif report_type == "records":
-            base_title = "Harvest Records"
-        elif report_type in {"institution", "institutions"}:
-            base_title = "Harvest Records by Institution"
-        elif report_type in {
-            "map-collection",
-            "map-collections",
-            "map_collection",
-            "map_collections",
-        }:
-            base_title = "Map Collections"
-        elif report_type in {"standalone", "standalone-websites", "standalone_websites"}:
-            base_title = "Standalone Websites by Institution"
-        else:
-            base_title = "Harvest Task Dashboard"
-
-        if not workflow_name:
-            return base_title
-
-        workflow_label = self._workflow_view_label(workflow_name)
-        return f"{workflow_label} {base_title}"
-
     def _workflow_view_label(self, workflow: str) -> str:
         workflow_name = self._clean_value(workflow)
         consolidated_title = CONSOLIDATED_WORKFLOW_TITLES.get(workflow_name, workflow_name)
@@ -4223,7 +3976,6 @@ if __name__ == "__main__":
         "harvest_records_csv": DEFAULT_HARVEST_RECORDS_CSV,
         "websites_csv": DEFAULT_WEBSITES_CSV,
         "geoportal_api_facet_url": "https://lib-btaageoapi-dev-app-01.oit.umn.edu/api/v1/search/facets/b1g_code_s",
-        "output_dashboard_html": "reports/harvest-task-dashboard.html",
         "output_workflow_dir": "inputs/harvest-workflow-inputs",
         "socrata_reports_dir": DEFAULT_SOCRATA_REPORTS_DIR,
         "standalone_websites_reports_dir": DEFAULT_STANDALONE_WEBSITES_REPORTS_DIR,

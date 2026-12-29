@@ -25,7 +25,7 @@ Each step is one commit.
 | --- | --- | --- | --- |
 | 1 | Remove unused code | None | Done 2026-12-29 |
 | 2 | Retire the pages with no links | Those pages go away | Done 2026-12-29 |
-| 3 | Describe each page once, and have each button build only its own pages | None | |
+| 3 | Describe each page once, and have each button build only its own pages | None | Done 2026-12-29 |
 | 4 | Use one template and one set of styles, matching the rest of the dashboard | Pages look different | |
 | 5 | Split what is left into smaller files | None | |
 
@@ -41,6 +41,12 @@ in the Git history.
 
 The workflow run queue and the single combined rows for ArcGIS, Socrata, and CKAN only
 appeared in those files, so that code is gone too.
+
+### Step 3: where pages are described
+
+`PAGES` in `dashboard/harvest_task_dashboard.py` lists every page with its title, the
+button that saves it, and its file name. Saving a page and showing it on screen now use
+the same code. File names are no longer in the settings files.
 
 ### Step 5: the smaller files
 

@@ -90,7 +90,8 @@ Nothing runs them automatically today.
 
 1. Remove unused code. *Done 2026-12-29.*
 2. Retire the pages that nothing links to. *Done 2026-12-29.*
-3. Describe each page once, and have each button build only its own pages.
+3. Describe each page once, and have each button build only its own pages. *Done
+   2026-12-29.*
 4. Use one template and one set of styles, matching the rest of the dashboard.
 5. Split what is left into smaller files.
 
