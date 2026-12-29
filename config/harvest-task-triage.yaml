@@ -4,7 +4,6 @@ dashboard_task: triage
 harvest_records_csv: inputs/harvest-records.csv
 websites_csv: reference_data/websites.csv
 output_dashboard_html: reports/harvest-task-dashboard.html
-output_due_dashboard_html: reports/harvest-task-dashboard-due.html
 output_review_dashboard_html: reports/harvest-task-dashboard-review.html
 output_todo_dashboard_html: reports/harvest-task-dashboard-todo.html
 issue_repositories:

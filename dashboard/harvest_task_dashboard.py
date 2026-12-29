@@ -32,23 +32,9 @@ CONSOLIDATED_WORKFLOW_TITLES = {
     "py_socrata": "Scan Socrata Sites",
 }
 
-CONSOLIDATED_WORKFLOW_PERIODICITY_OVERRIDES = {
-    "py_ckan": "Monthly",
-}
-
 ADMIN_BASE_URL = "https://geomg.lib.umn.edu/admin"
 ADMIN_RESTRICTED_GLYPH = "🔒"
 
-SOURCE_HARVEST_RECORDS_EXPORT_URL = (
-    f"{ADMIN_BASE_URL}/documents?"
-    "f%5Bb1g_publication_state_s%5D%5B%5D=draft&"
-    "f%5Bgbl_resourceClass_sm%5D%5B%5D=Series"
-)
-SOURCE_WEBSITES_EXPORT_URL = (
-    f"{ADMIN_BASE_URL}/documents?"
-    "f%5Bb1g_publication_state_s%5D%5B%5D=published&"
-    "f%5Bgbl_resourceClass_sm%5D%5B%5D=Websites"
-)
 DEFAULT_HARVEST_RECORDS_CSV = "inputs/harvest-records.csv"
 DEFAULT_WEBSITES_CSV = "reference_data/websites.csv"
 STANDALONE_WEBSITE_CODE = "w00_01"
@@ -56,57 +42,6 @@ STANDALONE_WEBSITE_CODE = "w00_01"
 HARVEST_RECORD_LINKS = {
     "py_arcgis_hub": f"{ADMIN_BASE_URL}/documents?f%5Bb1g_harvestWorkflow_s%5D%5B%5D=py_arcgis_hub&f%5Bgbl_resourceClass_sm%5D%5B%5D=Series&rows=20&sort=score+desc",
     "py_socrata": f"{ADMIN_BASE_URL}/documents?f%5Bb1g_websitePlatform_s%5D%5B%5D=Socrata&f%5Bgbl_resourceClass_sm%5D%5B%5D=Series&rows=20&sort=score+desc",
-}
-
-HARVEST_WORKFLOW_STATIC_PAGES = {
-    "py_arcgis_hub": {
-        "label": "ArcGIS Harvester",
-        "url": "/harvesters/arcgis",
-    },
-    "py_chicago_luna": {
-        "label": "Chicago Luna Harvester",
-        "url": "/harvesters/chicago-luna",
-    },
-    "py_ckan": {
-        "label": "CKAN Harvester",
-        "url": "/harvesters/ckan",
-    },
-    "py_hdx": {
-        "label": "HDX Harvester",
-        "url": "/harvesters/hdx",
-    },
-    "py_oai_pmh": {
-        "label": "OAI-PMH Harvester",
-        "url": "/harvesters/oai-pmh",
-    },
-    "py_oai_qdc": {
-        "label": "OAI-PMH Harvester",
-        "url": "/harvesters/oai-pmh",
-    },
-    "py_ogm_aardvark": {
-        "label": "OpenGeoMetadata Aardvark Harvester",
-        "url": "/harvesters/ogm-aardvark",
-    },
-    "py_ogm_wisc": {
-        "label": "OpenGeoMetadata Wisconsin Harvester",
-        "url": "/harvesters/ogmWisc",
-    },
-    "py_ogmwisc": {
-        "label": "OpenGeoMetadata Wisconsin Harvester",
-        "url": "/harvesters/ogmWisc",
-    },
-    "py_pasda": {
-        "label": "PASDA Harvester",
-        "url": "/harvesters/pasda",
-    },
-    "py_socrata": {
-        "label": "Socrata Harvester",
-        "url": "/harvesters/socrata",
-    },
-    "standalone-websites": {
-        "label": "Standalone Website Link Check",
-        "url": "/harvesters/standalone-websites",
-    },
 }
 
 DEFAULT_DEDICATED_WORKFLOW_VIEWS = ("py_arcgis_hub", "py_socrata")
@@ -192,12 +127,9 @@ class HarvestTaskDashboardJob:
             config.get("harvest_records_csv", DEFAULT_HARVEST_RECORDS_CSV)
         )
         self.websites_path = Path(config.get("websites_csv", DEFAULT_WEBSITES_CSV))
-        self.output_tasks_csv = Path(config.get("output_tasks_csv", "reports/harvest-task-dashboard.csv"))
+        # The other pages are named after this one, which is no longer made.
         self.output_dashboard_html = Path(
             config.get("output_dashboard_html", "reports/harvest-task-dashboard.html")
-        )
-        self.output_due_dashboard_html = Path(
-            config.get("output_due_dashboard_html", "reports/harvest-task-dashboard-due.html")
         )
         self.output_review_dashboard_html = Path(
             config.get(
@@ -212,14 +144,6 @@ class HarvestTaskDashboardJob:
                 "output_todo_dashboard_html",
                 self.output_dashboard_html.with_name(
                     f"{self.output_dashboard_html.stem}-todo{self.output_dashboard_html.suffix}"
-                ),
-            )
-        )
-        self.output_records_dashboard_html = Path(
-            config.get(
-                "output_records_dashboard_html",
-                self.output_dashboard_html.with_name(
-                    f"{self.output_dashboard_html.stem}-records{self.output_dashboard_html.suffix}"
                 ),
             )
         )
@@ -255,11 +179,8 @@ class HarvestTaskDashboardJob:
         )
         # Dashboard reports are shared by local and public views. The public result
         # keys remain as aliases for callers that consumed the earlier API.
-        self.output_public_dashboard_html = self.output_dashboard_html
-        self.output_public_due_dashboard_html = self.output_due_dashboard_html
         self.output_public_review_dashboard_html = self.output_review_dashboard_html
         self.output_public_todo_dashboard_html = self.output_todo_dashboard_html
-        self.output_public_records_dashboard_html = self.output_records_dashboard_html
         self.output_public_institution_dashboard_html = self.output_institution_dashboard_html
         self.output_public_map_collections_dashboard_html = self.output_map_collections_dashboard_html
         self.output_public_standalone_dashboard_html = self.output_standalone_dashboard_html
@@ -336,24 +257,8 @@ class HarvestTaskDashboardJob:
         websites_df = self._load_csv(self.websites_path)
         standalone_websites_df = self._filter_standalone_websites(websites_df)
 
-        task_df = self._build_task_dataframe(harvest_df, websites_df)
-        triage_task_df = self._build_task_dataframe(
-            harvest_df,
-            websites_df,
-            consolidate_workflows=False,
-        )
-        main_task_df = self._filter_task_view(task_df)
+        triage_task_df = self._build_task_dataframe(harvest_df, websites_df)
         main_harvest_df = self._filter_harvest_view(harvest_df)
-        dashboard_html = self._render_dashboard_html(
-            main_task_df,
-            report_title=self._report_title(),
-            include_source_download_box=True,
-            workflow_queue_df=task_df,
-        )
-        due_dashboard_html = self._render_dashboard_html(
-            self._filter_due_only_tasks(main_task_df),
-            report_title=self._report_title(report_type="due"),
-        )
         review_dashboard_html = self._render_dashboard_html(
             triage_task_df,
             report_title=self._report_title(report_type="review"),
@@ -363,10 +268,6 @@ class HarvestTaskDashboardJob:
             self._filter_todo_tasks(triage_task_df),
             report_title=self._report_title(report_type="todo"),
             section_mode="todo",
-        )
-        records_dashboard_html = self._render_record_list_html(
-            main_harvest_df,
-            report_title=self._report_title(report_type="records"),
         )
         institution_dashboard_html = self._render_institution_record_list_html(
             harvest_df,
@@ -388,8 +289,6 @@ class HarvestTaskDashboardJob:
         results: dict[str, Any] = {
             "status": "completed",
             "dashboard_task": self.dashboard_task,
-            "task_count": len(task_df),
-            "summary": self._build_summary(task_df),
         }
 
         if self.dashboard_task in {"all", "source_csvs"}:
@@ -403,34 +302,22 @@ class HarvestTaskDashboardJob:
             todo_output_path = self._write_text(
                 todo_dashboard_html, self.output_public_todo_dashboard_html
             )
-            due_output_path = self._write_text(
-                due_dashboard_html, self.output_public_due_dashboard_html
-            )
             results.update(
                 {
                     "review_dashboard_html": str(review_output_path),
                     "public_review_dashboard_html": str(review_output_path),
                     "todo_dashboard_html": str(todo_output_path),
                     "public_todo_dashboard_html": str(todo_output_path),
-                    "due_dashboard_html": str(due_output_path),
-                    "public_due_dashboard_html": str(due_output_path),
                 }
             )
 
         if self.dashboard_task in {"all", "reports"}:
-            task_output_path = self._write_dataframe(task_df, self.output_tasks_csv)
-            dashboard_output_path = self._write_text(
-                dashboard_html, self.output_public_dashboard_html
-            )
             retrospective_output_path = self._write_text(
                 retrospective_dashboard_html,
                 self.output_public_retrospective_dashboard_html,
             )
             results.update(
                 {
-                    "task_csv": str(task_output_path),
-                    "dashboard_html": str(dashboard_output_path),
-                    "public_dashboard_html": str(dashboard_output_path),
                     "retrospective_dashboard_html": str(retrospective_output_path),
                     "public_retrospective_dashboard_html": str(retrospective_output_path),
                 }
@@ -444,9 +331,6 @@ class HarvestTaskDashboardJob:
                 results["removed_legacy_reports"] = removed_legacy_reports
 
         if self.dashboard_task in {"all", "lists"}:
-            records_output_path = self._write_text(
-                records_dashboard_html, self.output_public_records_dashboard_html
-            )
             institution_output_path = self._write_text(
                 institution_dashboard_html,
                 self.output_public_institution_dashboard_html,
@@ -461,8 +345,6 @@ class HarvestTaskDashboardJob:
             )
             results.update(
                 {
-                    "records_dashboard_html": str(records_output_path),
-                    "public_records_dashboard_html": str(records_output_path),
                     "institution_dashboard_html": str(institution_output_path),
                     "public_institution_dashboard_html": str(institution_output_path),
                     "map_collections_dashboard_html": str(map_collections_output_path),
@@ -477,14 +359,13 @@ class HarvestTaskDashboardJob:
     def render_dashboard_view(
         self,
         embedded: bool = False,
-        report_type: str = "full",
+        report_type: str = "review",
         workflow: str = "",
         report_date: str = "",
     ) -> str:
         harvest_df = self._load_csv(self.harvest_records_path)
         websites_df = self._load_csv(self.websites_path)
         standalone_websites_df = self._filter_standalone_websites(websites_df)
-        task_df = self._build_task_dataframe(harvest_df, websites_df)
         normalized_report_type = self._clean_value(report_type).lower()
         scoped_workflow = self._clean_value(workflow)
         report_workflow, workflow_from_report_type = self._extract_workflow_from_report_type(
@@ -492,7 +373,6 @@ class HarvestTaskDashboardJob:
         )
         if workflow_from_report_type:
             scoped_workflow = report_workflow
-            normalized_report_type = "full"
         if self._use_combined_workflow_view(scoped_workflow):
             historical_report_path = None
             if report_date:
@@ -509,19 +389,8 @@ class HarvestTaskDashboardJob:
                 embedded=embedded,
                 historical_report_path=historical_report_path,
             )
-        if normalized_report_type == "due":
-            task_df = self._filter_due_only_tasks(self._filter_task_view(task_df, scoped_workflow))
-            return self._render_dashboard_html(
-                task_df,
-                embedded=embedded,
-                report_title=self._report_title(report_type="due", workflow=scoped_workflow),
-            )
         if normalized_report_type in {"review", "to-be-reviewed", "to_be_reviewed"}:
-            triage_task_df = self._build_task_dataframe(
-                harvest_df,
-                websites_df,
-                consolidate_workflows=False,
-            )
+            triage_task_df = self._build_task_dataframe(harvest_df, websites_df)
             task_df = (
                 self._filter_task_view(triage_task_df, scoped_workflow)
                 if scoped_workflow
@@ -534,11 +403,7 @@ class HarvestTaskDashboardJob:
                 section_mode="review",
             )
         if normalized_report_type in {"todo", "to-do", "to_do"}:
-            triage_task_df = self._build_task_dataframe(
-                harvest_df,
-                websites_df,
-                consolidate_workflows=False,
-            )
+            triage_task_df = self._build_task_dataframe(harvest_df, websites_df)
             todo_source_df = (
                 self._filter_task_view(triage_task_df, scoped_workflow)
                 if scoped_workflow
@@ -550,12 +415,6 @@ class HarvestTaskDashboardJob:
                 embedded=embedded,
                 report_title=self._report_title(report_type="todo", workflow=scoped_workflow),
                 section_mode="todo",
-            )
-        if normalized_report_type == "records":
-            return self._render_record_list_html(
-                self._filter_harvest_view(harvest_df, scoped_workflow),
-                embedded=embedded,
-                report_title=self._report_title(report_type="records", workflow=scoped_workflow),
             )
         if normalized_report_type in {"institution", "institutions"}:
             institution_harvest_df = (
@@ -602,17 +461,7 @@ class HarvestTaskDashboardJob:
                 embedded=embedded,
                 report_title=self._report_title(report_type="retrospective", workflow=scoped_workflow),
             )
-        return self._render_dashboard_html(
-            self._filter_task_view(task_df, scoped_workflow),
-            embedded=embedded,
-            report_title=self._report_title(workflow=scoped_workflow),
-            include_source_download_box=True,
-            workflow_queue_df=(
-                self._filter_task_view(task_df, scoped_workflow)
-                if scoped_workflow
-                else task_df
-            ),
-        )
+        raise ValueError(f"There is no report named {report_type}.")
 
     def render_workflow_report_archive(self, workflow: str) -> str:
         workflow_name = self._clean_value(workflow)
@@ -676,24 +525,6 @@ class HarvestTaskDashboardJob:
         html_parts.extend(["</body>", "</html>"])
         return "\n".join(html_parts)
 
-    def build_workflow_queue(self) -> dict[str, Any]:
-        harvest_df = self._load_csv(self.harvest_records_path)
-        websites_df = self._load_csv(self.websites_path)
-        task_df = self._build_task_dataframe(harvest_df, websites_df)
-        workflows = self._build_workflow_run_queue(task_df)
-
-        return {
-            "status": "ready",
-            "today": self.today.strftime("%Y-%m-%d"),
-            "queue_end_date": self._workflow_queue_end_date().strftime("%Y-%m-%d"),
-            "source_downloads": self._source_download_items(),
-            "workflow_inputs_dir": str(self.output_workflow_dir),
-            "harvest_queue_count": sum(row["queue_count"] for row in workflows),
-            "harvest_due_count": sum(row["due_now_count"] for row in workflows),
-            "review_due_count": self._due_review_count(task_df),
-            "workflows": workflows,
-        }
-
     def _load_csv(self, path: Path) -> pd.DataFrame:
         df = pd.read_csv(path, dtype=str).fillna("")
         df.columns = [str(column).strip() for column in df.columns]
@@ -710,7 +541,6 @@ class HarvestTaskDashboardJob:
         self,
         harvest_df: pd.DataFrame,
         websites_df: pd.DataFrame,
-        consolidate_workflows: bool = True,
     ) -> pd.DataFrame:
         harvest_df = harvest_df.copy()
         websites_df = websites_df.copy()
@@ -823,9 +653,6 @@ class HarvestTaskDashboardJob:
         if task_df.empty:
             return task_df
 
-        if consolidate_workflows:
-            task_df = self._consolidate_workflows(task_df, websites_df)
-
         task_df["Effective Harvest Workflow"] = task_df["Effective Harvest Workflow"].map(
             lambda value: self._clean_value(value) or "unspecified"
         )
@@ -839,78 +666,6 @@ class HarvestTaskDashboardJob:
         ).reset_index(drop=True)
 
         return task_df.drop(columns=["__due_sort", "__display_name"])
-
-    def _consolidate_workflows(self, task_df: pd.DataFrame, websites_df: pd.DataFrame) -> pd.DataFrame:
-        consolidated_rows: list[dict[str, Any]] = []
-        remaining_frames: list[pd.DataFrame] = []
-
-        for workflow, group in task_df.groupby("Effective Harvest Workflow", dropna=False):
-            workflow_name = self._clean_value(workflow)
-            if workflow_name not in CONSOLIDATED_WORKFLOW_TITLES:
-                remaining_frames.append(group)
-                continue
-
-            website_count = self._count_grouped_websites(group, websites_df, workflow_name)
-
-            consolidated_row = group.iloc[0].to_dict()
-            consolidated_row["Title"] = CONSOLIDATED_WORKFLOW_TITLES[workflow_name]
-            consolidated_row["ID"] = workflow_name
-            consolidated_row["Identifier"] = ""
-            consolidated_row["Website Match Count"] = str(website_count)
-            consolidated_row["Website Name"] = self._format_website_count_label(website_count)
-            consolidated_row["Website Title"] = self._format_website_count_label(website_count)
-            consolidated_row["Website ID"] = ""
-            consolidated_row["Effective Harvest Workflow"] = workflow_name
-            consolidated_row["Last Harvested"] = self._format_date_range(group["Last Harvested"].tolist())
-            consolidated_row["Accrual Periodicity"] = self._format_unique_values(
-                group["Accrual Periodicity"].tolist()
-            )
-            periodicity_override = CONSOLIDATED_WORKFLOW_PERIODICITY_OVERRIDES.get(workflow_name)
-            if periodicity_override:
-                latest_run_date = self._first_non_empty(
-                    self._latest_harvest_report_date(workflow_name),
-                    self._latest_harvest_date(group),
-                )
-                due_date = self._calculate_due_date(latest_run_date, periodicity_override)
-                consolidated_row["Last Harvested"] = latest_run_date
-                consolidated_row["Accrual Periodicity"] = periodicity_override
-                consolidated_row["Due Date"] = (
-                    due_date.strftime("%Y-%m-%d") if due_date is not None else ""
-                )
-                consolidated_row["Due Status"] = self._determine_due_status(due_date)
-            else:
-                consolidated_row["Due Date"] = self._select_due_date(group)
-                consolidated_row["Due Status"] = self._select_due_status(group)
-            consolidated_rows.append(consolidated_row)
-
-        frames = remaining_frames.copy()
-        if consolidated_rows:
-            frames.append(pd.DataFrame(consolidated_rows))
-        if not frames:
-            return pd.DataFrame(columns=task_df.columns)
-        return pd.concat(frames, ignore_index=True, sort=False)
-
-    def _count_grouped_websites(
-        self,
-        group: pd.DataFrame,
-        websites_df: pd.DataFrame,
-        workflow_name: str,
-    ) -> int:
-        referenced_ids = {
-            self._normalize_key(value)
-            for value in group.get("Website ID", pd.Series(dtype=str)).tolist()
-            if self._normalize_key(value)
-        }
-        if not referenced_ids:
-            for identifier_value in group.get("Identifier", pd.Series(dtype=str)).tolist():
-                referenced_ids.update(self._extract_identifier_values(identifier_value))
-
-        if referenced_ids:
-            website_ids = websites_df["ID"].map(self._normalize_key)
-            return int(website_ids.isin(referenced_ids).sum())
-
-        workflow_matches = websites_df["Harvest Workflow"].map(self._clean_value) == workflow_name
-        return int(websites_df.loc[workflow_matches, "ID"].map(self._normalize_key).nunique())
 
     def _write_workflow_inputs(self, harvest_df: pd.DataFrame) -> dict[str, str]:
         self._ensure_columns(harvest_df, ["Harvest Workflow"])
@@ -938,11 +693,6 @@ class HarvestTaskDashboardJob:
             workflow_outputs[workflow_name] = str(output_path)
 
         return dict(sorted(workflow_outputs.items()))
-
-    def _write_dataframe(self, df: pd.DataFrame, configured_path: Path) -> Path:
-        configured_path.parent.mkdir(parents=True, exist_ok=True)
-        df.to_csv(configured_path, index=False, encoding="utf-8")
-        return configured_path
 
     def _write_text(self, content: str, configured_path: Path) -> Path:
         configured_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1053,223 +803,6 @@ class HarvestTaskDashboardJob:
         if latest_output_path is None:
             raise ValueError(f"No workflow dashboard could be written for {workflow_name}.")
         return latest_output_path
-
-    def _build_summary(self, task_df: pd.DataFrame) -> dict[str, int]:
-        if "Due Status" in task_df.columns:
-            due_status = task_df["Due Status"]
-        else:
-            due_status = pd.Series(dtype=str)
-
-        return {
-            "total": int(len(task_df)),
-            "reviews": int((task_df.get("Review Status", pd.Series(dtype=str)) == "Due").sum()),
-            "due": int((due_status == "Due").sum()),
-            "scheduled": int((due_status == "Scheduled").sum()),
-            "no_schedule": int((due_status == "No Schedule").sum()),
-        }
-
-    def _source_download_items(self) -> list[dict[str, str]]:
-        return [
-            {
-                "label": "harvest-records.csv",
-                "url": SOURCE_HARVEST_RECORDS_EXPORT_URL,
-                "save_as": str(self.harvest_records_path),
-            },
-            {
-                "label": "websites.csv",
-                "url": SOURCE_WEBSITES_EXPORT_URL,
-                "save_as": str(self.websites_path),
-            },
-        ]
-
-    def _render_source_download_box(self) -> str:
-        item_lines = []
-        for item in self._source_download_items():
-            restricted_glyph = self._restricted_login_glyph(item["url"])
-            item_lines.append(
-                "      <li>"
-                f"<a href=\"{escape(item['url'], quote=True)}\" target=\"_blank\" "
-                f"rel=\"noreferrer\"><code>{escape(item['label'])}</code></a>{restricted_glyph} "
-                f"-> save as <code>{escape(item['save_as'])}</code>"
-                "</li>"
-            )
-
-        return "\n".join(
-            [
-                "  <div class=\"source-box\">",
-                "    <h2>Get Latest Source CSVs</h2>",
-                "    <p>Download the newest files before running the dashboard, then save them with these names:</p>",
-                "    <ul>",
-                *item_lines,
-                "    </ul>",
-                "    <p class=\"muted\">After saving the source CSVs, generate per-workflow CSVs in <code>inputs/harvest-workflow-inputs/</code> before running Triage, Reports, or Lists.</p>",
-                "  </div>",
-            ]
-        )
-
-    def _build_workflow_run_queue(self, task_df: pd.DataFrame) -> list[dict[str, Any]]:
-        if task_df.empty:
-            return []
-
-        working_df = task_df.copy()
-        self._ensure_columns(
-            working_df,
-            [
-                "Effective Harvest Workflow",
-                "Due Date",
-                "Due Status",
-                "Accrual Periodicity",
-                "Tag",
-                "Tags",
-            ],
-        )
-        periodicity_values = working_df["Accrual Periodicity"]
-        irregular_mask = periodicity_values.map(self._normalize_periodicity) == "irregular"
-        pending_harvest_mask = working_df.apply(self._has_pending_harvest_tag, axis=1)
-        due_dates = pd.to_datetime(working_df["Due Date"], errors="coerce")
-        harvest_run_mask = (
-            ((~irregular_mask) | pending_harvest_mask)
-            & due_dates.notna()
-            & (due_dates <= self._workflow_queue_end_date())
-        )
-        harvest_run_df = working_df.loc[harvest_run_mask].copy()
-        if harvest_run_df.empty:
-            return []
-
-        queue_rows: list[dict[str, Any]] = []
-        for workflow_name, workflow_group in harvest_run_df.groupby(
-            "Effective Harvest Workflow",
-            dropna=False,
-        ):
-            cleaned_workflow = self._clean_value(workflow_name) or "unspecified"
-            static_page = self._workflow_static_page_info(cleaned_workflow)
-            due_dates = sorted(
-                {
-                    cleaned_date
-                    for due_date in workflow_group.get("Due Date", pd.Series(dtype=str)).tolist()
-                    if (cleaned_date := self._clean_value(due_date))
-                }
-            )
-            queue_rows.append(
-                {
-                    "workflow": cleaned_workflow,
-                    "label": static_page.get(
-                        "label",
-                        self._workflow_view_label(cleaned_workflow),
-                    ),
-                    "queue_count": int(len(workflow_group)),
-                    "due_count": int(len(workflow_group)),
-                    "due_now_count": int((workflow_group["Due Status"] == "Due").sum()),
-                    "next_due_date": due_dates[0] if due_dates else "",
-                    "static_page_label": static_page.get("label", ""),
-                    "static_page_url": static_page.get("url", ""),
-                    "workflow_input_csv": str(
-                        self.output_workflow_dir / f"{self._slugify(cleaned_workflow)}.csv"
-                    ),
-                }
-            )
-
-        return sorted(
-            queue_rows,
-            key=lambda row: (
-                row["next_due_date"] or "9999-99-99",
-                row["label"].lower(),
-                row["workflow"],
-            ),
-        )
-
-    def _due_review_count(self, task_df: pd.DataFrame) -> int:
-        if task_df.empty:
-            return 0
-
-        working_df = task_df.copy()
-        self._ensure_columns(working_df, ["Review Status"])
-        return int((working_df["Review Status"] == "Due").sum())
-
-    def _workflow_queue_end_date(self) -> pd.Timestamp:
-        return (self.today + pd.DateOffset(months=1)).normalize()
-
-    def _workflow_static_page_info(self, workflow: str) -> dict[str, str]:
-        return HARVEST_WORKFLOW_STATIC_PAGES.get(self._clean_value(workflow), {})
-
-    def _render_workflow_run_queue_html(self, task_df: pd.DataFrame) -> str:
-        queue_rows = self._build_workflow_run_queue(task_df)
-        review_due_count = self._due_review_count(task_df)
-        if not queue_rows:
-            review_note = (
-                f" {review_due_count} review task{'s are' if review_due_count != 1 else ' is'} due."
-                if review_due_count
-                else ""
-            )
-            return "\n".join(
-                [
-                    "  <section class=\"workflow-run-queue\">",
-                    "    <div class=\"workflow-run-header\">",
-                    "      <h2>Workflow Run Queue</h2>",
-                    "    </div>",
-                    "    <p class=\"muted\">No harvest jobs are due within the next month."
-                    f"{escape(review_note)}</p>",
-                    "  </section>",
-                ]
-            )
-
-        table_rows = []
-        for row in queue_rows:
-            static_page_url = self._clean_value(row.get("static_page_url", ""))
-            static_page_label = self._clean_value(row.get("static_page_label", ""))
-            if static_page_url:
-                action_html = (
-                    f"<a class=\"action-link\" href=\"{escape(static_page_url, quote=True)}\" "
-                    f"target=\"_blank\" rel=\"noreferrer\">Open {escape(static_page_label)}</a>"
-                )
-            else:
-                action_html = "<span class=\"muted\">No static page configured</span>"
-
-            queue_count = int(row.get("queue_count", row.get("due_count", 0)))
-            due_now_count = int(row.get("due_now_count", 0))
-            queue_label = f"{queue_count} task{'s' if queue_count != 1 else ''}"
-            due_now_label = f"{due_now_count} due now"
-            table_rows.append(
-                "        <tr>"
-                f"<td data-label=\"Workflow\"><strong>{escape(row['label'])}</strong></td>"
-                f"<td data-label=\"Queued Tasks\">{escape(queue_label)}<div class=\"timing-meta\">{escape(due_now_label)}</div></td>"
-                f"<td data-label=\"Next Due\">{escape(row['next_due_date'] or 'Unknown')}</td>"
-                f"<td data-label=\"Prepared Input\"><code>{escape(row['workflow_input_csv'])}</code></td>"
-                f"<td class=\"actions\" data-label=\"Harvester Page\">{action_html}</td>"
-                "</tr>"
-            )
-
-        review_note = (
-            f" {review_due_count} review task{'s are' if review_due_count != 1 else ' is'} also due."
-            if review_due_count
-            else ""
-        )
-        return "\n".join(
-            [
-                "  <section class=\"workflow-run-queue\">",
-                "    <div class=\"workflow-run-header\">",
-                "      <h2>Workflow Run Queue</h2>",
-                f"      <div class=\"workflow-meta\">{len(queue_rows)} workflow{'s' if len(queue_rows) != 1 else ''}</div>",
-                "    </div>",
-                "    <p class=\"muted\">Harvest jobs due now or within the next month, grouped by workflow."
-                f"{escape(review_note)}</p>",
-                "    <table>",
-                "      <thead>",
-                "        <tr>",
-                "          <th>Workflow</th>",
-                "          <th>Queued Tasks</th>",
-                "          <th>Next Due</th>",
-                "          <th>Prepared Input</th>",
-                "          <th class=\"actions\">Harvester Page</th>",
-                "        </tr>",
-                "      </thead>",
-                "      <tbody>",
-                *table_rows,
-                "      </tbody>",
-                "    </table>",
-                "  </section>",
-            ]
-        )
 
     def _build_record_list_dataframe(self, harvest_df: pd.DataFrame) -> pd.DataFrame:
         record_columns = [
@@ -1442,25 +975,6 @@ class HarvestTaskDashboardJob:
             na_position="last",
         ).reset_index(drop=True)
         return record_df
-
-    def _render_record_list_html(
-        self,
-        harvest_df: pd.DataFrame,
-        embedded: bool = False,
-        report_title: str = "Harvest Records",
-    ) -> str:
-        record_df = self._build_record_list_dataframe(harvest_df)
-        return self._render_grouped_record_list_html(
-            record_df=record_df,
-            group_column="__periodicity_group",
-            embedded=embedded,
-            report_title=report_title,
-            intro_text=(
-                "This view lists harvest records grouped by accrual periodicity, "
-                "with current timing details and public BTAA links."
-            ),
-            empty_message="No harvest records were found in the input file.",
-        )
 
     def _render_institution_record_list_html(
         self,
@@ -2401,14 +1915,9 @@ class HarvestTaskDashboardJob:
         task_df: pd.DataFrame,
         embedded: bool = False,
         report_title: str = "Harvest Task Dashboard",
-        include_source_download_box: bool = False,
-        workflow_queue_df: pd.DataFrame | None = None,
-        section_mode: str = "default",
+        section_mode: str = "review",
     ) -> str:
-        summary = self._build_summary(task_df)
         sections = self._build_dashboard_sections(task_df, section_mode=section_mode)
-        is_triage_view = section_mode in {"review", "todo"}
-        show_summary = not is_triage_view
         body_class = ""
         if section_mode == "review":
             body_class = ' class="triage-view triage-view--review"'
@@ -2549,12 +2058,8 @@ class HarvestTaskDashboardJob:
             f"<body{body_class}>",
         ]
 
-        if embedded:
-            html_parts.append("  <div class=\"summary\">")
-        else:
-            if report_title == "Harvest Tasks Due Now":
-                subtitle = "This view lists harvest and review tasks that are currently due."
-            elif section_mode == "review":
+        if not embedded:
+            if section_mode == "review":
                 subtitle = (
                     "Choose work here by Accrual Periodicity. Monthly, quarterly, annual, and "
                     "other scheduled records need reharvesting; irregular records need review. "
@@ -2585,45 +2090,6 @@ class HarvestTaskDashboardJob:
                         self._render_dashboard_tag_cheat_sheet(),
                     ]
                 )
-            if not is_triage_view:
-                html_parts.append(
-                    "  <p class=\"muted\">Use the issue buttons to open a prefilled GitHub issue from the harvest-task template.</p>"
-                )
-            if show_summary:
-                html_parts.append("  <div class=\"summary\">")
-            if include_source_download_box:
-                insert_at = -1 if show_summary else len(html_parts)
-                html_parts[insert_at:insert_at] = [self._render_source_download_box()]
-
-            if show_summary:
-                queue_source_df = workflow_queue_df if workflow_queue_df is not None else task_df
-                html_parts[-1:-1] = [self._render_workflow_run_queue_html(queue_source_df)]
-
-        if show_summary:
-            summary_cards = [
-                ("Total Tasks", summary["total"], ""),
-                ("Reviews due", summary["reviews"], "card--reviews"),
-                ("Harvests due", summary["due"], "card--due"),
-            ]
-            if report_title != "Harvest Tasks Due Now":
-                summary_cards.extend(
-                    [
-                        ("Scheduled", summary["scheduled"], "card--scheduled"),
-                        ("No Schedule", summary["no_schedule"], "card--no-schedule"),
-                    ]
-                )
-            for label, value, class_name in summary_cards:
-                card_class = f"card {class_name}".strip()
-                html_parts.extend(
-                    [
-                        f"    <div class=\"{card_class}\">",
-                        f"      <span>{escape(label)}</span>",
-                        f"      <strong>{value}</strong>",
-                        "    </div>",
-                    ]
-                )
-
-            html_parts.append("  </div>")
 
         if not sections:
             html_parts.extend(
@@ -2718,11 +2184,9 @@ class HarvestTaskDashboardJob:
                 for _, row in workflow_group.iterrows():
                     if section_mode == "todo":
                         harvest_record_html = self._render_harvest_record_action_link(row)
-                        issue_html = self._render_issue_links(row, template_choices=True)
-                    elif is_triage_view:
-                        action_html = self._render_harvest_record_action_link(row, label="Update")
+                        issue_html = self._render_issue_links(row)
                     else:
-                        action_html = self._render_issue_links(row)
+                        action_html = self._render_harvest_record_action_link(row, label="Update")
                     if section_mode == "todo":
                         html_parts.extend(
                             [
@@ -2738,15 +2202,13 @@ class HarvestTaskDashboardJob:
                         admin_note_cell = (
                             f'            <td class="admin-notes" data-label="Admin notes">'
                             f"{self._render_admin_note_cell(row)}</td>"
-                            if section_mode == "review"
-                            else ""
                         )
                         html_parts.extend(
                             [
                                 "          <tr>",
-                                f"            <td class=\"task-column\" data-label=\"Task\">{self._render_task_cell(row, include_harvest_record=not is_triage_view, truncate_title=section_mode == 'review')}</td>",
-                                f"            <td class=\"timing-column\" data-label=\"Timing\">{self._render_triage_timing_cell(row) if section_mode == 'review' else self._render_timing_cell(row, due_label)}</td>",
-                                *([admin_note_cell] if admin_note_cell else []),
+                                f"            <td class=\"task-column\" data-label=\"Task\">{self._render_task_cell(row, include_harvest_record=False, truncate_title=True)}</td>",
+                                f"            <td class=\"timing-column\" data-label=\"Timing\">{self._render_triage_timing_cell(row)}</td>",
+                                admin_note_cell,
                                 f"            <td class=\"actions\" data-label=\"{escape(action_heading)}\">{action_html}</td>",
                                 "          </tr>",
                             ]
@@ -2766,12 +2228,11 @@ class HarvestTaskDashboardJob:
     def _build_dashboard_sections(
         self,
         task_df: pd.DataFrame,
-        section_mode: str = "default",
+        section_mode: str = "review",
     ) -> list[tuple[str, list[tuple[str, pd.DataFrame]]]]:
         if task_df.empty:
             return []
 
-        sections: list[tuple[str, list[tuple[str, pd.DataFrame]]]] = []
         working_df = task_df.copy()
         self._ensure_columns(
             working_df,
@@ -2852,52 +2313,14 @@ class HarvestTaskDashboardJob:
                     )
             return sections
 
-        if section_mode == "todo":
-            todo_group = working_df.copy()
-            todo_group["__section_date_display"] = todo_group["Tag Due Date"]
-            todo_group = todo_group.sort_values(
-                by=["__tag_due_sort", "Tag Due Date", "Title"],
-                ascending=[True, True, True],
-                na_position="last",
-            )
-            return [("To do", [("", todo_group)])]
-
-        periodicity_values = working_df.get("Accrual Periodicity", pd.Series("", index=working_df.index))
-        irregular_mask = periodicity_values.map(self._normalize_periodicity) == "irregular"
-        pending_harvest_mask = working_df.apply(self._has_pending_harvest_tag, axis=1)
-
-        harvest_group = working_df[(~irregular_mask) | pending_harvest_mask].copy()
-        if not harvest_group.empty:
-            harvest_group["__section_date_display"] = harvest_group["Due Date"]
-            harvest_group = harvest_group.sort_values(
-                by=["__due_sort", "Effective Harvest Workflow", "Due Date", "Title"],
-                ascending=[True, True, True, True],
-                na_position="last",
-            )
-            sections.append(("To be harvested", self._group_section_by_workflow(harvest_group)))
-
-        review_group = working_df[irregular_mask & ~pending_harvest_mask].copy()
-        if not review_group.empty:
-            review_group["__section_date_display"] = review_group["Review Date"].where(
-                review_group["Review Date"].map(self._clean_value).astype(bool),
-                review_group["Due Date"],
-            )
-            review_group = review_group.sort_values(
-                by=["__review_sort", "__due_sort", "Effective Harvest Workflow", "Review Date", "Due Date", "Title"],
-                ascending=[True, True, True, True, True, True],
-                na_position="last",
-            )
-            sections.append(("To be reviewed", self._group_section_by_workflow(review_group)))
-
-        return sections
-
-    def _filter_due_only_tasks(self, task_df: pd.DataFrame) -> pd.DataFrame:
-        if task_df.empty:
-            return task_df.copy()
-
-        review_due_mask = task_df.get("Review Status", pd.Series("", index=task_df.index)) == "Due"
-        harvest_due_mask = task_df.get("Due Status", pd.Series("", index=task_df.index)) == "Due"
-        return task_df.loc[review_due_mask | harvest_due_mask].copy()
+        todo_group = working_df.copy()
+        todo_group["__section_date_display"] = todo_group["Tag Due Date"]
+        todo_group = todo_group.sort_values(
+            by=["__tag_due_sort", "Tag Due Date", "Title"],
+            ascending=[True, True, True],
+            na_position="last",
+        )
+        return [("To do", [("", todo_group)])]
 
     def _filter_todo_tasks(self, task_df: pd.DataFrame) -> pd.DataFrame:
         if task_df.empty:
@@ -2907,14 +2330,6 @@ class HarvestTaskDashboardJob:
         self._ensure_columns(working_df, ["Tag Due Status"])
         todo_mask = working_df["Tag Due Status"].isin(["Due", "Scheduled"])
         return working_df.loc[todo_mask].copy()
-
-    def _group_section_by_workflow(self, section_df: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
-        workflow_groups: list[tuple[str, pd.DataFrame]] = []
-        for workflow_name, workflow_group in section_df.groupby("Effective Harvest Workflow", dropna=False):
-            workflow_groups.append((workflow_name or "unspecified", workflow_group))
-
-        workflow_groups.sort(key=lambda item: item[0])
-        return workflow_groups
 
     def _group_triage_by_periodicity(
         self,
@@ -3117,8 +2532,6 @@ class HarvestTaskDashboardJob:
         custom_label = self._clean_value(row.get("Public Link Label", ""))
         if custom_url or custom_label:
             return self._render_record_link(custom_label or task_id, custom_url or None)
-        if task_id in CONSOLIDATED_WORKFLOW_TITLES:
-            return "<code>Not provided</code>"
 
         code = self._first_non_empty(row.get("Code", ""), row.get("Website Code", ""))
         return self._render_record_link(code, self._public_site_url(code))
@@ -3723,51 +3136,6 @@ class HarvestTaskDashboardJob:
             candidate = candidate[:word_boundary].rstrip()
         return f"{candidate}…"
 
-    def _select_due_date(self, group: pd.DataFrame) -> str:
-        due_dates = sorted(
-            {
-                due_date
-                for due_date in group["Due Date"].tolist()
-                if self._clean_value(due_date)
-            }
-        )
-        return due_dates[0] if due_dates else ""
-
-    def _select_due_status(self, group: pd.DataFrame) -> str:
-        priorities = {
-            "Due": 0,
-            "Scheduled": 1,
-            "No Schedule": 2,
-        }
-        statuses = [
-            self._clean_value(status)
-            for status in group["Due Status"].tolist()
-            if self._clean_value(status)
-        ]
-        if not statuses:
-            return "No Schedule"
-        return sorted(statuses, key=lambda status: priorities.get(status, 99))[0]
-
-    def _format_date_range(self, values: list[Any]) -> str:
-        cleaned = sorted({self._clean_value(value) for value in values if self._clean_value(value)})
-        if not cleaned:
-            return ""
-        if len(cleaned) == 1:
-            return cleaned[0]
-        return f"{cleaned[0]} to {cleaned[-1]}"
-
-    def _format_unique_values(self, values: list[Any]) -> str:
-        cleaned = sorted({self._clean_value(value) for value in values if self._clean_value(value)})
-        if not cleaned:
-            return ""
-        if len(cleaned) == 1:
-            return cleaned[0]
-        return ", ".join(cleaned)
-
-    def _format_website_count_label(self, count: int) -> str:
-        suffix = "website" if count == 1 else "websites"
-        return f"{count} {suffix}"
-
     def _periodicity_group_label(self, value: str) -> str:
         cleaned_value = self._clean_value(value)
         if not cleaned_value:
@@ -3915,7 +3283,6 @@ class HarvestTaskDashboardJob:
     def _render_issue_links(
         self,
         row: pd.Series | dict[str, Any],
-        template_choices: bool = False,
     ) -> str:
         if not self.issue_repositories:
             return "<span class=\"muted\">No issue target configured</span>"
@@ -3923,7 +3290,7 @@ class HarvestTaskDashboardJob:
         links = []
         for issue_repository in self.issue_repositories:
             existing_issue = self._find_existing_issue(row, issue_repository)
-            if template_choices and not existing_issue:
+            if not existing_issue:
                 for issue_template in TODO_ISSUE_TEMPLATES:
                     existing_issue = self._find_existing_issue_for_task_key(
                         self._issue_task_key(
@@ -3944,28 +3311,22 @@ class HarvestTaskDashboardJob:
                 )
                 continue
 
-            if template_choices:
-                for issue_template in TODO_ISSUE_TEMPLATES:
-                    issue_type = self._clean_value(issue_template["issue_type"])
-                    configured_template = (
-                        self._clean_value(issue_repository.get("review_due_template"))
-                        if issue_type == "review"
-                        else self._clean_value(issue_repository.get("template"))
-                    )
-                    issue_url = self._build_issue_url(
-                        row,
-                        issue_repository,
-                        template=configured_template
-                        or self._clean_value(issue_template["template"]),
-                        issue_type=issue_type,
-                    )
-                    links.append(
-                        f'<a class="action-link" href="{escape(issue_url, quote=True)}" target="_blank" rel="noreferrer">Create {escape(str(issue_template["label"]))} issue</a>'
-                    )
-            else:
-                issue_url = self._build_issue_url(row, issue_repository)
+            for issue_template in TODO_ISSUE_TEMPLATES:
+                issue_type = self._clean_value(issue_template["issue_type"])
+                configured_template = (
+                    self._clean_value(issue_repository.get("review_due_template"))
+                    if issue_type == "review"
+                    else self._clean_value(issue_repository.get("template"))
+                )
+                issue_url = self._build_issue_url(
+                    row,
+                    issue_repository,
+                    template=configured_template
+                    or self._clean_value(issue_template["template"]),
+                    issue_type=issue_type,
+                )
                 links.append(
-                    f'<a class="action-link" href="{escape(issue_url, quote=True)}" target="_blank" rel="noreferrer">Create issue</a>'
+                    f'<a class="action-link" href="{escape(issue_url, quote=True)}" target="_blank" rel="noreferrer">Create {escape(str(issue_template["label"]))} issue</a>'
                 )
         return "".join(links)
 
@@ -4862,7 +4223,6 @@ if __name__ == "__main__":
         "harvest_records_csv": DEFAULT_HARVEST_RECORDS_CSV,
         "websites_csv": DEFAULT_WEBSITES_CSV,
         "geoportal_api_facet_url": "https://lib-btaageoapi-dev-app-01.oit.umn.edu/api/v1/search/facets/b1g_code_s",
-        "output_tasks_csv": "reports/harvest-task-dashboard.csv",
         "output_dashboard_html": "reports/harvest-task-dashboard.html",
         "output_workflow_dir": "inputs/harvest-workflow-inputs",
         "socrata_reports_dir": DEFAULT_SOCRATA_REPORTS_DIR,

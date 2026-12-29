@@ -198,7 +198,7 @@ async def stream_job(job_id: str, request: Request):
 @router.get("/jobs/harvest-task-dashboard/view", response_class=HTMLResponse)
 async def view_harvest_task_dashboard(
     embedded: bool = Query(default=False),
-    report: str = Query(default="full"),
+    report: str = Query(default="review"),
     workflow: str = Query(default=""),
     report_date: str = Query(default=""),
 ):
@@ -233,20 +233,6 @@ def file_response(folder: str, filename: str) -> FileResponse:
     if root not in path.parents or not path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(path)
-
-
-@router.get("/jobs/harvest-task-dashboard/workflow-queue")
-async def harvest_task_dashboard_workflow_queue():
-    job_cfg = load_job_config("harvest-task-dashboard")
-    dashboard_job = HarvestTaskDashboardJob(job_cfg)
-    try:
-        return dashboard_job.build_workflow_queue()
-    except FileNotFoundError as exc:
-        missing_file = exc.filename or str(exc)
-        raise HTTPException(
-            status_code=400,
-            detail=f"Missing dashboard input file: {missing_file}",
-        ) from exc
 
 
 @router.get("/jobs/harvest-task-dashboard/reports/{workflow}", response_class=HTMLResponse)

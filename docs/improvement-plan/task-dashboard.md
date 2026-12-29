@@ -24,21 +24,23 @@ Each step is one commit.
 | Step | What changes | Visible change? | Status |
 | --- | --- | --- | --- |
 | 1 | Remove unused code | None | Done 2026-12-29 |
-| 2 | Retire the pages with no links | Those pages go away | Waiting for a decision |
+| 2 | Retire the pages with no links | Those pages go away | Done 2026-12-29 |
 | 3 | Describe each page once, and have each button build only its own pages | None | |
 | 4 | Use one template and one set of styles, matching the rest of the dashboard | Pages look different | |
 | 5 | Split what is left into smaller files | None | |
 
-### Step 2: files to decide on
+### Step 2: what was retired
 
-Confirm that no one uses these files in `reports/` before retiring them. Older
-versions stay in the Git history.
+No one used these files in `reports/`, so they are no longer made. Older versions stay
+in the Git history.
 
-- `harvest-task-dashboard.html`
-- `harvest-task-dashboard-due.html`, which is also copied to the public site at
-  `latest/due/`, so someone may have bookmarked it
+- `harvest-task-dashboard.html`, the old full dashboard
+- `harvest-task-dashboard-due.html`, which was also on the public site at `latest/due/`
 - `harvest-task-dashboard-records.html`
 - `harvest-task-dashboard.csv`
+
+The workflow run queue and the single combined rows for ArcGIS, Socrata, and CKAN only
+appeared in those files, so that code is gone too.
 
 ### Step 5: the smaller files
 
