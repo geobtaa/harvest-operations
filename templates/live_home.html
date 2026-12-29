@@ -1,0 +1,46 @@
+{% extends "saved_page.html" %}
+{% from "macros.html" import program_logo, status_pill %}
+{% block logo %}{{ program_logo(logo_url) }}{% endblock %}
+{% block back %}{% endblock %}
+{% block intro %}Harvesting and curation for the BTAA-GIN Collection. Updated {{ updated }}.{% endblock %}
+{% block content %}
+<main>
+  {% if cycles %}
+  <section class="card card--blue">
+    <h2>Collection Cycles</h2>
+    <div class="columns">
+      {% for group in cycles %}
+      <div>
+        <h3 class="cycle-heading"><a href="priorities/#cycle-{{ group.cycle.start }}">{{ group.timing | capitalize }}: {{ group.name }}</a> <span class="detail">{{ group.dates }}</span></h3>
+        <ul class="cycle-areas">
+          {% for area in group.cycle.focus_areas %}
+          <li>{{ area.title }} {{ status_pill(area) }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  <div class="live-boxes">
+    {% for report, color in featured %}
+    <a class="card card--{{ color }} featured" href="{{ report.latest_href }}">
+      <h2>{{ report.label }}</h2>
+      <p>{{ report.description }}</p>
+    </a>
+    {% endfor %}
+  </div>
+  <section class="panel other-reports">
+    {% for name, reports in others %}
+    <div>
+      <h2>{{ name }}</h2>
+      <ul>
+        {% for report in reports %}
+        <li><a href="{{ report.latest_href }}">{{ report.label }}</a> <span class="detail">{{ report.description }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </section>
+</main>
+{% endblock %}

@@ -1,76 +1,129 @@
 {
-  "title": "Collection Cycles — Q3-Q4 2026",
-  "date_range": "July-December 2026",
-  "last_updated": "December 4, 2026",
-  "introduction": "These are the current collection-development and curation priorities for the BTAA-GIN collection.",
-  "focus_areas": [
+  "cycles": [
     {
-      "title": "Existing BTAA scanned map collections",
-      "period": "August-December 2026",
-      "goal": "Improve the accessibility and usability of existing BTAA library map collections.",
-      "items": [
-        "✓ Complete the evaluation and analysis of existing BTAA library maps.",
-        "Fix as many thumbnail and preview omissions as possible.",
-        "Produce a short follow-up report."
-      ],
-      "status": "active",
-      "outcome": "A stronger existing BTAA Library map collection and a repeatable process for future reviews."
-    },
-    {
-      "title": "Urban Base Layers",
-      "period": "July-December 2026",
-      "goal": "Grow archive of municipal datasets in phases with Team Member cohorts",
-      "outcome": "Archived data for two cities per each BTAA state.",
-      "status": "active",
-      "workstreams": [
+      "title": "Collection Cycles — Q3-Q4 2026",
+      "start": "2026-07-01",
+      "end": "2026-12-31",
+      "last_updated": "December 29, 2026",
+      "introduction": "These are the current collection-development and curation priorities for the BTAA-GIN collection.",
+      "focus_areas": [
         {
-          "title": "Cohort 2",
-          "period": "July-October 2026",
+          "title": "Existing BTAA scanned map collections",
+          "period": "August-December 2026",
+          "status": "active",
+          "goal": "Improve the accessibility and usability of existing BTAA library map collections.",
           "items": [
-            "✓ Archive datasets for two cities in states that were not part of Cohort 1."
+            "✓ Complete the evaluation and analysis of existing BTAA library maps.",
+            "✓ Fix as many thumbnail and preview omissions as possible.",
+            "Produce a short follow-up report."
           ],
-          "status": "complete"
+          "outcome": "A stronger existing BTAA Library map collection and a repeatable process for future reviews."
         },
         {
-          "title": "Cohort 3",
-          "period": "October-December 2026",
-          "items": [
-            "Archive datasets for a second city in states that were part of Cohort 1."
+          "title": "Urban Base Layers",
+          "period": "July-December 2026",
+          "status": "active",
+          "goal": "Grow archive of municipal datasets in phases with Team Member cohorts",
+          "workstreams": [
+            {
+              "title": "Cohort 2",
+              "period": "July-October 2026",
+              "status": "complete",
+              "items": [
+                "✓ Archive datasets for two cities in states that were not part of Cohort 1."
+              ]
+            },
+            {
+              "title": "Cohort 3",
+              "period": "October-December 2026",
+              "status": "waiting",
+              "items": [
+                "Archive datasets for a second city in states that were part of Cohort 1."
+              ]
+            }
           ],
-          "status": "active"
+          "outcome": "Archived data for two cities per each BTAA state."
+        },
+        {
+          "title": "New Member and New Geography Integration",
+          "period": "October-December 2026",
+          "status": "complete",
+          "goal": "Make sure recently added institutions and their regions are represented in the Geoportal.",
+          "workstreams": [
+            {
+              "title": "USC / California",
+              "status": "complete",
+              "items": [
+                "✓ Review and index the California state clearinghouse.",
+                "✓ Index a small number of county sources and the Los Angeles open data portal."
+              ]
+            },
+            {
+              "title": "University of Washington and University of Oregon",
+              "status": "complete",
+              "items": [
+                "✓ Publish university-hosted scanned map collections."
+              ]
+            },
+            {
+              "title": "University of Iowa",
+              "status": "complete",
+              "items": [
+                "✓ Check with new team members about existing collection status and potential new submissions."
+              ]
+            }
+          ],
+          "outcome": "Each BTAA member has an identifiable presence in the collection."
         }
       ]
     },
     {
-      "title": "New Member and New Geography Integration",
-      "period": "October-December 2026",
-      "goal": "Make sure recently added institutions and their regions are represented in the Geoportal.",
-      "status": "complete",
-      "workstreams": [
+      "title": "Collection Cycles — Q1 2027",
+      "start": "2027-01-01",
+      "end": "2027-03-31",
+      "last_updated": "December 29, 2026",
+      "introduction": "These are the current collection-development and curation priorities for the BTAA-GIN collection.",
+      "focus_areas": [
         {
-          "title": "USC / California",
-          "items": [
-            "✓ Review and index the California state clearinghouse.",
-            "✓ Index a small number of county sources and the Los Angeles open data portal."
+          "title": "Urban Base Layers",
+          "status": "active",
+          "goal": "Grow archive of municipal datasets in phases with Team Member cohorts",
+          "workstreams": [
+            {
+              "title": "Cohort 4",
+              "period": "January-March 2027",
+              "status": "active",
+              "items": [
+                "Cohort 4: Archive city datasets for the remaining BTAA states (Iowa, Nebraska, California)",
+                "Cohort 3: Complete data provider communications"
+              ]
+            }
           ],
-          "status": "complete"
+          "outcome": "Archived data for at least one city in every BTAA state."
         },
         {
-          "title": "University of Washington and University of Oregon",
+          "title": "Refresh licensed data sources and links",
+          "period": "January-February 2027",
+          "status": "planned",
           "items": [
-            "✓ Publish university-hosted scanned map collections."
-          ],
-          "status": "complete"
+            "Add access links for newer institutions",
+            "Verify existing links",
+            "Add additional sources, including East View Global Census Archive"
+          ]
         },
         {
-          "title": "University of Iowa",
+          "title": "Migrate collection to new GEOMG",
+          "period": "January-March 2027",
+          "status": "planned",
+          "goal": "Move all metadata records to the new backend administration tool",
           "items": [
-            "✓ Check with new team members about existing collection status and potential new submissions."
+            "Convert harvested Websites to \"Sources\"",
+            "Convert temporary \"harvest records\" to \"Sets\"",
+            "Attach all Resources to Sets and Sources"
           ],
-          "status": "complete"
+          "outcome": "All records are managed with the new tool."
         }
-      ],
-      "outcome": "Each BTAA member has an identifiable presence in the collection."
+      ]
     }
   ]
 }

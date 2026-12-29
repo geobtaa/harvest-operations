@@ -23,7 +23,7 @@ def test_every_address_the_pages_call_exists() -> None:
         # Parts filled in by a template, such as {{ job_id }}, can be any value.
         text = re.sub(r"\{\{.*?\}\}", "x", path.read_text(encoding="utf-8"))
         for address in re.findall(
-            r"""["'`](/(?:jobs|run-|arcgis-portal-check|collection-priorities|curation/)[^"'`?#\s]*)""", text
+            r"""["'`](/(?:jobs|run-|arcgis-portal-check|collection-priorities|collection-cycles|curation/)[^"'`?#\s]*)""", text
         ):
             # Parts filled in by the page, such as ${source}, can be any value.
             called.setdefault(re.sub(r"\$\{[^}]*\}", "x", address), path.name)

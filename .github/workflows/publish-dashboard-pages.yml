@@ -8,6 +8,14 @@ on:
       - "reports/*.html"
       - "dashboard/build_pages_site.py"
       - "dashboard/collection_cycles.json"
+      - "dashboard/collection_cycles.py"
+      - "dashboard/page_templates.py"
+      - "templates/live_*.html"
+      - "templates/saved_page.html"
+      - "templates/macros.html"
+      - "static/dashboard.css"
+      - "static/task-pages.css"
+      - "static/BTAA-Geospatial-logo.png"
       - ".github/workflows/publish-dashboard-pages.yml"
   workflow_dispatch:
 
@@ -39,8 +47,11 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
+      - name: Install the template tool
+        run: pip install "jinja2>=3.1.6"
+
       - name: Build dashboard site
-        run: python dashboard/build_pages_site.py --reports-dir reports --output-dir site
+        run: python -m dashboard.build_pages_site --reports-dir reports --output-dir site
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -102,3 +102,34 @@ section[id^="triage-"] > section { margin-bottom: 1.4rem; }
   .records .number { text-align: left; }
   .records td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
 }
+
+/* The live home page, its lists of report dates, and the Collection Cycles page */
+.live-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 0 1rem; }
+.program-logo { float: right; height: 5.5rem; width: auto; margin: -0.4rem -0.9rem 0 1rem; }
+.live-boxes { clear: both; }
+.card .cycle-heading { margin: 0 0 0.4rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--edge); font-size: 1.05rem; }
+.cycle-heading .detail { margin-left: 0.3rem; font-weight: 400; }
+.card .cycle-areas { margin: 0; padding-left: 1.3rem; }
+.cycle-areas li { padding: 0.15rem 0; }
+.featured { display: block; color: var(--ink); text-decoration: none; }
+.featured h2 { text-decoration: underline; }
+.featured:hover { border-color: var(--ink); }
+.other-reports { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.8rem 1.2rem; }
+.other-reports h2 { margin-bottom: 0.2rem; font-size: 1rem; }
+.panel.other-reports ul { padding: 0; list-style: none; }
+@media (max-width: 760px) { .program-logo { display: block; float: none; margin: 0 0 0 -0.9rem; } }
+.card .date-list { columns: 3 14rem; padding: 0; list-style: none; }
+.date-list li { padding: 0.15rem 0; }
+.cycle { clear: both; padding-bottom: 0; }
+.cycle h2, .cycle summary { margin-bottom: 0; font-size: 1.15rem; }
+.cycle summary { margin: 0 -1rem; padding: 0.4rem 1rem; background: var(--tint); cursor: pointer; font-weight: 700; }
+.cycle h2 .muted, .cycle summary .muted { margin-left: 0.4rem; font-size: 0.95rem; font-weight: 400; }
+.focus-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 2rem; padding: 0.9rem 0 0.5rem; }
+.focus-row + .focus-row { border-top: 1px solid var(--line); }
+.focus-row h3 { font-size: 1.05rem; }
+.focus-row h4 { margin: 0 0 0.1rem; }
+.focus-row h4 .detail { font-weight: 400; }
+@media (max-width: 760px) { .focus-row { grid-template-columns: minmax(0, 1fr); } }
+.card .checklist { padding-left: 1.4rem; }
+.checklist li { margin: 0.2rem 0; list-style-type: "○  "; }
+.checklist .done { color: var(--muted); list-style-type: "✓  "; }

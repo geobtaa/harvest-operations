@@ -1,0 +1,110 @@
+{% from "macros.html" import page_head %}
+{% macro fields(kind) %}
+<div class="cycle-row">
+  <label>Title <input data-field="title" required /></label>
+  <label>Status
+    <select data-field="status">
+      <option value="">None</option>
+      {% for status in statuses %}<option value="{{ status }}">{{ status | capitalize }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Dates <input data-field="period" placeholder="{{ dates }}" /></label>
+</div>
+{% if kind == "area" %}<label>Goal <textarea data-field="goal" rows="2"></textarea></label>{% endif %}
+<div class="cycle-items">
+  <span>Items <span class="muted">(check the ones that are finished)</span></span>
+  <ul data-list="items"></ul>
+  <button type="button" class="small" data-add="item">Add item</button>
+</div>
+{% endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+{{ page_head("Edit Collection Cycles") }}
+<body>
+  <header class="page-header">
+    <a href="/">← Harvest Task Dashboard</a>
+    <h1>Edit Collection Cycles</h1>
+    <p class="page-links" aria-label="Collection cycles">
+      {% for item in cycles %}
+      {% set here = not adding and item.start == chosen.start %}
+      <a href="/collection-cycles?cycle={{ item.start }}"{% if here %} aria-current="page"{% endif %}>{{ item.dates }} ({{ item.timing }})</a>
+      {% endfor %}
+      <a href="/collection-cycles?cycle=new"{% if adding %} aria-current="page"{% endif %}>Add the next cycle</a>
+    </p>
+  </header>
+
+  <main>
+    <form id="cycle-form" class="cycle-form">
+      <section class="card card--orange">
+        <h2>{% if adding %}New cycle: {% endif %}{{ dates }}</h2>
+        <div class="cycle-row">
+          <label>Title <input data-field="title" required /></label>
+          <label>Starts <input data-field="start" type="date" required /></label>
+          <label>Ends <input data-field="end" type="date" required /></label>
+        </div>
+        <label>Introduction <textarea data-field="introduction" rows="2"></textarea></label>
+      </section>
+
+      {% if unfinished %}
+      <section class="card card--purple" id="carry-over">
+        <h2>Unfinished in {{ previous_dates }}</h2>
+        <p class="muted">Copy a focus area into the new cycle. Finished items and old dates are left out.</p>
+        <ul>
+          {% for area in unfinished %}
+          <li>{{ area.title }} <button type="button" class="small" data-carry="{{ loop.index0 }}" aria-label="Copy {{ area.title }}">Copy</button></li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      <div id="areas"></div>
+      <p><button type="button" data-add="area">Add focus area</button></p>
+
+      <div class="save-bar">
+        <button type="submit">Save</button>
+        <span class="run-status" data-state="idle" role="status">{% if adding %}Not saved yet{% else %}No changes since the last save{% endif %}</span>
+        <a id="preview" href="/collection-priorities#cycle-{{ chosen.start }}" target="_blank"{% if adding %} hidden{% endif %}>Preview the saved page</a>
+        <p class="task-error" hidden></p>
+      </div>
+    </form>
+
+    <section class="panel">
+      <h2>What to do next</h2>
+      <p>Commit <code>dashboard/collection_cycles.json</code> in GitHub Desktop and push it. The live site updates after the change reaches <code>main</code>. A new cycle becomes the current one with the first update after its start date.</p>
+    </section>
+  </main>
+
+  <template id="area-template">
+    <section class="card card--blue" data-kind="area">
+      <h2><span data-heading>New focus area</span>
+        <span class="cycle-tools">
+          <button type="button" class="small" data-move="up">Move up</button>
+          <button type="button" class="small" data-move="down">Move down</button>
+          <button type="button" class="small" data-remove>Remove</button>
+        </span>
+      </h2>
+      {{ fields("area") }}
+      <div data-list="parts"></div>
+      <button type="button" class="small" data-add="part">Add a part, such as a cohort</button>
+      <label>Intended outcome <textarea data-field="outcome" rows="2"></textarea></label>
+    </section>
+  </template>
+  <template id="part-template">
+    <fieldset data-kind="part">
+      <legend data-heading>New part</legend>
+      {{ fields("part") }}
+      <button type="button" class="small" data-remove>Remove this part</button>
+    </fieldset>
+  </template>
+  <template id="item-template">
+    <li data-kind="item">
+      <input type="checkbox" aria-label="Finished" />
+      <input type="text" aria-label="Item" />
+      <button type="button" class="small" data-remove aria-label="Remove item">Remove</button>
+    </li>
+  </template>
+
+  <script type="application/json" id="cycle-data">{{ {"cycle": chosen, "original_start": "" if adding else chosen.start, "unfinished": unfinished, "done_mark": done_mark, "version": version} | tojson }}</script>
+  <script src="/static/collection-cycles.js"></script>
+</body>
+</html>

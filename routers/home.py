@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from dashboard.build_pages_site import DEFAULT_COLLECTION_CYCLES_PATH, load_collection_cycle
+from dashboard.collection_cycles import current_cycle, load_cycles
 from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
 from dashboard.harvester_list import build_harvester_list, link_check_reports
 from routers.harvester_pages import templates
@@ -24,7 +24,7 @@ def harvester_rows() -> dict:
 
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request):
-    priorities = load_collection_cycle(DEFAULT_COLLECTION_CYCLES_PATH)
+    priorities = current_cycle(load_cycles())
     return templates.TemplateResponse(
         request, "home.html", {**harvester_rows(), "priorities": priorities}
     )

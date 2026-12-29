@@ -1,4 +1,4 @@
-{% from "macros.html" import task, report, page_head, missing_records %}
+{% from "macros.html" import task, report, status_pill, page_head, missing_records %}
 <!DOCTYPE html>
 <html lang="en">
 {{ page_head("Harvest Task Dashboard") }}
@@ -12,9 +12,9 @@
   <section class="priorities" aria-label="Collection priorities">
     <a href="/collection-priorities">{{ priorities.title }}</a>
     {% for area in priorities.focus_areas %}
-    {% set status = "waiting" if area.status == "blocked" else area.status or "" %}
-    <span>{{ area.title }}{% if status %} <span class="pill pill--{{ status }}">{{ status | replace("-", " ") | replace("_", " ") | capitalize }}</span>{% endif %}</span>
+    <span>{{ area.title }} {{ status_pill(area) }}</span>
     {% endfor %}
+    <a href="/collection-cycles">Edit</a>
   </section>
   {% endif %}
 
