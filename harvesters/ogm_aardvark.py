@@ -18,11 +18,13 @@ from utils.dataframe_cleaner import (
     deduplicate_rows_and_columns,
     strip_text_fields,
 )
+from utils.derive_themes import load_theme_map
 from utils.distribution_writer import generate_secondary_table, load_distribution_types
 from utils.field_order import FIELD_ORDER, PRIMARY_FIELD_ORDER
 from utils.spatial_cleaner import spatial_cleaning
 
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GITHUB_API_ROOT = "https://api.github.com"
 GITHUB_JSON_HEADERS = {
     "Accept": "application/vnd.github+json",
@@ -36,97 +38,42 @@ COMMIT_DELETION_COLUMNS = [
     "commit_sha",
     "commit_date",
 ]
+PRIMARY_OUTPUT_EXCLUDED_FIELDS = {"dct_references_s", "gbl_mdVersion_s"}
 
 
 class OgmAardvarkHarvester(BaseHarvester):
-    PRIMARY_OUTPUT_EXCLUDED_FIELDS = {"dct_references_s", "gbl_mdVersion_s"}
-
     def __init__(self, config):
         super().__init__(config)
-        self.repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.source_mode = self.config.get("source_mode", "local_json")
         self.preserve_source_metadata = bool(
             self.config.get("preserve_source_metadata", False)
         )
-        self.json_path = self._resolve_path(self.config.get("json_path", ""))
-        self.source_field_map = {}
-        self.schema_field_names = set()
-        self.field_separators = {}
+        self.json_path = resolve_repo_path(self.config.get("json_path", ""))
+        self.source_field_map, self.field_separators = load_schema_mapping(
+            resolve_repo_path("schemas/geobtaa_schema.csv")
+        )
         self.distribution_variables = set()
         self.reference_uri_to_variables = {}
         self.extra_output_columns = []
         self.deleted_github_files = []
         self.repo_defaults = {}
-        self._load_schema_mapping()
-
-    def _load_schema_mapping(self, schema_path="schemas/geobtaa_schema.csv"):
-        with open(
-            self._resolve_path(schema_path), newline="", encoding="utf-8"
-        ) as handle:
-            reader = csv.DictReader(handle)
-            for row in reader:
-                field_name = row["name"]
-                field_uri = row["field_uri"]
-                separator = row.get("separator", "") or ""
-
-                self.schema_field_names.add(field_name)
-                self.field_separators[field_name] = separator
-                self.source_field_map[field_name] = field_name
-                if field_uri:
-                    self.source_field_map[field_uri] = field_name
-
-        self.source_field_map["id"] = "ID"
 
     def load_reference_data(self):
+        # Paths are resolved from the repository, so this does not call the base method.
         self.distribution_types = load_distribution_types(
-            self._resolve_path("schemas/distribution_types.yaml")
+            resolve_repo_path("schemas/distribution_types.yaml")
         )
-
-        self.theme_map = {}
-        themes_csv_path = self._resolve_path(
-            self.config.get("themes_csv", "reference_data/themes.csv")
+        self.theme_map = load_theme_map(
+            resolve_repo_path(self.config.get("themes_csv", "reference_data/themes.csv"))
         )
-        try:
-            themes_df = pd.read_csv(themes_csv_path, dtype=str).fillna("")
-            for _, row in themes_df.iterrows():
-                theme = row["Theme"]
-                keywords = row["Keyword"].split("|")
-                for keyword in keywords:
-                    clean_keyword = keyword.strip().lower()
-                    if clean_keyword:
-                        self.theme_map[clean_keyword] = theme
-            print(
-                f"[Base] Successfully loaded {len(self.theme_map)} theme keyword mappings."
-            )
-        except FileNotFoundError:
-            print(
-                f"[Base] Warning: Themes CSV not found at {themes_csv_path}. "
-                "Themes will not be derived."
-            )
-        except Exception as exc:
-            print(f"[Base] Error loading themes CSV: {exc}")
-
         self.distribution_variables = {
             variable
             for dist in self.distribution_types
             for variable in dist.get("variables", [])
         }
-
-        uri_lookup = {}
-        for dist in self.distribution_types:
-            ref_uri = self._normalize_reference_uri(dist.get("reference_uri", ""))
-            if not ref_uri:
-                continue
-            uri_lookup.setdefault(ref_uri, [])
-            for variable in dist.get("variables", []):
-                if variable not in uri_lookup[ref_uri]:
-                    uri_lookup[ref_uri].append(variable)
-
-        self.reference_uri_to_variables = uri_lookup
+        self.reference_uri_to_variables = map_reference_uris(self.distribution_types)
         self.repo_defaults = load_repo_defaults(
-            self._resolve_path(
-                self.config.get("repo_defaults_csv", "config/ogm-repos.csv")
-            )
+            resolve_repo_path(self.config.get("repo_defaults_csv", "config/ogm-repos.csv"))
         )
 
     def fetch(self):
@@ -149,61 +96,22 @@ class OgmAardvarkHarvester(BaseHarvester):
         if not self.reference_uri_to_variables:
             self.load_reference_data()
 
-        flattened = []
-        for record in harvested_metadata:
-            new_record = record.copy()
-            references = self._parse_references(
-                record.get("dct_references_s"),
-                record.get("id", ""),
-            )
-            for ref_uri, url in references.items():
-                normalized_uri = self._normalize_reference_uri(ref_uri)
-                for variable in self.reference_uri_to_variables.get(normalized_uri, []):
-                    existing = new_record.get(variable)
-                    if not existing:
-                        new_record[variable] = url
-                    elif isinstance(existing, list):
-                        if url not in existing:
-                            existing.append(url)
-                    elif existing != url:
-                        new_record[variable] = [existing, url]
-
-            flattened.append(new_record)
-
-        return flattened
+        return [
+            add_reference_urls(record, self.reference_uri_to_variables)
+            for record in harvested_metadata
+        ]
 
     def build_dataframe(self, records):
-        if not records:
-            return pd.DataFrame()
+        if not self.preserve_source_metadata:
+            records = [record for record in records if not is_restricted_record(record)]
 
-        normalized_records = []
-        extra_columns = []
-
-        for record in records:
-            if not self.preserve_source_metadata and self._is_restricted_record(record):
-                continue
-
-            normalized_record = {}
-            for key, value in record.items():
-                target = self.source_field_map.get(key, key)
-
-                if self._has_value(normalized_record.get(target)) and target != key:
-                    continue
-
-                normalized_record[target] = self._normalize_value(target, value)
-
-                if (
-                    target == key
-                    and key not in self.schema_field_names
-                    and key not in self.distribution_variables
-                    and key not in extra_columns
-                ):
-                    extra_columns.append(key)
-
-            normalized_records.append(normalized_record)
-
-        self.extra_output_columns = extra_columns
-        return pd.DataFrame(normalized_records)
+        rows, self.extra_output_columns = map_records_to_schema(
+            records,
+            self.source_field_map,
+            self.field_separators,
+            self.distribution_variables,
+        )
+        return pd.DataFrame(rows)
 
     def derive_fields(self, df):
         if df.empty:
@@ -223,25 +131,7 @@ class OgmAardvarkHarvester(BaseHarvester):
                 df["Theme"].fillna(""),
             )
 
-        if "Bounding Box" in df.columns:
-            df["Bounding Box"] = df["Bounding Box"].apply(self._envelope_to_bbox)
-        elif "Geometry" in df.columns:
-            df["Bounding Box"] = df["Geometry"].apply(self._envelope_to_bbox)
-
-        if "Geometry" in df.columns:
-            df["Geometry"] = df.apply(
-                lambda row: self._normalize_geometry(
-                    row.get("Geometry", ""),
-                    row.get("Bounding Box", ""),
-                ),
-                axis=1,
-            )
-
-        if "Date Range" not in df.columns:
-            df["Date Range"] = ""
-
-        df["Date Range"] = df.apply(self._populate_date_range, axis=1)
-        return df
+        return df.pipe(derive_spatial_fields).pipe(derive_date_range)
 
     def add_defaults(self, df):
         if self.preserve_source_metadata:
@@ -271,21 +161,22 @@ class OgmAardvarkHarvester(BaseHarvester):
         return df
 
     def add_provenance(self, df):
+        today = time.strftime("%Y-%m-%d")
+        endpoint_url = (
+            (github_repo_url(self.config) if self.source_mode.startswith("github_") else "")
+            or self.config.get("endpoint_url")
+            or self.json_path
+        )
+        endpoint_description = self.config.get(
+            "endpoint_description",
+            "OGM Aardvark JSON directory",
+        )
+        provenance = (
+            f"The metadata for this resource was harvested from {endpoint_description} "
+            f"at {endpoint_url} on {today}."
+        )
+
         if self.preserve_source_metadata:
-            today = time.strftime("%Y-%m-%d")
-            endpoint_url = (
-                github_repo_url(self.config)
-                if self.source_mode.startswith("github_")
-                else self.config.get("endpoint_url") or self.json_path
-            )
-            endpoint_description = self.config.get(
-                "endpoint_description",
-                "OGM Aardvark JSON directory",
-            )
-            provenance = (
-                "The metadata for this resource was harvested from "
-                f"{endpoint_description} at {endpoint_url} on {today}."
-            )
             df = add_value_without_overwriting(df, "Date Accessioned", today)
             return add_value_without_overwriting(df, "Provenance", provenance)
 
@@ -293,29 +184,12 @@ class OgmAardvarkHarvester(BaseHarvester):
         if df.empty:
             return df
 
-        today = time.strftime("%Y-%m-%d")
-        if self.source_mode.startswith("github_"):
-            endpoint_url = github_repo_url(self.config) or self.config.get(
-                "endpoint_url"
-            )
-        else:
-            endpoint_url = self.config.get("endpoint_url")
-        if not endpoint_url:
-            endpoint_url = self.json_path
-        endpoint_description = self.config.get(
-            "endpoint_description",
-            "OGM Aardvark JSON directory",
-        )
-
         df["Website Platform"] = self.config.get("website_platform", "GeoBlacklight")
         df["Endpoint URL"] = endpoint_url
         df["Endpoint Description"] = endpoint_description
         df["Accrual Method"] = self.config.get("accrual_method", "Automated retrieval")
         df["Harvest Workflow"] = self.config.get("harvest_workflow", "py_ogm_aardvark")
-        df["Provenance"] = (
-            f"The metadata for this resource was harvested from {endpoint_description} "
-            f"at {endpoint_url} on {today}."
-        )
+        df["Provenance"] = provenance
 
         accrual_periodicity = self.config.get("accrual_periodicity", "")
         if accrual_periodicity:
@@ -327,7 +201,7 @@ class OgmAardvarkHarvester(BaseHarvester):
         if df.empty:
             return df
         if self.preserve_source_metadata:
-            return self._reorder_columns_with_extras(df)
+            return reorder_columns_with_extras(df, self.extra_output_columns)
 
         before_cols = set(df.columns)
         df = (
@@ -336,7 +210,7 @@ class OgmAardvarkHarvester(BaseHarvester):
             .pipe(clean_descriptions)
             .pipe(clean_date_ranges)
             .pipe(spatial_cleaning)
-            .pipe(self._reorder_columns_with_extras)
+            .pipe(reorder_columns_with_extras, self.extra_output_columns)
         )
 
         after_cols = list(df.columns)
@@ -368,26 +242,9 @@ class OgmAardvarkHarvester(BaseHarvester):
         output_dir = "outputs"
         os.makedirs(output_dir, exist_ok=True)
 
-        excluded_fields = (
-            {"dct_references_s"}
-            if self.preserve_source_metadata
-            else self.PRIMARY_OUTPUT_EXCLUDED_FIELDS
+        primary_df = select_primary_output_columns(
+            primary_df, self.distribution_variables, self.preserve_source_metadata
         )
-        primary_columns = [
-            col
-            for col in PRIMARY_FIELD_ORDER
-            if col in primary_df.columns
-            and col not in excluded_fields
-        ]
-        primary_columns.extend(
-            col
-            for col in primary_df.columns
-            if col not in PRIMARY_FIELD_ORDER
-            and col not in excluded_fields
-            and col not in self.distribution_variables
-            and col not in primary_columns
-        )
-        primary_df = primary_df.reindex(columns=primary_columns)
 
         primary_filename = os.path.join(
             output_dir,
@@ -414,148 +271,263 @@ class OgmAardvarkHarvester(BaseHarvester):
             return None
         return super().build_uploads(results)
 
-    @staticmethod
-    def _normalize_reference_uri(uri):
-        if not isinstance(uri, str):
-            return ""
-        return uri.rstrip("/")
-
-    @staticmethod
-    def _is_restricted_record(record):
-        access_rights = str(
-            record.get("dct_accessRights_s", record.get("Access Rights", "")) or ""
-        ).strip()
-        return access_rights.lower() == "restricted"
-
-    def _resolve_path(self, path):
-        if os.path.isabs(path):
-            return path
-        return os.path.join(self.repo_root, path)
-
-    @staticmethod
-    def _has_value(value):
-        if value is None:
-            return False
-        if isinstance(value, list):
-            return any(str(item).strip() for item in value)
-        return str(value).strip() != ""
-
-    def _parse_references(self, raw_references, record_id):
-        if isinstance(raw_references, dict):
-            return raw_references
-        if not isinstance(raw_references, str) or not raw_references.strip():
-            return {}
-
-        try:
-            return json.loads(raw_references)
-        except json.JSONDecodeError:
-            try:
-                return json.loads(raw_references.replace('""', '"'))
-            except json.JSONDecodeError as exc:
-                logging.warning(
-                    "[OGM Aardvark] Invalid JSON in dct_references_s for record %s: %s",
-                    record_id,
-                    exc,
-                )
-                return {}
-
-    def _normalize_value(self, target, value):
-        if isinstance(value, list):
-            cleaned_values = [self._normalize_scalar_value(item) for item in value]
-            cleaned_values = [item for item in cleaned_values if self._has_value(item)]
-
-            if target in self.distribution_variables:
-                return cleaned_values
-
-            separator = self.field_separators.get(target)
-            if not cleaned_values:
-                return ""
-            if separator:
-                return separator.join(str(item) for item in cleaned_values)
-            if not separator and len(cleaned_values) == 1:
-                return cleaned_values[0]
-            return "|".join(str(item) for item in cleaned_values)
-
-        return self._normalize_scalar_value(value)
-
-    @staticmethod
-    def _normalize_scalar_value(value):
-        if value is None:
-            return ""
-        if isinstance(value, bool):
-            return str(value).lower()
-        return value
-
-    @staticmethod
-    def _envelope_to_bbox(value):
-        if not isinstance(value, str):
-            return value
-
-        text = value.strip()
-        if not text.upper().startswith("ENVELOPE(") or not text.endswith(")"):
-            return text
-
-        try:
-            west, east, north, south = [
-                coord.strip() for coord in text[text.index("(") + 1 : -1].split(",")
-            ]
-            return f"{west},{south},{east},{north}"
-        except ValueError:
-            return text
-
-    def _normalize_geometry(self, geometry, bbox):
-        if isinstance(geometry, str):
-            text = geometry.strip()
-            if text and not text.upper().startswith("ENVELOPE("):
-                return text
-
-        bbox_text = bbox if isinstance(bbox, str) else ""
-        if not bbox_text:
-            return geometry
-
-        try:
-            west, south, east, north = [coord.strip() for coord in bbox_text.split(",")]
-            return (
-                f"POLYGON(({west} {north}, {east} {north}, {east} {south}, "
-                f"{west} {south}, {west} {north}))"
-            )
-        except ValueError:
-            return geometry
-
-    @staticmethod
-    def _populate_date_range(row):
-        raw_existing = row.get("Date Range", "")
-        if pd.isna(raw_existing):
-            existing = ""
-        else:
-            existing = str(raw_existing or "").strip()
-
-        if existing and existing.lower() != "nan":
-            return existing
-
-        temporal = str(row.get("Temporal Coverage", "") or "")
-        years = re.findall(r"\b(?:19|20)\d{2}\b", temporal)
-        if years:
-            return f"{years[0]}-{years[-1]}"
-
-        index_year = str(row.get("Index Year", "") or "").split("|")[0].strip()
-        if index_year.isdigit() and len(index_year) == 4:
-            return f"{index_year}-{index_year}"
-
-        return existing
-
-    def _reorder_columns_with_extras(self, df):
-        ordered_columns = [col for col in FIELD_ORDER if col in df.columns]
-        ordered_columns.extend(
-            col
-            for col in self.extra_output_columns
-            if col in df.columns and col not in ordered_columns
-        )
-        ordered_columns.extend(col for col in df.columns if col not in ordered_columns)
-        return df.reindex(columns=ordered_columns)
-
 
 # Custom functions for this harvester
+
+
+def resolve_repo_path(path):
+    """Return an absolute path, reading relative paths from the repository folder."""
+    return path if os.path.isabs(path) else os.path.join(REPO_ROOT, path)
+
+
+def load_schema_mapping(schema_path):
+    """Map source field names to schema names, and schema names to their separators."""
+    source_field_map = {}
+    field_separators = {}
+    with open(schema_path, newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            field_name = row["name"]
+            field_separators[field_name] = row.get("separator", "") or ""
+            source_field_map[field_name] = field_name
+            if row["field_uri"]:
+                source_field_map[row["field_uri"]] = field_name
+
+    source_field_map["id"] = "ID"
+    return source_field_map, field_separators
+
+
+def map_reference_uris(distribution_types):
+    """Map each reference URI to the distribution columns that use it."""
+    uri_lookup = {}
+    for dist in distribution_types:
+        ref_uri = normalize_reference_uri(dist.get("reference_uri", ""))
+        if not ref_uri:
+            continue
+        variables = uri_lookup.setdefault(ref_uri, [])
+        for variable in dist.get("variables", []):
+            if variable not in variables:
+                variables.append(variable)
+    return uri_lookup
+
+
+def normalize_reference_uri(uri):
+    return uri.rstrip("/") if isinstance(uri, str) else ""
+
+
+def parse_references(raw_references, record_id):
+    if isinstance(raw_references, dict):
+        return raw_references
+    if not isinstance(raw_references, str) or not raw_references.strip():
+        return {}
+
+    try:
+        return json.loads(raw_references)
+    except json.JSONDecodeError:
+        try:
+            return json.loads(raw_references.replace('""', '"'))
+        except json.JSONDecodeError as exc:
+            logging.warning(
+                "[OGM Aardvark] Invalid JSON in dct_references_s for record %s: %s",
+                record_id,
+                exc,
+            )
+            return {}
+
+
+def add_reference_urls(record, uri_to_variables):
+    """Copy the URLs in dct_references_s into their distribution columns."""
+    new_record = record.copy()
+    references = parse_references(record.get("dct_references_s"), record.get("id", ""))
+    for ref_uri, url in references.items():
+        for variable in uri_to_variables.get(normalize_reference_uri(ref_uri), []):
+            existing = new_record.get(variable)
+            if not existing:
+                new_record[variable] = url
+            elif isinstance(existing, list):
+                if url not in existing:
+                    existing.append(url)
+            elif existing != url:
+                new_record[variable] = [existing, url]
+    return new_record
+
+
+def is_restricted_record(record):
+    access_rights = record.get("dct_accessRights_s", record.get("Access Rights", ""))
+    return str(access_rights or "").strip().lower() == "restricted"
+
+
+def map_records_to_schema(
+    records, source_field_map, field_separators, distribution_variables
+):
+    """Rename fields to schema names, and list the source fields that have no match."""
+    rows = []
+    extra_columns = []
+    for record in records:
+        row = {}
+        for key, value in record.items():
+            target = source_field_map.get(key, key)
+            if has_value(row.get(target)) and target != key:
+                continue
+
+            row[target] = normalize_value(
+                value,
+                separator=field_separators.get(target),
+                keep_list=target in distribution_variables,
+            )
+            if (
+                target == key
+                and key not in field_separators
+                and key not in distribution_variables
+                and key not in extra_columns
+            ):
+                extra_columns.append(key)
+        rows.append(row)
+    return rows, extra_columns
+
+
+def has_value(value):
+    if value is None:
+        return False
+    if isinstance(value, list):
+        return any(str(item).strip() for item in value)
+    return str(value).strip() != ""
+
+
+def normalize_value(value, separator="", keep_list=False):
+    """Convert a source value to text, joining lists with the field's separator."""
+    if not isinstance(value, list):
+        return normalize_scalar_value(value)
+
+    cleaned_values = [normalize_scalar_value(item) for item in value]
+    cleaned_values = [item for item in cleaned_values if has_value(item)]
+    if keep_list:
+        return cleaned_values
+    if not cleaned_values:
+        return ""
+    if not separator and len(cleaned_values) == 1:
+        return cleaned_values[0]
+    return (separator or "|").join(str(item) for item in cleaned_values)
+
+
+def normalize_scalar_value(value):
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return str(value).lower()
+    return value
+
+
+def derive_spatial_fields(df):
+    """Convert ENVELOPE values to a bounding box and a polygon."""
+    if "Bounding Box" in df.columns:
+        df["Bounding Box"] = df["Bounding Box"].apply(envelope_to_bbox)
+    elif "Geometry" in df.columns:
+        df["Bounding Box"] = df["Geometry"].apply(envelope_to_bbox)
+
+    if "Geometry" in df.columns:
+        df["Geometry"] = df.apply(
+            lambda row: normalize_geometry(
+                row.get("Geometry", ""), row.get("Bounding Box", "")
+            ),
+            axis=1,
+        )
+    return df
+
+
+def envelope_to_bbox(value):
+    if not isinstance(value, str):
+        return value
+
+    text = value.strip()
+    if not text.upper().startswith("ENVELOPE(") or not text.endswith(")"):
+        return text
+
+    try:
+        west, east, north, south = [
+            coord.strip() for coord in text[text.index("(") + 1 : -1].split(",")
+        ]
+        return f"{west},{south},{east},{north}"
+    except ValueError:
+        return text
+
+
+def normalize_geometry(geometry, bbox):
+    """Keep a detailed geometry; otherwise build a polygon from the bounding box."""
+    if isinstance(geometry, str):
+        text = geometry.strip()
+        if text and not text.upper().startswith("ENVELOPE("):
+            return text
+
+    if not isinstance(bbox, str) or not bbox:
+        return geometry
+
+    try:
+        west, south, east, north = [coord.strip() for coord in bbox.split(",")]
+        return (
+            f"POLYGON(({west} {north}, {east} {north}, {east} {south}, "
+            f"{west} {south}, {west} {north}))"
+        )
+    except ValueError:
+        return geometry
+
+
+def derive_date_range(df):
+    if "Date Range" not in df.columns:
+        df["Date Range"] = ""
+    df["Date Range"] = df.apply(date_range_for_row, axis=1)
+    return df
+
+
+def date_range_for_row(row):
+    """Use the source date range, then Temporal Coverage, then Index Year."""
+    raw_existing = row.get("Date Range", "")
+    existing = "" if pd.isna(raw_existing) else str(raw_existing or "").strip()
+    if existing and existing.lower() != "nan":
+        return existing
+
+    temporal = str(row.get("Temporal Coverage", "") or "")
+    years = re.findall(r"\b(?:19|20)\d{2}\b", temporal)
+    if years:
+        return f"{years[0]}-{years[-1]}"
+
+    index_year = str(row.get("Index Year", "") or "").split("|")[0].strip()
+    if index_year.isdigit() and len(index_year) == 4:
+        return f"{index_year}-{index_year}"
+
+    return existing
+
+
+def reorder_columns_with_extras(df, extra_columns):
+    """Put schema fields first, then unmatched source fields, then everything else."""
+    ordered_columns = [col for col in FIELD_ORDER if col in df.columns]
+    ordered_columns.extend(
+        col for col in extra_columns if col in df.columns and col not in ordered_columns
+    )
+    ordered_columns.extend(col for col in df.columns if col not in ordered_columns)
+    return df.reindex(columns=ordered_columns)
+
+
+def select_primary_output_columns(df, distribution_variables, preserve_source_metadata):
+    """Keep the columns that belong in the primary CSV, with schema fields first."""
+    excluded_fields = (
+        {"dct_references_s"}
+        if preserve_source_metadata
+        else PRIMARY_OUTPUT_EXCLUDED_FIELDS
+    )
+    columns = [
+        col
+        for col in PRIMARY_FIELD_ORDER
+        if col in df.columns and col not in excluded_fields
+    ]
+    columns.extend(
+        col
+        for col in df.columns
+        if col not in PRIMARY_FIELD_ORDER
+        and col not in excluded_fields
+        and col not in distribution_variables
+        and col not in columns
+    )
+    return df.reindex(columns=columns)
 
 
 def build_github_session(config):
@@ -909,30 +881,9 @@ def write_commit_delta_outputs(primary_df, distributions_df, harvester):
         f"{today}_{output_basename(harvester.config, 'deletions', harvester.source_mode, True)}",
     )
 
-    excluded_fields = (
-        {"dct_references_s"}
-        if harvester.preserve_source_metadata
-        else harvester.PRIMARY_OUTPUT_EXCLUDED_FIELDS
-    )
-    primary_columns = [
-        col
-        for col in PRIMARY_FIELD_ORDER
-        if col in primary_df.columns
-        and col not in excluded_fields
-    ]
-    primary_columns.extend(
-        col
-        for col in primary_df.columns
-        if col not in PRIMARY_FIELD_ORDER
-        and col not in excluded_fields
-        and col not in harvester.distribution_variables
-        and col not in primary_columns
-    )
-    primary_df.reindex(columns=primary_columns).to_csv(
-        primary_filename,
-        index=False,
-        encoding="utf-8",
-    )
+    select_primary_output_columns(
+        primary_df, harvester.distribution_variables, harvester.preserve_source_metadata
+    ).to_csv(primary_filename, index=False, encoding="utf-8")
 
     if distributions_df.empty:
         distributions_df = pd.DataFrame(

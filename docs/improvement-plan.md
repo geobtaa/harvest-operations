@@ -66,11 +66,12 @@ Nothing runs them automatically today.
 
 ### 4. Align the harvesters
 
-**Status:** In progress. The shared code and HDX are done.
+**Status:** In progress. The shared code, HDX, and OGM Aardvark are
+done.
 
 - Move the copied ArcGIS, CKAN, and Socrata code into `utils/`. *The upload,
   report, and lookup code moved in step 1.*
-- Bring four more older harvesters in line with the rules in `AGENTS.md`.
+- Bring three more older harvesters in line with the rules in `AGENTS.md`.
 - Run every harvester through one shared path instead of separate copies in
   `main.py`.
 

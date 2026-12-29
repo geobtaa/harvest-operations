@@ -18,7 +18,7 @@ functions belong in `utils/` or at the end of the file.
 | PASDA | Partly | Most template steps are empty; the work happens in `write_outputs` |
 | Standalone websites | Partly | A link checker, not a harvester; document it as an exception |
 | HDX | Yes | Done on 2026-12-28 |
-| OGM Aardvark | No | Move 12 extra methods; remove its copy of the theme loader |
+| OGM Aardvark | Yes | Done on 2026-12-28 |
 | Hyrax | No | Move 20 extra methods; add a page if still used |
 | Chicago Luna | No | Move 23 extra methods; its page still calls it a "skeleton" |
 | OAI | No | Move 59 extra methods; do this one last |
@@ -55,12 +55,16 @@ largest: HDX, OGM Aardvark, Hyrax, Chicago Luna, OAI. Compare the output
 files before and after each move; they should match.
 
 **Status:** HDX was done on 2026-12-28. A run on the real HDX download (14,568 records)
-gave identical files before and after. OGM Aardvark is next.
+gave identical files before and after.
+
+OGM Aardvark was done on 2026-12-28. Runs on the Texas, Wisconsin-Milwaukee, Cornell,
+and Princeton repositories gave identical results before and after, in every mode.
+Hyrax is next.
 
 ### 4. Keep them aligned
 
 **Status:** Added on 2026-12-28 as `tests/test_harvester_template.py`. It fails if a
-harvester class has a method outside the template. The four harvesters not yet aligned
+harvester class has a method outside the template. The three harvesters not yet aligned
 are listed in the test; remove each one as it is finished.
 
 ## Deprecated harvesters
