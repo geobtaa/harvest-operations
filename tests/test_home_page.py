@@ -99,7 +99,7 @@ def test_home_page_has_each_section_and_task() -> None:
     for task in tasks:
         assert load_job_config(f"harvest-task-{task}")["type"] in HARVESTER_REGISTRY
     for source in ("arcgis", "ckan", "socrata"):
-        assert f"/static/{source}-curation-pipeline.html" in html
+        assert f"/curation/{source}" in html
 
 
 def test_harvester_list_page_shows_every_harvester() -> None:

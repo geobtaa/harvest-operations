@@ -33,8 +33,8 @@ The repository includes:
 | `harvesters/` | Source-specific harvester implementations such as ArcGIS, CKAN, Socrata, PASDA, HDX, OAI-QDC, and others. |
 | `harvesters/base.py` | Shared base class for the common harvest pipeline. |
 | `routers/` | FastAPI routers, including job execution endpoints such as `/jobs/{job_id}/stream` and `/jobs/{job_id}/run`. |
-| `static/` | The curation and OAI-PMH pages, plus shared styles and scripts. |
-| `templates/` | The home page, the one template used for every harvester page, and the options some of them offer. |
+| `static/` | The OAI-PMH page, plus shared styles and scripts. |
+| `templates/` | The home page, the curation page, the one template used for every harvester page, and the options some of them offer. |
 | `config/` | YAML job definitions. These connect a job id to a harvester type plus the input and output file paths it should use. A `page:` section holds the text for the harvester's page. |
 | `schemas/` | Metadata schema files, schema maps, controlled value files, and other schema-support assets. |
 | `utils/` | Reusable helpers for field derivation, cleaning, validation, file IO, spatial matching, and output writing. |
@@ -74,11 +74,11 @@ shared layout is in `templates/harvester.html`. For a new page, also add the
 harvester to `HARVESTERS` in `dashboard/harvester_list.py`, which fills the home page's list. If the harvester has options, list them in `HARVEST_OPTIONS` in
 `routers/jobs.py` and add a form in `templates/options/`.
 
-The staged ArcGIS dataset curation workflow has its own **ArcGIS Curation
-Pipeline** page. It reads YAML jobs from `curation/jobs/`, exposes each pipeline
-stage independently, preserves the manual metadata-review checkpoint, and can
-run all post-review tasks together. New YAML jobs can be created from the
-canonical template and edited directly on that page.
+The **Data Curation** page, such as `/curation/arcgis`, runs the staged ArcGIS, CKAN, and
+Socrata curation workflows. It reads YAML jobs from `curation/jobs/`, runs each stage
+separately, and keeps the manual metadata review as a required step. New YAML jobs can be
+created from each source's template and edited on that page. The settings that differ
+between sources are in `SOURCES` in `routers/curation.py`.
 
 The **OAI-PMH Harvester** page follows the same source-job model for university
 repositories. It discovers every `type: oai_qdc` YAML in `config/`, creates new

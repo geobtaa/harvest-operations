@@ -84,7 +84,9 @@ def catalog_fixture() -> dict:
     }
 
 
-def write_config(tmp_path: Path, *, records: list[dict] | None = None) -> Path:
+def write_config(
+    tmp_path: Path, *, records: list[dict] | None = None, file_naming: dict | None = None
+) -> Path:
     config = {
         "version": 1,
         "job": {"id": "test-job", "work_directory": str(tmp_path / "work")},
@@ -124,6 +126,8 @@ def write_config(tmp_path: Path, *, records: list[dict] | None = None) -> Path:
             }
         ],
     }
+    if file_naming is not None:
+        config["file_naming"] = file_naming
     path = tmp_path / "job.yaml"
     path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     return path
@@ -295,6 +299,77 @@ def test_copyable_job_template_is_valid_yaml() -> None:
         "Trees",
         "Zoning",
     ]
+
+
+FILE_NAMING = {"city_abbreviation": "stp", "download_year": "2026"}
+
+
+def test_every_job_template_enters_the_prefix_and_year_once() -> None:
+    templates = sorted((CURATION_ROOT / "jobs").rglob("*_template.yaml"))
+    assert len(templates) == 3
+    for path in templates:
+        template = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert set(template["file_naming"]) == {"city_abbreviation", "download_year"}
+        for record in template["records"]:
+            assert "filename_theme" in record and "filename" not in record
+
+
+def test_file_naming_builds_every_filename(tmp_path: Path) -> None:
+    records = [
+        {"id": SOURCE_ID, "filename_theme": "zoning"},
+        # A name that does not fit the pattern can still be given in full.
+        {"id": DIRECT_SOURCE_ID, "filename": "stp_trees_2025"},
+    ]
+    job = load_job_config(
+        write_config(tmp_path, records=records, file_naming=FILE_NAMING)
+    )
+
+    assert [record.filename for record in job.records] == [
+        "stp_zoning_2026.gpkg",
+        "stp_trees_2025.gpkg",
+    ]
+
+
+def test_metadata_stage_records_file_naming(tmp_path: Path) -> None:
+    records = [{"id": SOURCE_ID, "filename_theme": "zoning"}]
+    job = load_job_config(
+        write_config(tmp_path, records=records, file_naming=FILE_NAMING)
+    )
+    run_metadata_stage(job, catalog=catalog_fixture())
+
+    manifest = json.loads(job.manifest_path.read_text(encoding="utf-8"))
+    assert manifest["file_naming"] == FILE_NAMING
+    assert manifest["records"][0]["filename_theme"] == "zoning"
+    assert manifest["records"][0]["filename"] == "stp_zoning_2026.gpkg"
+
+
+@pytest.mark.parametrize(
+    ("record", "file_naming", "message"),
+    [
+        ({"filename_theme": "zoning"}, None, "needs a file_naming section"),
+        ({"filename_theme": "a", "filename": "b"}, FILE_NAMING, "not both"),
+        ({}, FILE_NAMING, r"records\[1\].filename_theme"),
+        ({"filename_theme": "a/b"}, FILE_NAMING, "must contain only letters"),
+        (
+            {"filename_theme": "a"},
+            {**FILE_NAMING, "download_year": "2025"},
+            "must match the year",
+        ),
+        (
+            {"filename_theme": "a"},
+            {**FILE_NAMING, "city_abbreviation": "<city-abbreviation>"},
+            "city_abbreviation must contain only",
+        ),
+    ],
+)
+def test_config_explains_file_naming_mistakes(
+    tmp_path: Path, record, file_naming, message
+) -> None:
+    path = write_config(
+        tmp_path, records=[{"id": SOURCE_ID, **record}], file_naming=file_naming
+    )
+    with pytest.raises(CurationConfigError, match=message):
+        load_job_config(path)
 
 
 def test_config_rejects_duplicate_output_filenames(tmp_path: Path) -> None:

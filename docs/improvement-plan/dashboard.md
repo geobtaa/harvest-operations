@@ -3,8 +3,9 @@
 Part of the [improvement plan](../improvement-plan.md).
 
 **Status:** The harvester pages were finished on 2026-12-28 (steps 1, 2, and 4 below, and
-the PGC and Hyrax pages), and so was the home page. Next are the curation and OAI-PMH
-pages, then a page for the single-portal ArcGIS review.
+the PGC and Hyrax pages), and so was the home page. The
+curation pages were combined on 2026-12-29. Next are the OAI-PMH page and a page for the
+single-portal ArcGIS review.
 
 ## What was there before
 
@@ -51,7 +52,8 @@ Every harvester page would have the same parts in the same order:
    file. A new harvester then gets a page without new HTML. *Done. The text is in the
    `page:` section of each settings file, and old page addresses still work.*
 3. **Combine the three curation pages** into one, with the source as a setting.
-   Combine their three route files the same way.
+   Combine their three route files the same way. *Done. The job templates now all
+   enter the filename prefix and download year once.*
 4. **Run jobs in the background** so other pages keep working, and allow only one
    run of the same harvester at a time. *Done.*
 5. **Add pages for terminal-only tasks:** PGC, Hyrax, and single-portal ArcGIS

@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -119,6 +119,17 @@ class CurationConfigError(ValueError):
 
 
 @dataclass(frozen=True)
+class FileNaming:
+    """The prefix and download year shared by every output filename in a job."""
+
+    city_abbreviation: str
+    download_year: str
+
+    def filename_stem(self, theme: str) -> str:
+        return f"{self.city_abbreviation}_{theme}_{self.download_year}"
+
+
+@dataclass(frozen=True)
 class RecordSpec:
     """One selected ArcGIS item/sublayer and its curated output filename."""
 
@@ -132,6 +143,7 @@ class RecordSpec:
     item_id: str = ""
     layer: str = ""
     metadata_overrides: dict[str, Any] | None = None
+    filename_theme: str = ""
 
     @property
     def filename(self) -> str:
@@ -164,6 +176,7 @@ class JobConfig:
     )
     required_review_fields: tuple[str, ...] = DEFAULT_REQUIRED_REVIEW_FIELDS
     pmtiles_config: Path | None = None
+    file_naming: FileNaming | None = None
 
     @property
     def metadata_path(self) -> Path:
@@ -242,6 +255,76 @@ def _resolve_path(value: str, config_path: Path) -> Path:
     )
 
 
+def load_export_date(metadata_raw: dict[str, Any]) -> date:
+    try:
+        return date.fromisoformat(
+            _required_text(metadata_raw, "export_date", "metadata")
+        )
+    except CurationConfigError:
+        raise
+    except ValueError as exc:
+        raise CurationConfigError("metadata.export_date must use YYYY-MM-DD") from exc
+
+
+def load_file_naming(value: Any, export_date: date) -> FileNaming:
+    """Validate the file_naming section that all three pipelines share."""
+    naming_raw = _mapping(value, "file_naming")
+    city_abbreviation = _required_text(naming_raw, "city_abbreviation", "file_naming")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", city_abbreviation):
+        raise CurationConfigError(
+            "file_naming.city_abbreviation must contain only letters, numbers, or hyphens"
+        )
+    download_year = _required_string(naming_raw, "download_year", "file_naming")
+    if not re.fullmatch(r"(?:19|20)\d{2}", download_year):
+        raise CurationConfigError(
+            "file_naming.download_year must be a quoted four-digit year"
+        )
+    if download_year != str(export_date.year):
+        raise CurationConfigError(
+            "file_naming.download_year must match the year in metadata.export_date"
+        )
+    return FileNaming(city_abbreviation, download_year)
+
+
+def load_filename_theme(record_raw: dict[str, Any], label: str) -> str:
+    theme = _required_text(record_raw, "filename_theme", label)
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", theme):
+        raise CurationConfigError(
+            f"{label}.filename_theme must contain only letters, numbers, "
+            "underscores, or hyphens"
+        )
+    return theme
+
+
+def load_record_filename(
+    record_raw: dict[str, Any], label: str, file_naming: FileNaming | None
+) -> tuple[str, str]:
+    """Return an ArcGIS record's theme and filename stem.
+
+    Older jobs, and names that do not fit the pattern, give a full filename instead
+    of a filename_theme.
+    """
+    has_theme = "filename_theme" in record_raw
+    if has_theme and "filename" in record_raw:
+        raise CurationConfigError(f"{label} must use filename_theme or filename, not both")
+    if has_theme:
+        if file_naming is None:
+            raise CurationConfigError(
+                f"{label}.filename_theme needs a file_naming section in the job"
+            )
+        theme = load_filename_theme(record_raw, label)
+        return theme, file_naming.filename_stem(theme)
+    if file_naming is not None and "filename" not in record_raw:
+        raise CurationConfigError(f"Missing required value: {label}.filename_theme")
+
+    filename = _required_text(record_raw, "filename", label)
+    filename_path = Path(filename)
+    if filename_path.name != filename or filename in {".", ".."}:
+        raise CurationConfigError(f"{label}.filename must be a filename, not a path")
+    stem = filename_path.stem if filename_path.suffix.lower() == ".gpkg" else filename
+    return "", stem
+
+
 def normalize_arcgis_layer_url(value: str, label: str) -> str:
     """Validate and normalize a public ArcGIS vector layer URL."""
     parsed = urlsplit(value.strip())
@@ -291,6 +374,11 @@ def load_job_config(config_path: Path | str) -> JobConfig:
     review_raw = _mapping(raw.get("manual_review", {}), "manual_review")
     derivatives_raw = _mapping(raw.get("derivatives", {}), "derivatives")
 
+    export_date = load_export_date(metadata_raw)
+    file_naming = (
+        load_file_naming(raw["file_naming"], export_date) if "file_naming" in raw else None
+    )
+
     records_raw = raw.get("records")
     if not isinstance(records_raw, list) or not records_raw:
         raise CurationConfigError("records must be a non-empty list")
@@ -301,14 +389,8 @@ def load_job_config(config_path: Path | str) -> JobConfig:
     for index, record_value in enumerate(records_raw, start=1):
         record_raw = _mapping(record_value, f"records[{index}]")
         source_id = _required_text(record_raw, "id", f"records[{index}]")
-        filename = _required_text(record_raw, "filename", f"records[{index}]")
-        filename_path = Path(filename)
-        if filename_path.name != filename or filename in {".", ".."}:
-            raise CurationConfigError(
-                f"records[{index}].filename must be a filename, not a path"
-            )
-        filename_stem = (
-            filename_path.stem if filename_path.suffix.lower() == ".gpkg" else filename
+        filename_theme, filename_stem = load_record_filename(
+            record_raw, f"records[{index}]", file_naming
         )
         basic_theme = str(record_raw.get("basic_theme", "")).strip()
         temporal_year = str(record_raw.get("temporal_year", "")).strip()
@@ -440,6 +522,7 @@ def load_job_config(config_path: Path | str) -> JobConfig:
                 item_id=item_id,
                 layer=layer,
                 metadata_overrides=dict(metadata_overrides),
+                filename_theme=filename_theme,
             )
         )
 
@@ -481,12 +564,6 @@ def load_job_config(config_path: Path | str) -> JobConfig:
     if pmtiles_config is not None and not pmtiles_config.is_file():
         raise CurationConfigError(f"PMTiles config does not exist: {pmtiles_config}")
 
-    export_date_text = _required_text(metadata_raw, "export_date", "metadata")
-    try:
-        export_date = date.fromisoformat(export_date_text)
-    except ValueError as exc:
-        raise CurationConfigError("metadata.export_date must use YYYY-MM-DD") from exc
-
     job_id = _required_text(job_raw, "id", "job")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", job_id):
         raise CurationConfigError(
@@ -515,6 +592,7 @@ def load_job_config(config_path: Path | str) -> JobConfig:
         allowed_resource_types=allowed_resource_types,
         required_review_fields=tuple(value.strip() for value in required_fields_value),
         pmtiles_config=pmtiles_config,
+        file_naming=file_naming,
     )
 
 
@@ -1170,6 +1248,7 @@ def build_manifest(
         "config_path": str(job.config_path),
         "work_directory": str(job.work_dir),
         "metadata_path": str(job.metadata_path),
+        **({"file_naming": asdict(job.file_naming)} if job.file_naming else {}),
         "config_sha256": file_sha256(job.config_path),
         "created_at": utc_now(),
         "updated_at": utc_now(),
@@ -1183,6 +1262,11 @@ def build_manifest(
                 "source_id": record.source_id,
                 "curated_id": curated_ids[record.source_id],
                 "filename": record.filename,
+                **(
+                    {"filename_theme": record.filename_theme}
+                    if record.filename_theme
+                    else {}
+                ),
                 "landing_page": str(resource.get("landingPage", "")).strip(),
                 "service_url": (
                     ""

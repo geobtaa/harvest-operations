@@ -24,8 +24,9 @@ metadata:
   member_of: b1g_urbanBaseLayers
   export_date: "YYYY-MM-DD"
 
-# Every output filename is assembled as:
+# Enter the filename prefix and download year once. Every output filename becomes:
 # <city_abbreviation>_<record filename_theme>_<download_year>.gpkg
+# The year must match the year in metadata.export_date.
 file_naming:
   city_abbreviation: "<city-abbreviation>"
   download_year: "YYYY"
