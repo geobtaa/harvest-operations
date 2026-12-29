@@ -1,4 +1,12 @@
-"""Extract GeoPackage attribute table fields into per-file CSVs."""
+"""Start a data dictionary for each GeoPackage in a folder.
+
+Lists the field names and types, and leaves the definitions blank to fill in.
+
+Needs:   a folder of GeoPackages. Change INPUT_DIR and OUTPUT_DIR at the top of the
+         script.
+Creates: one <name>_fields.csv per GeoPackage
+Run:     uv run python curation/scripts/extract_gpkg_fields.py
+"""
 
 from __future__ import annotations
 

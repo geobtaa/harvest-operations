@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Resumably download the complete PGC GeoTIFF ZIP inventory."""
+"""Download every GeoTIFF ZIP in the Polar Geospatial Center (PGC) inventory.
+
+It can be stopped and started again; finished files are skipped. Add --detach to keep
+it running in the background on a Mac.
+
+Needs:   the download inventory CSV. The defaults expect the LaCie external drive.
+Creates: source-zips, manifests, and logs folders under the output folder
+Run:     uv run python scripts/pgc_geotiff_download.py --inventory inventory.csv --output-root /Volumes/LaCie/PGC
+"""
 
 from __future__ import annotations
 

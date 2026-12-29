@@ -9,9 +9,10 @@ import pytest
 from harvesters.arcgis import (
     ArcGISHarvester,
     arcgis_clean_creator_values,
-    build_arcgis_uploads_from_registry,
-    write_arcgis_harvest_report,
+    arcgis_map_resource_fields,
 )
+from utils.harvest_reports import write_harvest_report
+from utils.registry_uploads import build_uploads_from_registry
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -344,7 +345,7 @@ def test_arcgis_registry_uploads_preserve_accessioned_dates_and_prune_state(tmp_
         ]
     ).to_csv(current_distributions_path, index=False)
 
-    summary = build_arcgis_uploads_from_registry(
+    summary = build_uploads_from_registry(
         {
             "primary_csv": str(current_primary_path),
             "distributions_csv": str(current_distributions_path),
@@ -355,6 +356,9 @@ def test_arcgis_registry_uploads_preserve_accessioned_dates_and_prune_state(tmp_
             "primary_registry_csv": str(primary_registry_path),
             "distributions_registry_csv": str(distributions_registry_path),
         },
+        source_label="ArcGIS",
+        default_source="arcgis",
+        retired_resource_class="Web services",
     )
 
     assert summary["status"] == "created"
@@ -439,7 +443,7 @@ def test_arcgis_harvester_uses_registry_for_harvest_report_counts(tmp_path, monk
     ).to_csv(current_primary, index=False)
 
     monkeypatch.chdir(tmp_path)
-    report_path = write_arcgis_harvest_report(
+    report_path = write_harvest_report(
         [
             {
                 "Code": "05c-01",
@@ -461,6 +465,7 @@ def test_arcgis_harvester_uses_registry_for_harvest_report_counts(tmp_path, monk
         str(current_primary),
         str(primary_registry),
         "outputs/arcgis_report.csv",
+        source_label="ArcGIS",
     )
 
     report_df = pd.read_csv(report_path, dtype=str).fillna("")
@@ -710,3 +715,8 @@ def test_arcgis_harvester_rejects_duplicate_endpoints_for_different_codes(tmp_pa
             list(harvester.fetch())
 
     mock_get.assert_not_called()
+
+
+def test_arcgis_keywords_keep_spaces() -> None:
+    fields = arcgis_map_resource_fields(pd.Series([{"keyword": ["gis", "inland waters"]}]))
+    assert fields.loc[0, "Keyword"] == "gis|inland waters"

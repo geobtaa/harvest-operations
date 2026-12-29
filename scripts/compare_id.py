@@ -1,4 +1,14 @@
 #!/usr/bin/env python3
+"""Find the records that changed between two versions of the same CSV.
+
+Matches rows by ID and keeps each row of the edited CSV that is new or has any
+different value. Both files must have the same columns in the same order.
+
+Needs:   an edited CSV and the original CSV, each with unique IDs
+Creates: a CSV of the changed rows (default codework/different_rows.csv)
+Run:     uv run python scripts/compare_id.py edited.csv original.csv -o changed.csv
+"""
+
 import argparse
 import csv
 import sys

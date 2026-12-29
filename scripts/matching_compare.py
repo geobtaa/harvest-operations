@@ -1,3 +1,14 @@
+"""Put two CSVs side by side, matching their rows on a column you choose.
+
+Keeps every row from both files, places each old column beside the new one, and adds
+a Match Status column. Spaces are ignored when matching. The default file names are
+from the April 2026 Iowa Library comparison.
+
+Needs:   a new CSV and an old CSV that share a column with unique values
+Creates: one combined CSV (default outputs/iowa-records-comparison.csv)
+Run:     uv run python scripts/matching_compare.py --new-csv new.csv --old-csv old.csv --match-column ID --output-csv outputs/comparison.csv
+"""
+
 from __future__ import annotations
 
 import argparse

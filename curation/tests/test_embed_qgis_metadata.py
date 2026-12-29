@@ -22,14 +22,72 @@ from curation.embed_qgis_metadata import (  # noqa: E402
 )
 
 
+# The third file has no row in test-metadata.csv.
+SAMPLE_GEOPACKAGES = (
+    "edge_locales_2024",
+    "edge_school_district_office_locations_2016",
+    "edge_school_district_composites_tl_16_2015",
+)
+NAD83_WKT = (
+    'GEOGCS["NAD83",DATUM["North_American_Datum_1983",'
+    'SPHEROID["GRS 1980",6378137,298.257222101,AUTHORITY["EPSG","7019"]],'
+    'AUTHORITY["EPSG","6269"]],PRIMEM["Greenwich",0],'
+    'UNIT["degree",0.0174532925199433],AUTHORITY["EPSG","4269"]]'
+)
+
+
+def create_sample_geopackage(path: Path) -> None:
+    """Write only the GeoPackage tables that the metadata script reads."""
+    with sqlite3.connect(path) as conn:
+        conn.executescript(
+            f"""
+            CREATE TABLE gpkg_spatial_ref_sys (
+                srs_name TEXT NOT NULL,
+                srs_id INTEGER PRIMARY KEY,
+                organization TEXT NOT NULL,
+                organization_coordsys_id INTEGER NOT NULL,
+                definition TEXT NOT NULL,
+                description TEXT
+            );
+            CREATE TABLE gpkg_contents (
+                table_name TEXT PRIMARY KEY,
+                data_type TEXT NOT NULL,
+                identifier TEXT UNIQUE,
+                min_x DOUBLE,
+                min_y DOUBLE,
+                max_x DOUBLE,
+                max_y DOUBLE,
+                srs_id INTEGER
+            );
+            CREATE TABLE "{path.stem}" (fid INTEGER PRIMARY KEY, geom BLOB);
+            """
+        )
+        conn.execute(
+            "INSERT INTO gpkg_spatial_ref_sys VALUES ('NAD83', 4269, 'EPSG', 4269, ?, NULL)",
+            (NAD83_WKT,),
+        )
+        conn.execute(
+            "INSERT INTO gpkg_contents VALUES (?, 'features', ?, ?, ?, ?, ?, 4269)",
+            (
+                path.stem,
+                path.stem,
+                -179.16855109086,
+                -14.548699019644,
+                179.748724227741,
+                71.389610165177,
+            ),
+        )
+    conn.close()
+
+
 class EmbedQgisMetadataTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tempdir = tempfile.TemporaryDirectory()
         self.workdir = Path(self.tempdir.name)
         fixture_dir = REPO_ROOT / "test-records"
 
-        for path in fixture_dir.glob("*.gpkg"):
-            shutil.copy2(path, self.workdir / path.name)
+        for name in SAMPLE_GEOPACKAGES:
+            create_sample_geopackage(self.workdir / f"{name}.gpkg")
 
         self.csv_path = self.workdir / "test-metadata.csv"
         self.template_path = get_default_template_path()
@@ -128,8 +186,10 @@ class EmbedQgisMetadataTests(unittest.TestCase):
         self.assertEqual("b1g_0RXeJihvKepA", root.findtext("./identifier"))
         self.assertEqual(
             "https://resources.data.gov/open-licenses/",
-            root.findtext("./license"),
+            root.findtext("./rights"),
         )
+        # The sample row has Rights but no License.
+        self.assertEqual("", root.findtext("./license"))
         self.assertEqual("2024", root.findtext("./extent/temporal/period/start"))
         self.assertEqual("2024", root.findtext("./extent/temporal/period/end"))
         self.assertEqual("EPSG:4269", root.findtext("./crs/spatialrefsys/authid"))

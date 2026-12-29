@@ -1,22 +1,15 @@
 # -*- coding: utf-8 -*-
-"""
-Created on Mon Jan 10 10:31:46 2022
-script name:shapefileInventory.py
-input: <directory path>
-output: two text file reports "fileList_[directory_name].txt" and "report_[directory_name].txt"
+"""Report on the shapefiles in one folder.
 
-description: This script creates an inventory of files and field names for
-shapefiles in a folder.
-It also:
--checks file extensions to ensure that all required and recommended files
-    are present
--determines whether the shapefiles have the same spatial reference
--flags shapefiles that are corrupt or cannot be opened
+Lists the files and field names, and flags missing files, mixed projections, and
+shapefiles that cannot be opened. It does not look in subfolders.
 
-last modified: January 2022
+Needs:   GDAL's Python tools, and a folder of shapefiles
+Creates: fileList_<folder>.txt and report_<folder>.txt in that same folder
+Run:     uv run --with "gdal==$(gdal-config --version)" python curation/scripts/shapefileInventory.py /full/path/to/folder
 
-@author: Melinda Kernik
-inspiration from a script shared by Kim Durante for a 2017 FOSS4G geospatial metadata workshop
+Written by Melinda Kernik in January 2022, with inspiration from a script shared by
+Kim Durante for a 2017 FOSS4G geospatial metadata workshop.
 """
 
 ##import necessary modules and return a message if any are not available
@@ -134,7 +127,7 @@ def fieldsInfo (dataSource):
                 field_defn = lyr_defn.GetFieldDefn(i)
                 fields.append((field_defn.GetName(), field_defn.GetFieldTypeName(field_defn.GetType())))
         fieldDetails = [str(ogr.GeometryTypeToName(lyr.GetGeomType())), str(lyr.GetFeatureCount()), str(len(fields)), fields]
-    except:
+    except Exception:
         pass
     return fieldDetails
 
@@ -164,7 +157,7 @@ def srsDetails(dataSource):
                 srsInfo = srsInfo + srs.GetAttrValue('geogcs')
             if srs.GetAttrValue("AUTHORITY"):
                 srsInfo = srsInfo + " -- " + srs.GetAttrValue("AUTHORITY",0) + ": " + srs.GetAttrValue("AUTHORITY",1)
-    except:
+    except Exception:
         pass
     return srsInfo
 

@@ -3,7 +3,6 @@ from pathlib import Path
 import pandas as pd
 
 from harvesters.standalone_websites import StandaloneWebsiteLinkChecker
-from routers.jobs import HARVESTER_REGISTRY
 
 
 class FakeResponse:
@@ -172,14 +171,3 @@ def test_standalone_website_link_checker_checks_public_urls_and_skips_restricted
         }
     ]
     assert not output_path.exists()
-
-
-def test_standalone_website_link_checker_is_registered_as_a_job_type() -> None:
-    assert HARVESTER_REGISTRY["standalone_websites"] is StandaloneWebsiteLinkChecker
-
-
-def test_standalone_website_static_page_runs_the_job() -> None:
-    html = Path("static/standalone-websites.html").read_text(encoding="utf-8")
-
-    assert "Restricted records are recorded as skipped" in html
-    assert 'new EventSource("/run-standalone-websites-stream")' in html

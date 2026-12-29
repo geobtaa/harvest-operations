@@ -5,22 +5,21 @@ import os
 from pathlib import Path
 from unittest.mock import Mock
 
-import pytest
 
-from main import app, create_arcgis_test_input_csv
+from main import create_arcgis_test_input_csv
 
 
-@pytest.mark.parametrize("stream", [False, True])
-def test_arcgis_test_mode_skips_uploads_and_registry_writes(monkeypatch, tmp_path, stream):
+def test_arcgis_test_mode_skips_uploads_and_registry_writes(monkeypatch, tmp_path):
     import harvesters.arcgis
     import main
+    import utils.registry_uploads
 
     source = tmp_path / "sample.csv"
     source.touch()
     monkeypatch.setattr(main, "create_arcgis_test_input_csv", lambda _: (str(source), 3))
     original = harvesters.arcgis.ArcGISHarvester
     registry_write = Mock(side_effect=AssertionError("Test mode reached the shared registries"))
-    monkeypatch.setattr(harvesters.arcgis, "write_arcgis_registry", registry_write)
+    monkeypatch.setattr(utils.registry_uploads, "write_registry", registry_write)
 
     def make_harvester(config):
         harvester = Mock()
@@ -30,15 +29,17 @@ def test_arcgis_test_mode_skips_uploads_and_registry_writes(monkeypatch, tmp_pat
         }
         harvester.build_uploads.side_effect = original(config).build_uploads
         assert config["build_uploads"] is False
+        # Test files must not share a name with the day's real outputs or report.
+        assert config["output_primary_csv"] == "outputs/test_arcgis_primary.csv"
+        assert config["output_distributions_csv"] == "outputs/test_arcgis_distributions.csv"
+        assert config["output_report_csv"] == "outputs/test_arcgis_report.csv"
         return harvester
 
     monkeypatch.setattr(harvesters.arcgis, "ArcGISHarvester", make_harvester)
 
     async def run():
-        if stream:
-            response = await main.run_arcgis_stream(test_run=True)
-            return "".join([chunk async for chunk in response.body_iterator])
-        return (await main.run_arcgis_harvester(test_run=True)).body.decode()
+        response = await main.run_arcgis_stream(test_run=True)
+        return "".join([chunk async for chunk in response.body_iterator])
 
     assert "Test run" in asyncio.run(run())
     registry_write.assert_not_called()
@@ -84,26 +85,6 @@ def test_create_arcgis_test_input_csv_writes_three_sampled_rows(tmp_path: Path) 
     finally:
         if os.path.exists(temp_path):
             os.unlink(temp_path)
-
-
-def test_app_registers_hdx_download_stream_route() -> None:
-    assert any(route.path == "/run-hdx-download-stream" for route in app.routes)
-
-
-def test_app_registers_ckan_stream_route() -> None:
-    assert any(route.path == "/run-ckan-stream" for route in app.routes)
-
-
-def test_app_registers_socrata_stream_route() -> None:
-    assert any(route.path == "/run-socrata-stream" for route in app.routes)
-
-
-def test_app_registers_pasda_portal_stream_route() -> None:
-    assert any(route.path == "/run-pasda-portal-stream" for route in app.routes)
-
-
-def test_app_registers_umedia_stream_route() -> None:
-    assert any(route.path == "/run-umedia-stream" for route in app.routes)
 
 
 def test_umedia_stream_passes_date_added_cutoff_and_reports_outputs(monkeypatch) -> None:

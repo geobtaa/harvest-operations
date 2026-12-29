@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Export each FileGDB feature class to its own GeoPackage.
+"""Export each feature class in a File Geodatabase to its own GeoPackage.
 
-Examples:
-  python scripts/export_gdb_feature_classes_to_gpkg.py /path/to/data.gdb --out-dir out/gpkg
-  python scripts/export_gdb_feature_classes_to_gpkg.py /path/to/data.gdb --overwrite
+Files that already exist are skipped unless --overwrite is used.
+
+Needs:   GDAL and its Python tools, and a .gdb folder
+Creates: one .gpkg per feature class
+Run:     uv run --with "gdal==$(gdal-config --version)" python curation/scripts/export_gdb_feature_classes_to_gpkg.py my-data.gdb --out-dir my-gpkgs
 """
 
 from __future__ import annotations

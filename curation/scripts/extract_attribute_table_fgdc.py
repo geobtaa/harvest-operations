@@ -1,3 +1,10 @@
+"""Extract field definitions from FGDC metadata XML files.
+
+Needs:   an FGDC XML file, or a folder of them
+Creates: one <name>_attributes.csv per XML file
+Run:     uv run python curation/scripts/extract_attribute_table_fgdc.py my-xml --output-dir my-xml
+"""
+
 import argparse
 import csv
 from pathlib import Path

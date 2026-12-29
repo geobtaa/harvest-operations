@@ -1,3 +1,11 @@
+"""List the rows in one CSV whose ID is not in another CSV.
+
+Needs:   CSV-A.csv (the records) and CSV-B.csv (the IDs to check against), each with
+         an ID column. To use other files, change the names near the end of the script.
+Creates: CSV-C.csv, or no file when every ID is found
+Run:     uv run python scripts/nonmatching_compare.py
+"""
+
 import pandas as pd
 
 def find_unmatched_rows(csv_a_path, csv_b_path, output_csv_path):

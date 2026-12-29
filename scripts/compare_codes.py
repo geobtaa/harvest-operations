@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+"""List the codes in allPublished.csv that are missing from series.csv.
+
+Needs:   allPublished.csv and series.csv in the folder you run it from, each with a
+         Code column
+Creates: nothing; it prints the missing codes
+Run:     uv run python scripts/compare_codes.py
+"""
+
 import csv
 import sys
 from pathlib import Path

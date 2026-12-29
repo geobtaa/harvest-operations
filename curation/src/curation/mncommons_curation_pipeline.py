@@ -1066,10 +1066,6 @@ def _write_csv(
         writer.writerows(rows)
 
 
-def _joined_layer_values(inspection: dict[str, Any], key: str) -> str:
-    return "|".join(str(layer.get(key, "")) for layer in _layer_summary(inspection))
-
-
 def run_inventory_stage(
     job: JobConfig,
     *,

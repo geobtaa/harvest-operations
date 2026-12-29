@@ -8,7 +8,6 @@ from typing import Optional
 import pandas as pd
 
 
-DEFAULT_SOURCE = "isgs"
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_OUTPUTS_DIR = SCRIPT_DIR.parent / "outputs"
 
@@ -474,9 +473,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "source",
-        nargs="?",
-        default=DEFAULT_SOURCE,
-        help=f"Source prefix used in output filenames. Default: {DEFAULT_SOURCE}",
+        help="Source prefix used in output filenames, such as ogmWisc.",
     )
     parser.add_argument(
         "--outputs-dir",

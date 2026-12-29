@@ -1,0 +1,77 @@
+# ArcGIS curation job template. Setup notes and optional fields:
+# arcgis_curation_pipeline_reference.md
+version: 1
+
+job:
+  id: "portland-2026"
+  work_directory: "../work/portland-2026"
+
+provider: BTAA-GIN
+
+hub:
+  name: "PortlandMaps Open Data"
+  landing_page: "https://gis-pdx.opendata.arcgis.com"
+  dcat_api: "https://gis-pdx.opendata.arcgis.com/api/feed/dcat-us/1.1.json"
+  website_reference_id: "17c-06"    # code
+  websites_csv: ../../reference_data/websites.csv
+
+coordinate_reference_system:
+  authority: "EPSG:2992"
+  uri: "https://spatialreference.org/ref/epsg/2992/"
+
+metadata:
+  code: "b1g_41_59000" 
+  member_of: b1g_urbanBaseLayers
+  export_date: "2026-12-28"
+
+selection_criteria:
+  allowed_resource_types:
+    - Polygon data
+    - Line data
+    - Point data
+
+manual_review:
+  required_fields:
+    - filename
+    - ID
+    - Title
+    - Description
+    - Creator
+    - Publisher
+    - Provider
+    - Resource Class
+    - Rights
+    - Access Rights
+
+derivatives:
+  pmtiles_config: ../pmtiles_config.sample.json
+
+# Fill the layers the Hub provides and delete unused rows.
+records:
+  - id: "71b6c53a54ec4a43bfc7ce6e575e96ec_1272"
+    filename: "pdx_address_2026"
+    basic_theme: Address points
+
+  - id: "c59664c9f2204027ac9774eee7d330a6_48"
+    filename: "pdx_buildings_2026"
+    basic_theme: Building footprints
+
+  - id: "<boundary-item-id>_<layer-number>"
+    filename: "pdx_boundary_2026"
+    basic_theme: Municipal boundary
+
+  - id: "<parks-item-id>_<layer-number>"
+    filename: "pdx_parks_2026"
+    basic_theme: Parks
+
+  - id: "<streets-item-id>_<layer-number>"
+    filename: "pdx_streets_2026"
+    basic_theme: Streets
+    
+  - id: "c2b02440053f459db71e1109b9947e51_1415"
+    filename: "pdx_trees_2026"
+    basic_theme: Trees
+
+  - id: "<zoning-item-id>_<layer-number>"
+    filename: "pdx_zoning_2026"
+    basic_theme: Zoning

@@ -1,6 +1,13 @@
-"""Batch-generate COGs from a directory of GeoTIFFs.
+"""Create Cloud Optimized GeoTIFFs (COGs) from a folder of GeoTIFFs.
 
-This does not affect the bands or color profile. The output COG may be black.
+An older script. For new work, use create_geotiff_cogs.py, which also checks its
+results. This one does not adjust the bands or color profile, so an output COG may
+look black. create_COG_multiple.ipynb is a notebook version of the same steps.
+
+Needs:   GDAL's command-line tools, and a folder of .tif files. Change the folder names
+         in main() at the end of the script.
+Creates: one <name>_cog.tif per GeoTIFF
+Run:     uv run python curation/scripts/create_COG_multiple.py
 """
 
 import os

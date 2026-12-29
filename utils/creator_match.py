@@ -1,8 +1,8 @@
-import pandas as pd
-import re
+"""Match creators to places. Only the deprecated PASDA Portal harvester uses this."""
 
 import pandas as pd
 import re
+
 
 def creator_match(df, state: str, county_data_path: str = "reference_data/spatial_counties.csv"):
     """

@@ -1,4 +1,12 @@
-"""Create PMTiles from GeoPackages using GDAL."""
+"""Create PMTiles from a folder of GeoPackages.
+
+An older, simpler script. For new work, use build_pmtiles_from_gpkg.py.
+
+Needs:   GDAL's ogr2ogr, and a folder of GeoPackages. Change the folder names and zoom
+         levels at the top of the script.
+Creates: one .pmtiles file per GeoPackage in the pmtiles folder
+Run:     uv run python curation/scripts/create_pm_tiles_from_gpkg.py
+"""
 
 from __future__ import annotations
 

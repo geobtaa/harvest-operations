@@ -1,15 +1,11 @@
 import time
 import os
-import re
 import json
-from urllib.parse import urlparse, parse_qs
 
-import requests
 import pandas as pd
 
 from harvesters.base import BaseHarvester
 from utils.distribution_writer import generate_secondary_table
-from utils.temporal_fields import infer_temporal_coverage_from_title, create_date_range
 
 
 

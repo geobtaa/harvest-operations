@@ -1,4 +1,12 @@
-"""Generate thumbnails for vector and raster datasets."""
+"""Create small PNG thumbnails for shapefiles, GeoPackages, and GeoTIFFs.
+
+For a folder that has only COGs, use create_cog_thumbnails.py instead.
+
+Needs:   a folder of .shp, .gpkg, or .tif files. Change the folder names in main() at
+         the end of the script.
+Creates: one .png per file in the thumbnail folder
+Run:     uv run python curation/scripts/get_thumbs.py
+"""
 
 from __future__ import annotations
 

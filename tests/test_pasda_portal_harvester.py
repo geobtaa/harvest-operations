@@ -1,8 +1,7 @@
 from pathlib import Path
 
 from harvesters.base import BaseHarvester
-from harvesters.pasda_portal import PasdaPortalHarvester
-from routers.jobs import HARVESTER_REGISTRY
+from harvesters.deprecated.pasda_portal import PasdaPortalHarvester
 
 
 def _config(tmp_path: Path) -> dict:
@@ -76,7 +75,3 @@ def test_pasda_portal_parse_saved_search_html(tmp_path: Path) -> None:
     assert row["Creator"] == "Pennsylvania Department of Transportation"
     assert row["html"] == "https://www.pasda.psu.edu/uci/Metadata.aspx?dataset=roads"
     assert row["information"] == "https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=roads"
-
-
-def test_pasda_portal_registered_as_separate_job_type() -> None:
-    assert HARVESTER_REGISTRY["pasda-portal"] is PasdaPortalHarvester

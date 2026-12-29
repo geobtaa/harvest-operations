@@ -73,10 +73,6 @@ HARVEST_WORKFLOW_STATIC_PAGES = {
         "label": "HDX Harvester",
         "url": "/static/hdx.html",
     },
-    "py_isgs": {
-        "label": "ISGS Harvester",
-        "url": "/static/isgs.html",
-    },
     "py_oai_qdc": {
         "label": "OAI QDC Harvester",
         "url": "/static/oai-qdc.html",
@@ -95,7 +91,7 @@ HARVEST_WORKFLOW_STATIC_PAGES = {
     },
     "py_pasda": {
         "label": "PASDA Harvester",
-        "url": "/static/pasda.html",
+        "url": "/static/pasda-metadata.html",
     },
     "py_socrata": {
         "label": "Socrata Harvester",

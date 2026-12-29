@@ -40,3 +40,9 @@ dev = [
   "pytest",
   "ruff",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# These files add the project folder to the import path before importing from it.
+"curation/scripts/*.py" = ["E402"]
+"curation/tests/*.py" = ["E402"]
+"scripts/pgc_*.py" = ["E402"]

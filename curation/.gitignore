@@ -185,3 +185,8 @@ cython_debug/
 
 # Generated curation job state and derivatives
 /work/
+
+# Large images and archives, wherever they are saved in curation/
+*.tif
+*.tiff
+*.zip

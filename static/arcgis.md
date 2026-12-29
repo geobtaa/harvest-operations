@@ -115,10 +115,9 @@ The browser's test option selects three random rows from the normal workflow
 input. It is useful for checking requests and transformations, but it is not a
 production result.
 
-The current test path uses the normal dated output/report names and runs the
-normal registry comparison. Before a test run, preserve any same-day full
-outputs and the registry files. After the test, do not commit its report,
-upload deltas, or registry changes as though they represented a full harvest.
+A test run writes `outputs/YYYY-MM-DD_test_arcgis_primary.csv`, `_distributions.csv`,
+and `_report.csv`. It does not build upload files or change the registries, the
+day's real outputs, or `reports/arcgis/`.
 
 ## Troubleshooting
 

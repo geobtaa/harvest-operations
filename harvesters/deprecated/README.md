@@ -1,0 +1,26 @@
+# Deprecated harvesters
+
+These harvesters are kept for reference. They no longer run from the dashboard, and
+their code is not being updated.
+
+| Harvester | Retired | Why | Use instead |
+| --- | --- | --- | --- |
+| `isgs.py` (Illinois State Geological Survey) | 2026-12-28 | ISGS website changed structure | Manual curation |
+| `pasda_portal.py` (PASDA search results page) | 2026-12-28 | Replaced by the PASDA Metadata Directory harvester | `harvesters/pasda.py` |
+
+Their web pages are in `pages/`, and their settings are in `config/deprecated/`.
+
+## Known problems
+
+`isgs.py` assigns themes before the title is filled in, so words in the title are
+never checked. It also defines extra methods that `AGENTS.md` no longer allows.
+
+## Bring one back
+
+1. Move the harvester back to `harvesters/`, its settings back to `config/`, and its
+   page back to `static/`.
+2. Add it to `HARVESTER_REGISTRY` in `routers/jobs.py`.
+3. Restore its `/run-...-stream` route in `main.py`. Git commit `4397576` is the last
+   version that had both routes.
+4. Add a link to its page in `static/task-dashboard.html`. For ISGS, also restore
+   `py_isgs` in `HARVEST_WORKFLOW_STATIC_PAGES` in `dashboard/harvest_task_dashboard.py`.

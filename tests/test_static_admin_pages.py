@@ -1,14 +1,28 @@
+import re
 from pathlib import Path
+
+from dashboard.harvest_task_dashboard import FREQUENT_HARVESTERS
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_static_index_links_to_ogm_aardvark_page() -> None:
-    index_html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+DASHBOARD_HTML = (ROOT / "static" / "task-dashboard.html").read_text(encoding="utf-8")
+# The dashboard page loads this list from the server.
+FREQUENT_PAGES = {harvester["static_page"]["url"] for harvester in FREQUENT_HARVESTERS}
 
-    assert '/static/ogm-aardvark.html' in index_html
-    assert "OpenGeoMetadata Aardvark Harvester" in index_html
+
+def test_dashboard_links_open_existing_pages() -> None:
+    linked_pages = set(re.findall(r'href="/(static/[^"#?]+)', DASHBOARD_HTML))
+    linked_pages |= {url.lstrip("/") for url in FREQUENT_PAGES}
+
+    assert linked_pages
+    assert [page for page in sorted(linked_pages) if not (ROOT / page).is_file()] == []
+
+
+def test_dashboard_links_to_ogm_aardvark_page() -> None:
+    assert "/static/ogm-aardvark.html" in DASHBOARD_HTML
+    assert "OpenGeoMetadata Aardvark Harvester" in DASHBOARD_HTML
 
 
 def test_static_ogm_aardvark_page_runs_expected_job() -> None:
@@ -65,10 +79,9 @@ def test_static_umedia_page_accepts_an_inclusive_date_added_cutoff() -> None:
 
 
 def test_static_ckan_page_runs_stream_endpoint_from_browser() -> None:
-    index_html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     page_html = (ROOT / "static" / "ckan.html").read_text(encoding="utf-8")
 
-    assert "/static/ckan.html" in index_html
+    assert "/static/ckan.html" in FREQUENT_PAGES
     assert "CKAN Harvester" in page_html
     assert "/run-ckan-stream" in page_html
 
@@ -100,27 +113,13 @@ def test_static_arcgis_page_links_to_rendered_guide_and_reports() -> None:
     assert "dashboard history entry" in guide_markdown
 
 
-def test_static_pasda_page_runs_portal_stream_endpoint_from_browser() -> None:
-    index_html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    page_html = (ROOT / "static" / "pasda.html").read_text(encoding="utf-8")
-
-    assert "/static/pasda.html" in index_html
-    assert "PASDA Portal Harvester" in index_html
-    assert "PASDA Portal Harvester" in page_html
-    assert "/run-pasda-portal-stream" in page_html
-    assert "/run-pasda-stream" not in page_html
-
-
 def test_static_pasda_metadata_page_runs_metadata_directory_stream_endpoint() -> None:
-    index_html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     page_html = (ROOT / "static" / "pasda-metadata.html").read_text(encoding="utf-8")
 
-    assert "/static/pasda-metadata.html" in index_html
-    assert "PASDA Metadata Directory Harvester" in index_html
+    assert "/static/pasda-metadata.html" in FREQUENT_PAGES
     assert "PASDA Metadata Directory Harvester" in page_html
     assert "/run-pasda-stream" in page_html
     assert "/run-pasda-portal-stream" not in page_html
-    assert "/static/pasda.html" in page_html
     assert "This can take awhile to run" in page_html
     assert "terminal-style messages" in page_html
     assert "run-status" in page_html

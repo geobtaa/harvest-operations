@@ -13,6 +13,26 @@ from scripts.run_arcgis_review import run_review
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def write_harvest_list(path, endpoints):
+    """Write a small harvest list. The real ones are in inputs/, which is not synced."""
+    pd.DataFrame(
+        [
+            {
+                "Title": f"Harvest record for {code}",
+                "Resource Class": "Series",
+                "Access Rights": "Public",
+                "Publication State": "draft",
+                "Endpoint URL": url,
+                "ID": f"harvest_{code}",
+                "Identifier": code,
+                "Code": code,
+            }
+            for code, url in endpoints.items()
+        ]
+    ).to_csv(path, index=False)
+    return path
+
+
 @pytest.mark.parametrize("duplicate_ids", [False, True])
 def test_review_harvests_only_ca_portals_and_preserves_registry(tmp_path, monkeypatch, duplicate_ids):
     for directory in ("config", "schemas", "reference_data", "registry"):
@@ -47,7 +67,15 @@ def test_review_harvests_only_ca_portals_and_preserves_registry(tmp_path, monkey
     regular_output = outputs / f"{today}_arcgis_primary.csv"
     regular_output.write_text("existing regular output\n")
 
-    source_csv = ROOT / "inputs/harvest-workflow-inputs/py-arcgis-hub-ca.csv"
+    source_csv = write_harvest_list(
+        tmp_path / "py-arcgis-hub-ca.csv",
+        {
+            "18a-01": "https://gis.data.ca.gov/api/feed/dcat-us/1.1.json",
+            "18b-01": "https://data.lacounty.gov/api/feed/dcat-us/1.1.json",
+            "18c-01": "https://c.example.org/api/feed/dcat-us/1.1.json",
+            "18d-01": "https://d.example.org/api/feed/dcat-us/1.1.json",
+        },
+    )
     original_input = source_csv.read_bytes()
     with source_csv.open(newline="", encoding="utf-8-sig") as handle:
         portals = list(csv.DictReader(handle))
@@ -105,8 +133,14 @@ def test_review_harvests_only_ca_portals_and_preserves_registry(tmp_path, monkey
         assert "review_py-arcgis-hub-ca_" in Path(path).name
 
 
-def test_selected_review_passes_only_mngeo_to_entire_pipeline(monkeypatch):
-    source_csv = ROOT / "inputs/harvest-workflow-inputs/py-arcgis-hub.csv"
+def test_selected_review_passes_only_mngeo_to_entire_pipeline(tmp_path, monkeypatch):
+    source_csv = write_harvest_list(
+        tmp_path / "py-arcgis-hub.csv",
+        {
+            "05a-01": "https://gis.data.mn.gov/api/feed/dcat-us/1.1.json",
+            "05c-01": "https://opendata.minneapolismn.gov/api/feed/dcat-us/1.1.json",
+        },
+    )
     original_input = source_csv.read_bytes()
     captured = {}
 

@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""
-Batch rename GeoPackages:
-- rename the .gpkg file
-- rename the single feature table inside
-- update key GeoPackage system tables that reference the old table name
+"""Rename GeoPackages, including the layer name inside each file.
 
-Assumptions:
-- One feature layer (one feature table) per GeoPackage.
-- The GeoPackage is not open in QGIS while this runs.
+Each GeoPackage must have only one layer, and must not be open in QGIS.
+
+Needs:   a CSV with old_name and new_name columns, such as curation/rename_map.csv, and
+         a folder of GeoPackages. Change csv_path and gpkg_dir in main().
+Creates: renamed GeoPackages, with a backup of each original
+Run:     uv run python curation/scripts/rename_gpkg.py
 """
 
 from __future__ import annotations
 
 import csv
-import os
 import shutil
 import sqlite3
 from pathlib import Path

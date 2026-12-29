@@ -2,27 +2,24 @@ import csv
 import time
 import os
 import re
-from datetime import date
-from pathlib import Path
 from urllib.parse import urlparse, parse_qs, urlsplit
 
 import requests
 import pandas as pd
 
 from harvesters.base import BaseHarvester
-from scripts.build_uploads import (
-    build_distribution_delta_files,
-    load_distribution_csv_norm,
-    load_primary_csv_norm,
-)
 from utils.distribution_writer import generate_secondary_table
 from utils.arcgis_parent_context import prepare_parent_context
 from utils.dataframe_cleaner import prioritize_rows_by_column
+from utils.harvest_reports import build_harvest_report_run_row, write_harvest_report
 from utils.harvester_helpers import (
+    build_updated_harvest_record_rows,
     first_non_empty,
-    read_csv_rows,
+    load_metadata_lookup,
+    match_metadata_defaults,
+    required_config_path,
 )
-from utils.output_naming import infer_upload_source_prefix
+from utils.registry_uploads import build_uploads_from_registry
 from utils.resource_type_match import match_resource_type
 from utils.temporal_fields import infer_temporal_coverage_from_title, create_date_range
 
@@ -38,16 +35,16 @@ class ArcGISHarvester(BaseHarvester):
             "registry/arcgis_distributions_registry.csv",
         )
         super().__init__(config)
-        self.workflow_input_path = required_config_path(self.config, "input_csv")
-        self.hub_metadata_path = required_config_path(self.config, "hub_metadata_csv")
-        self.report_output_path = required_config_path(self.config, "output_report_csv")
+        self.workflow_input_path = required_config_path(self.config, "input_csv", "ArcGIS")
+        self.hub_metadata_path = required_config_path(self.config, "hub_metadata_csv", "ArcGIS")
+        self.report_output_path = required_config_path(self.config, "output_report_csv", "ArcGIS")
         self._hub_metadata_lookup = None
         self._harvest_report_rows = []
 
     def load_reference_data(self):
         # Load shared lookup data and reference tables required by downstream transforms.
         super().load_reference_data()
-        self._hub_metadata_lookup = load_hub_metadata_lookup(self.hub_metadata_path)
+        self._hub_metadata_lookup = load_metadata_lookup(self.hub_metadata_path)
 
     def fetch(self):
         # Request each configured ArcGIS Hub endpoint and yield the harvest record plus matched defaults.
@@ -56,7 +53,7 @@ class ArcGISHarvester(BaseHarvester):
                 f"[ArcGIS] Workflow input CSV not found: {self.workflow_input_path or '<unset>'}"
             )
         if self._hub_metadata_lookup is None:
-            self._hub_metadata_lookup = load_hub_metadata_lookup(self.hub_metadata_path)
+            self._hub_metadata_lookup = load_metadata_lookup(self.hub_metadata_path)
 
         with open(self.workflow_input_path, newline='', encoding='utf-8-sig') as f:
             reader = csv.DictReader(f)
@@ -65,7 +62,7 @@ class ArcGISHarvester(BaseHarvester):
         validate_unique_arcgis_endpoint_codes(harvest_records)
 
         for harvest_record in harvest_records:
-            hub_defaults = match_hub_defaults(harvest_record, self._hub_metadata_lookup)
+            hub_defaults = match_metadata_defaults(harvest_record, self._hub_metadata_lookup)
             website_id = first_non_empty(
                 hub_defaults.get("ID", ""),
                 hub_defaults.get("Code", ""),
@@ -186,7 +183,7 @@ class ArcGISHarvester(BaseHarvester):
             lambda publisher: arcgis_resource_provenance(publisher, today)
         )
 
-        harvest_record_df = build_harvest_record_rows(self.workflow_input_path, today)
+        harvest_record_df = build_updated_harvest_record_rows(self.workflow_input_path, today)
         if not harvest_record_df.empty:
             df = pd.concat([df, harvest_record_df], ignore_index=True)
 
@@ -219,341 +216,33 @@ class ArcGISHarvester(BaseHarvester):
         primary_df = drop_arcgis_output_columns(primary_df)
         distributions_df = generate_secondary_table(primary_df.copy(), self.distribution_types)
         results = super().write_outputs(primary_df, distributions_df)
-        report_path = write_arcgis_harvest_report(
+        results["report_csv"] = write_harvest_report(
             self._harvest_report_rows,
             results["primary_csv"],
             self.config["primary_registry_csv"],
             self.report_output_path,
+            source_label="ArcGIS",
         )
-        results["report_csv"] = report_path
         return results
 
     def build_uploads(self, results: dict) -> dict | None:
         # Build upload deltas from the shared ArcGIS registry when enabled.
         if self.config.get("use_registry", True):
-            return build_arcgis_uploads_from_registry(results, self.config)
+            return build_uploads_from_registry(
+                results,
+                self.config,
+                source_label="ArcGIS",
+                default_source="arcgis",
+                retired_resource_class="Web services",
+            )
         return super().build_uploads(results)
 
 # Custom functions for this harvester
 
 
-ARCGIS_PRIMARY_REGISTRY_FIELDS = [
-    "Title",
-    "Alternative Title",
-    "Creator",
-    "Publisher",
-    "Resource Class",
-    "Temporal Coverage",
-    "Date Issued",
-    "Date Accessioned",
-    "ID",
-    "Identifier",
-    "Code",
-]
-
-ARCGIS_DISTRIBUTION_REGISTRY_FIELDS = [
-    "friendlier_id",
-    "reference_type",
-    "distribution_url",
-    "label",
-]
-
-
-def required_config_path(config: dict, key: str) -> str:
-    # Read a required path from the harvester config without embedding path defaults in code.
-    value = str(config.get(key, "")).strip()
-    if not value:
-        raise ValueError(f"[ArcGIS] Missing required config value: {key}")
-    return value
-
-
-def build_arcgis_uploads_from_registry(results: dict, config: dict) -> dict | None:
-    # Compare the current full ArcGIS outputs against compact Git-tracked registries.
-    if not config.get("build_uploads"):
-        return None
-
-    primary_csv = results.get("primary_csv")
-    distributions_csv = results.get("distributions_csv")
-    if not primary_csv or not distributions_csv:
-        return {
-            "status": "skipped",
-            "reason": "ArcGIS registry uploads require primary_csv and distributions_csv results.",
-        }
-
-    primary_registry_path = Path(config["primary_registry_csv"])
-    distributions_registry_path = Path(config["distributions_registry_csv"])
-    if not primary_registry_path.exists():
-        return {
-            "status": "skipped",
-            "reason": f"ArcGIS primary registry not found: {primary_registry_path}",
-        }
-
-    today = date.today().isoformat()
-    source = infer_upload_source_prefix(config.get("output_primary_csv", "arcgis_primary.csv"))
-    primary_path = Path(primary_csv).resolve()
-    distributions_path = Path(distributions_csv).resolve()
-    upload_dir = primary_path.parent / "to_upload"
-    upload_dir.mkdir(parents=True, exist_ok=True)
-
-    current_primary_df = load_primary_csv_norm(primary_path)
-    current_distribution_df = load_distribution_csv_norm(distributions_path)
-    registry_primary_df = load_arcgis_primary_registry(primary_registry_path)
-    registry_distribution_df = load_arcgis_distribution_registry(distributions_registry_path)
-
-    current_item_df = arcgis_item_rows_for_registry(current_primary_df)
-    registry_item_df = arcgis_item_rows_for_registry(registry_primary_df)
-    active_registry_df = active_arcgis_registry_rows(registry_item_df)
-
-    current_ids = set(current_item_df["ID"].astype(str).str.strip())
-    active_registry_ids = set(active_registry_df["ID"].astype(str).str.strip())
-    new_ids = current_ids - active_registry_ids
-    shared_ids = current_ids.intersection(active_registry_ids)
-
-    refresh_rows = arcgis_harvest_record_rows_for_upload(current_primary_df)
-    new_primary_rows = current_item_df[current_item_df["ID"].isin(new_ids)].copy()
-    retired_registry_rows = active_registry_df[~active_registry_df["ID"].isin(current_ids)].copy()
-    retired_primary_rows = build_arcgis_retired_upload_rows(retired_registry_rows, today)
-
-    primary_upload_df = build_arcgis_primary_upload_dataframe(
-        current_primary_df,
-        refresh_rows,
-        new_primary_rows,
-        retired_primary_rows,
-    )
-    dist_new_df, dist_delete_df, changed_distribution_ids = build_distribution_delta_files(
-        current_distribution_df,
-        registry_distribution_df,
-        new_ids=new_ids,
-        shared_ids=shared_ids,
-    )
-
-    primary_upload_path = upload_dir / f"{today}_{source}_primary_upload.csv"
-    dist_new_path = upload_dir / f"{today}_{source}_distributions_new.csv"
-    dist_delete_path = upload_dir / f"{today}_{source}_distributions_delete.csv"
-
-    primary_upload_df.to_csv(primary_upload_path, index=False, encoding="utf-8")
-    dist_new_df.to_csv(dist_new_path, index=False, encoding="utf-8")
-    dist_delete_df.to_csv(dist_delete_path, index=False, encoding="utf-8")
-
-    updated_primary_registry = build_updated_arcgis_primary_registry(
-        current_item_df,
-        registry_item_df,
-        today,
-    )
-    updated_distribution_registry = build_updated_arcgis_distribution_registry(current_distribution_df)
-    write_arcgis_registry(primary_registry_path, updated_primary_registry)
-    write_arcgis_registry(distributions_registry_path, updated_distribution_registry)
-
-    return {
-        "status": "created",
-        "source": source,
-        "primary_upload_csv": str(primary_upload_path),
-        "distributions_new_csv": str(dist_new_path),
-        "distributions_delete_csv": str(dist_delete_path),
-        "primary_registry_csv": str(primary_registry_path),
-        "distributions_registry_csv": str(distributions_registry_path),
-        "new_count": len(new_primary_rows),
-        "retired_count": len(retired_primary_rows),
-        "distribution_new_count": len(dist_new_df),
-        "distribution_delete_count": len(dist_delete_df),
-        "changed_distribution_ids": sorted(changed_distribution_ids),
-    }
-
-
-def load_arcgis_primary_registry(path: Path) -> pd.DataFrame:
-    return load_arcgis_registry(path, ARCGIS_PRIMARY_REGISTRY_FIELDS, required_column="ID")
-
-
-def load_arcgis_distribution_registry(path: Path) -> pd.DataFrame:
-    if not path.exists():
-        return pd.DataFrame(columns=ARCGIS_DISTRIBUTION_REGISTRY_FIELDS)
-    return load_arcgis_registry(
-        path,
-        ARCGIS_DISTRIBUTION_REGISTRY_FIELDS,
-        required_column="friendlier_id",
-    )
-
-
-def load_arcgis_registry(path: Path, fields: list[str], required_column: str) -> pd.DataFrame:
-    df = pd.read_csv(path, dtype=str, keep_default_na=False).fillna("")
-    for column in fields:
-        if column not in df.columns:
-            df[column] = ""
-    for column in df.columns:
-        if df[column].dtype == object:
-            df[column] = df[column].astype(str).str.strip()
-    df = df[df[required_column].astype(str).str.strip().ne("")].copy()
-    return df.drop_duplicates(subset=[required_column], keep="first") if required_column == "ID" else df
-
-
-def arcgis_item_rows_for_registry(df: pd.DataFrame) -> pd.DataFrame:
-    work = df.copy()
-    if "Resource Class" not in work.columns:
-        work["Resource Class"] = ""
-    if "ID" not in work.columns:
-        work["ID"] = ""
-    mask = ~is_arcgis_harvest_record_row(work)
-    return work[mask & work["ID"].astype(str).str.strip().ne("")].copy()
-
-
-def arcgis_harvest_record_rows_for_upload(df: pd.DataFrame) -> pd.DataFrame:
-    if df.empty:
-        return df.copy()
-    return df[is_arcgis_harvest_record_row(df)].copy()
-
-
-def is_arcgis_harvest_record_row(df: pd.DataFrame) -> pd.Series:
-    resource_class = (
-        df.get("Resource Class", pd.Series("", index=df.index))
-        .astype(str)
-        .str.strip()
-        .str.casefold()
-    )
-    ids = df.get("ID", pd.Series("", index=df.index)).astype(str).str.strip()
-    return resource_class.eq("websites") | ids.str.startswith("harvest_")
-
-
-def active_arcgis_registry_rows(df: pd.DataFrame) -> pd.DataFrame:
-    work = df.copy()
-    if "registry_status" not in work.columns:
-        work["registry_status"] = ""
-    status = work["registry_status"].astype(str).str.strip().str.casefold()
-    return work[status.ne("retired")].copy()
-
-
-def build_arcgis_retired_upload_rows(registry_rows: pd.DataFrame, retired_on: str) -> pd.DataFrame:
-    if registry_rows.empty:
-        return pd.DataFrame(columns=ARCGIS_PRIMARY_REGISTRY_FIELDS)
-
-    retired_rows = registry_rows.copy()
-    for column in ARCGIS_PRIMARY_REGISTRY_FIELDS:
-        if column not in retired_rows.columns:
-            retired_rows[column] = ""
-
-    title_fallback = retired_rows["Title"].astype(str).str.strip().eq("")
-    retired_rows.loc[title_fallback, "Title"] = retired_rows.loc[
-        title_fallback,
-        "Alternative Title",
-    ]
-    retired_rows["Display Note"] = (
-        f"Danger: Record not found during verification on {retired_on}; marked as retired."
-    )
-    retired_rows["Date Retired"] = retired_on
-    retired_rows["Resource Class"] = retired_rows["Resource Class"].replace("", "Web services")
-    retired_rows["Publication State"] = "unpublished"
-    retired_rows["Access Rights"] = "Public"
-    return retired_rows
-
-
-def build_arcgis_primary_upload_dataframe(
-    current_primary_df: pd.DataFrame,
-    refresh_rows: pd.DataFrame,
-    new_primary_rows: pd.DataFrame,
-    retired_primary_rows: pd.DataFrame,
-) -> pd.DataFrame:
-    parts = [
-        part
-        for part in [refresh_rows, new_primary_rows, retired_primary_rows]
-        if part is not None and not part.empty
-    ]
-    upload_columns = list(
-        dict.fromkeys(
-            list(current_primary_df.columns)
-            + ["Display Note", "Date Retired", "Publication State", "Access Rights"]
-            + ARCGIS_PRIMARY_REGISTRY_FIELDS
-        )
-    )
-    if not parts:
-        return pd.DataFrame(columns=upload_columns)
-
-    upload_df = pd.concat(parts, ignore_index=True)
-    upload_df = upload_df.drop_duplicates(subset=["ID"], keep="first")
-    return upload_df.reindex(columns=upload_columns, fill_value="")
-
-
-def build_updated_arcgis_primary_registry(
-    current_item_df: pd.DataFrame,
-    existing_registry_df: pd.DataFrame,
-    run_date: str,
-) -> pd.DataFrame:
-    existing_by_id = {
-        str(row.get("ID", "")).strip(): row
-        for row in existing_registry_df.to_dict("records")
-        if str(row.get("ID", "")).strip()
-    }
-    rows = []
-
-    for current_row in current_item_df.to_dict("records"):
-        row_id = str(current_row.get("ID", "")).strip()
-        if not row_id:
-            continue
-        existing_row = existing_by_id.get(row_id, {})
-        registry_row = {
-            field: str(current_row.get(field, "") or "").strip()
-            for field in ARCGIS_PRIMARY_REGISTRY_FIELDS
-        }
-        registry_row["Date Accessioned"] = first_non_empty(
-            existing_row.get("Date Accessioned", ""),
-            current_row.get("Date Accessioned", ""),
-            run_date,
-        )
-        rows.append(registry_row)
-
-    return pd.DataFrame(rows, columns=ARCGIS_PRIMARY_REGISTRY_FIELDS)
-
-
-def build_updated_arcgis_distribution_registry(
-    current_distribution_df: pd.DataFrame,
-) -> pd.DataFrame:
-    registry_df = current_distribution_df.copy()
-    for column in ARCGIS_DISTRIBUTION_REGISTRY_FIELDS:
-        if column not in registry_df.columns:
-            registry_df[column] = ""
-    registry_df = registry_df[registry_df["friendlier_id"].astype(str).str.strip().ne("")]
-    registry_df = registry_df.drop_duplicates(
-        subset=["friendlier_id", "reference_type", "distribution_url", "label"],
-        keep="first",
-    )
-    return registry_df.reindex(columns=ARCGIS_DISTRIBUTION_REGISTRY_FIELDS, fill_value="")
-
-
-def write_arcgis_registry(path: Path, df: pd.DataFrame) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(path, index=False, encoding="utf-8")
-
-
 def drop_arcgis_output_columns(df: pd.DataFrame) -> pd.DataFrame:
     # Remove fields that should never be written by the ArcGIS harvester outputs.
     return df.drop(columns=["Created At", "Updated At"], errors="ignore")
-
-
-def normalize_lookup_key(value: str) -> str:
-    # Normalize row identifiers so harvest records and hub defaults can be matched reliably.
-    return str(value or "").strip().lower()
-
-
-def lookup_keys_for_row(row: dict) -> list[str]:
-    # Generate candidate lookup keys from the row's code, identifier, and id values.
-    keys = []
-    for raw_value in (
-        row.get("Code", ""),
-        row.get("Identifier", ""),
-        row.get("ID", ""),
-    ):
-        normalized = normalize_lookup_key(raw_value)
-        if not normalized:
-            continue
-        keys.append(normalized)
-        if normalized.startswith("harvest_"):
-            keys.append(normalized.removeprefix("harvest_"))
-
-    seen = set()
-    ordered_keys = []
-    for key in keys:
-        if key not in seen:
-            seen.add(key)
-            ordered_keys.append(key)
-    return ordered_keys
 
 
 def normalize_endpoint_url(value: str) -> str:
@@ -593,181 +282,11 @@ def validate_unique_arcgis_endpoint_codes(harvest_records: list[dict]) -> None:
         )
 
 
-def load_hub_metadata_lookup(hub_metadata_path: str) -> dict[str, dict]:
-    # Build a lookup of ArcGIS hub metadata rows keyed by their known identifiers.
-    lookup = {}
-    for row in read_csv_rows(hub_metadata_path):
-        for key in lookup_keys_for_row(row):
-            lookup[key] = row
-    return lookup
-
-
-def match_hub_defaults(harvest_record: dict, hub_metadata_lookup: dict[str, dict]) -> dict:
-    # Retrieve the metadata defaults row that corresponds to the current harvest record.
-    for key in lookup_keys_for_row(harvest_record):
-        matched_row = hub_metadata_lookup.get(key)
-        if matched_row:
-            return matched_row.copy()
-    return {}
-
-
-def build_harvest_report_run_row(
-    harvest_record: dict,
-    status: str,
-    message: str,
-    total_found: int,
-) -> dict:
-    # Capture one harvest-record run outcome for the ArcGIS report.
-    return {
-        "Code": first_non_empty(harvest_record.get("Code", ""), harvest_record.get("ID", "")),
-        "Title": harvest_record.get("Title", ""),
-        "Identifier": harvest_record.get("Identifier", ""),
-        "Harvest Run": status,
-        "Harvest Message": message,
-        "Total Records Found": total_found,
-    }
-
-
-def build_harvest_record_rows(workflow_input_path: str, today: str) -> pd.DataFrame:
-    # Append harvest-record input rows as-is, updating only Last Harvested for this run.
-    harvest_record_df = pd.DataFrame(read_csv_rows(workflow_input_path))
-    if harvest_record_df.empty:
-        return harvest_record_df
-
-    harvest_record_df["Last Harvested"] = today
-    return harvest_record_df
-
-
 def arcgis_resource_provenance(publisher: str, today: str) -> str:
     # Build the provenance sentence for harvested ArcGIS dataset resources.
     publisher = first_non_empty(publisher)
     source = f"{publisher} ArcGIS Hub" if publisher else "ArcGIS Hub"
     return f"The metadata for this resource was last retrieved from {source} on {today}."
-
-
-def write_arcgis_harvest_report(
-    report_rows: list[dict],
-    current_primary_csv: str,
-    primary_registry_csv: str,
-    configured_report_csv: str,
-) -> str:
-    # Compare the current harvest with the shared pre-run registry and write its report.
-    today = time.strftime("%Y-%m-%d")
-    configured_report_path = Path(configured_report_csv)
-    report_dir = (
-        configured_report_path.parent
-        if configured_report_path.parent != Path(".")
-        else Path("reports/arcgis")
-    )
-    report_path = report_dir / f"{today}_{configured_report_path.name}"
-    report_df = build_arcgis_harvest_report_dataframe(
-        report_rows,
-        Path(current_primary_csv),
-        Path(primary_registry_csv),
-    )
-    os.makedirs(report_path.parent, exist_ok=True)
-    report_df.to_csv(report_path, index=False, encoding="utf-8")
-    print(f"[ArcGIS] Wrote harvest report: {report_path}")
-    return str(report_path)
-
-
-def build_arcgis_harvest_report_dataframe(
-    report_rows: list[dict],
-    current_primary_path: Path,
-    primary_registry_path: Path,
-) -> pd.DataFrame:
-    # Combine fetch outcomes with deltas against the shared pre-run registry.
-    current_df = load_report_primary(current_primary_path)
-    registry_df = load_arcgis_primary_registry(primary_registry_path)
-    counts_by_code = build_report_counts_by_code(current_df, registry_df)
-
-    rows = []
-    for report_row in report_rows:
-        code = str(report_row.get("Code", "")).strip()
-        counts = counts_by_code.get(code, {})
-        rows.append(
-            {
-                **report_row,
-                "Total Records Found": int(report_row.get("Total Records Found", 0)),
-                "New Records": int(counts.get("new", 0)),
-                "Unpublished Records": int(counts.get("unpublished", 0)),
-            }
-        )
-
-    report_df = pd.DataFrame(
-        rows,
-        columns=[
-            "Code",
-            "Title",
-            "Identifier",
-            "Harvest Run",
-            "Harvest Message",
-            "Total Records Found",
-            "New Records",
-            "Unpublished Records",
-        ],
-    )
-
-    total_row = {
-        "Code": "TOTAL",
-        "Title": "",
-        "Identifier": "",
-        "Harvest Run": build_harvest_run_tally(report_df),
-        "Harvest Message": "",
-        "Total Records Found": int(report_df["Total Records Found"].sum()) if not report_df.empty else 0,
-        "New Records": int(report_df["New Records"].sum()) if not report_df.empty else 0,
-        "Unpublished Records": int(report_df["Unpublished Records"].sum()) if not report_df.empty else 0,
-    }
-    return pd.concat([report_df, pd.DataFrame([total_row])], ignore_index=True)
-
-
-def load_report_primary(path: Path) -> pd.DataFrame:
-    if not path.exists():
-        return pd.DataFrame()
-    return pd.read_csv(path, dtype=str, keep_default_na=False).fillna("")
-
-
-def build_report_counts_by_code(current_df: pd.DataFrame, registry_df: pd.DataFrame) -> dict[str, dict[str, int]]:
-    # Count current, new, and unpublished dataset rows against the shared registry.
-    current_records = report_dataset_rows(current_df)
-    previous_records = report_dataset_rows(registry_df)
-    counts: dict[str, dict[str, int]] = {}
-
-    current_ids = set(current_records["ID"]) if "ID" in current_records.columns else set()
-    previous_ids = set(previous_records["ID"]) if "ID" in previous_records.columns else set()
-
-    new_records = current_records[current_records["ID"].isin(current_ids - previous_ids)]
-    unpublished_records = previous_records[previous_records["ID"].isin(previous_ids - current_ids)]
-
-    for code, count in new_records.groupby("Is Part Of").size().items():
-        counts.setdefault(str(code), {})["new"] = int(count)
-    for code, count in unpublished_records.groupby("Is Part Of").size().items():
-        counts.setdefault(str(code), {})["unpublished"] = int(count)
-    return counts
-
-
-def report_dataset_rows(df: pd.DataFrame) -> pd.DataFrame:
-    if df.empty or "ID" not in df.columns:
-        return pd.DataFrame(columns=["ID", "Is Part Of"])
-    work = df.copy()
-    if "Is Part Of" not in work.columns and "Code" in work.columns:
-        work["Is Part Of"] = work["Code"]
-    for column in ["ID", "Is Part Of", "Resource Class"]:
-        if column not in work.columns:
-            work[column] = ""
-        work[column] = work[column].astype(str).str.strip()
-    return work[
-        work["ID"].ne("")
-        & work["Is Part Of"].ne("")
-        & work["Resource Class"].str.lower().ne("websites")
-    ].drop_duplicates(subset=["ID"], keep="first").copy()
-
-
-def build_harvest_run_tally(report_df: pd.DataFrame) -> str:
-    if report_df.empty or "Harvest Run" not in report_df.columns:
-        return "success: 0; error: 0"
-    counts = report_df["Harvest Run"].value_counts()
-    return f"success: {int(counts.get('success', 0))}; error: {int(counts.get('error', 0))}"
 
 
 def arcgis_filter_rows(df):
@@ -888,7 +407,7 @@ def arcgis_map_resource_fields(resources: pd.Series) -> pd.DataFrame:
                     keyword.strip()
                     for keyword in data.get("keyword", [])
                     if isinstance(keyword, str)
-                ).replace(" ", "")
+                )
             ),
             "Date Issued": resources.apply(lambda data: str(data.get("issued", "")).split("T")[0]),
             "Date Modified": resources.apply(

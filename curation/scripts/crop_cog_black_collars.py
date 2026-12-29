@@ -1,4 +1,12 @@
-"""Crop near-black outer collars from existing COG GeoTIFFs."""
+"""Find and crop black borders around COGs.
+
+Without --apply it only reports what it would crop. With --apply it replaces the
+original files, so add --backup-dir to keep copies.
+
+Needs:   GDAL and its Python tools, and a folder of files ending in _cog.tif
+Creates: a CSV report, and cropped COGs when --apply is used
+Run:     uv run --with "gdal==$(gdal-config --version)" python curation/scripts/crop_cog_black_collars.py my-cogs --report report.csv
+"""
 
 from __future__ import annotations
 

@@ -1,4 +1,95 @@
-The `scripts` folder contains standalone python scripts that are not integrated into the harvester modules.
+# Scripts
+
+These Python scripts run from the terminal and are not part of the harvesters. Run
+them from the main project folder:
+
+```bash
+uv run python scripts/<name>.py --help
+```
+
+Some small scripts have no `--help`. The note at the top of each file says what it
+needs and creates.
+
+## Find a script
+
+### Download
+
+| Script | What it does |
+| --- | --- |
+| `chicago_luna_download.py` | Downloads the University of Chicago LUNA maps. Run it before the Chicago Luna harvester. |
+| `download_json_list.py` | Downloads a list of JSON links, such as the Oregon Digital records |
+| `download_oregon_estuary_extents.py` | Downloads estuary boundaries for `oregon_estuary_boxes.py` |
+| `hdx_download.py` | Downloads the Humanitarian Data Exchange records for the HDX harvester |
+| `oai_download.py` | Downloads OAI-PMH records. The dashboard's OAI-PMH page is usually easier. |
+| `oai_list_sets.py` | Finds OAI-PMH sets by keyword |
+| `oai_pmh_pipeline.py` | Runs the same OAI-PMH steps as the dashboard page |
+| `pgc_geotiff_download.py` | Downloads all of the Polar Geospatial Center (PGC) GeoTIFFs |
+
+### Compare
+
+| Script | What it does |
+| --- | --- |
+| `compare_id.py` | Finds changed records between two versions of the same CSV |
+| `matching_compare.py` | Puts two CSVs side by side, even when their columns differ |
+| `nonmatching_compare.py` | Lists rows in one CSV whose ID is missing from another |
+| `compare_codes.py` | Lists codes in `allPublished.csv` that are missing from `series.csv` |
+| `compare_gdrs_archives.py` | Compares two Minnesota Geospatial Commons (GDRS) snapshots |
+| `compare_pasda_s3.py` | Compares the PASDA registry with the files on S3 |
+
+### Build and upload
+
+| Script | What it does |
+| --- | --- |
+| `build_uploads.py` | Compares the two newest harvests and builds upload files. See [its guide](build_uploads_readme.md). |
+| `build_distribution_upload_from_compare.py` | Builds an upload of distribution rows that are only in the newer CSV |
+| `run_arcgis_review.py` | Runs the ArcGIS harvest for selected portals without making upload files |
+| `reprocess_pasda.py` | Rebuilds titles and places in a saved PASDA upload |
+| `upload_pasda_s3.py` | Uploads missing PASDA XML files to S3. It only previews unless you add `--apply`. |
+
+### Convert
+
+| Script | What it does |
+| --- | --- |
+| `json_dir_to_csv.py` | Turns a folder of JSON files into a CSV |
+| `json2yaml.py` | Converts the GeoBTAA schema from JSON to YAML |
+| `yaml2csv.py` | Lists the GeoBTAA schema fields in a CSV |
+| `convert_bboxes.py` | Converts degrees-minutes-seconds bounding boxes to decimal |
+| `arcgis_to_openindexmap.py` | Converts an ArcGIS imagery index to an OpenIndexMap. See [its guide](arcgis_to_openindexmap.md). |
+
+### Check and enrich
+
+| Script | What it does |
+| --- | --- |
+| `check_geojsons.py` | Removes broken GeoJSON links from today's Socrata harvest |
+| `repair_geometry.py` | Repairs the Geometry field in primary CSVs |
+| `spatial_coverage_match.py` | Adds bounding boxes and GeoNames links based on each place name |
+| `enrich_arcgis_service_projections.py` | Adds each ArcGIS service's projection to a distributions CSV |
+| `set_reference_type_from_distribution_url.py` | Fills in `reference_type` based on each link |
+| `query_psu_distribution_metadata.py` | Looks up names and extents for Penn State ArcGIS links |
+| `extract_ohio_image_ids.py` | Adds image IDs from Ohio IIIF manifests |
+| `inventory_gdrs.py` | Lists the datasets in a GDRS snapshot |
+| `chicago_luna_social_science_crosswalk.py` | Matches older Social Science maps to the 2026 LUNA export |
+| `oregon_place_names.py` | Adds place names to the Oregon Digital maps |
+| `oregon_estuary_boxes.py` | Adds approximate bounding boxes for Oregon estuaries |
+| `reconcile_umich_enrichments.py` | Matches University of Michigan records and keeps manual edits |
+
+### Images and thumbnails
+
+| Script | What it does |
+| --- | --- |
+| `arcgis_landing_page_thumbnails.py` | Finds thumbnail links on ArcGIS Hub pages |
+| `populate_thumbnails.ipynb` | Fills in the B1G Image field from JPEG distribution links. Written for the July 2026 Rutgers files, so change the file names first. |
+| `pgc_thumbnail_bounds.py` | Makes PGC thumbnails and bounding boxes |
+| `pgc_display_derivatives.py` | Makes PGC web-ready images (COGs), thumbnails, and bounding boxes |
+| `pgc_cog_pilot.py` | Tests web-ready image conversion on a sample of PGC maps |
+
+### Runs automatically
+
+| Script | What it does |
+| --- | --- |
+| `sync_issue_project_iteration.py` | Used by GitHub to add harvest issues to the project board |
+
+## More details
 
 `run_arcgis_review.py` runs the regular ArcGIS harvest pipeline for only the portals
 in a supplied CSV, with upload generation disabled. From the repository root:

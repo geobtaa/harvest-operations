@@ -8,10 +8,10 @@ import pandas as pd
 
 from harvesters.ckan import (
     CkanHarvester,
-    build_ckan_uploads_from_registry,
     ckan_package_search_endpoint,
-    write_ckan_harvest_report,
 )
+from utils.harvest_reports import write_harvest_report
+from utils.registry_uploads import build_uploads_from_registry
 
 
 class FakeResponse:
@@ -189,7 +189,7 @@ def test_ckan_registry_uploads_preserve_accessioned_dates_and_prune_state(
         ]
     ).to_csv(current_distributions_path, index=False)
 
-    summary = build_ckan_uploads_from_registry(
+    summary = build_uploads_from_registry(
         {
             "primary_csv": str(current_primary_path),
             "distributions_csv": str(current_distributions_path),
@@ -200,6 +200,9 @@ def test_ckan_registry_uploads_preserve_accessioned_dates_and_prune_state(
             "primary_registry_csv": str(primary_registry_path),
             "distributions_registry_csv": str(distributions_registry_path),
         },
+        source_label="CKAN",
+        default_source="ckan",
+        retired_resource_class="Datasets",
     )
 
     assert summary["status"] == "created"
@@ -455,7 +458,7 @@ def test_ckan_package_search_endpoint_normalizes_package_list_urls() -> None:
 
 
 def test_write_ckan_harvest_report_counts_new_and_unpublished_records(tmp_path) -> None:
-    previous_primary = tmp_path / "2026-05-01_ckan_primary.csv"
+    primary_registry = tmp_path / "ckan_primary_registry.csv"
     current_primary = tmp_path / f"{time.strftime('%Y-%m-%d')}_ckan_primary.csv"
 
     pd.DataFrame(
@@ -463,7 +466,7 @@ def test_write_ckan_harvest_report_counts_new_and_unpublished_records(tmp_path) 
             {"ID": "old-only", "Code": "07c-02", "Resource Class": "Datasets"},
             {"ID": "same", "Code": "07c-02", "Resource Class": "Datasets"},
         ]
-    ).to_csv(previous_primary, index=False)
+    ).to_csv(primary_registry, index=False)
     pd.DataFrame(
         [
             {"ID": "same", "Code": "07c-02", "Resource Class": "Datasets"},
@@ -472,7 +475,7 @@ def test_write_ckan_harvest_report_counts_new_and_unpublished_records(tmp_path) 
         ]
     ).to_csv(current_primary, index=False)
 
-    report_path = write_ckan_harvest_report(
+    report_path = write_harvest_report(
         [
             {
                 "Code": "07c-02",
@@ -484,8 +487,9 @@ def test_write_ckan_harvest_report_counts_new_and_unpublished_records(tmp_path) 
             }
         ],
         str(current_primary),
-        "outputs/ckan_primary.csv",
+        str(primary_registry),
         str(tmp_path / "reports" / "ckan_report.csv"),
+        source_label="CKAN",
     )
 
     report_df = pd.read_csv(report_path, dtype=str).fillna("")

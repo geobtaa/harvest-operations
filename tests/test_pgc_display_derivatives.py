@@ -2,13 +2,13 @@ import numpy as np
 import pytest
 
 from scripts.pgc_display_derivatives import (
-    WEB_MERCATOR_HALF_WORLD,
     format_union_bounds,
     planned_dimensions,
     planned_projected_dimensions,
     to_byte,
     web_mercator_bounds,
 )
+from utils.pgc_raster import WEB_MERCATOR_HALF_WORLD
 
 
 def test_planned_dimensions_leaves_display_sized_raster_unchanged():

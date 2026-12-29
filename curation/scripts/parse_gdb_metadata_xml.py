@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Extract field descriptions/definitions from GDB layer metadata XML.
+"""Extract field definitions from the metadata inside a File Geodatabase.
 
-This script reads metadata XML embedded in a File Geodatabase (if present)
-and attempts to extract FGDC-style attribute definitions (attrdef/attrdefs).
+open_gdb.py covers most needs. Try this one when its field definitions are blank.
 
-Example:
-  python scripts/parse_gdb_metadata_xml.py /path/to.gdb --out-dir temp/field_metadata
+Needs:   GDAL and its Python tools, and a .gdb folder
+Creates: one CSV of fields per layer
+Run:     uv run --with "gdal==$(gdal-config --version)" python curation/scripts/parse_gdb_metadata_xml.py my-data.gdb --out-dir my-fields
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import os
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 
 

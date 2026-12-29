@@ -1,6 +1,4 @@
 # Standard library
-import re
-import time
 import requests
 import urllib.parse
 from datetime import datetime # Import datetime
