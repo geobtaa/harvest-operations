@@ -6,6 +6,7 @@
 </div>
 {% endmacro %}
 {% macro report(kind, label) %}<a href="/jobs/harvest-task-dashboard/view?report={{ kind }}" target="_blank">{{ label }}</a>{% endmacro %}
+{% macro program_logo(url) %}<img class="program-logo" src="{{ url }}" alt="Big Ten Academic Alliance Geospatial Information Network" width="264" height="88" />{% endmacro %}
 {% macro page_head(title) %}
 <head>
   <meta charset="UTF-8" />

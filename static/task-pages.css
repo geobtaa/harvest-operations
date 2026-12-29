@@ -104,12 +104,21 @@ section[id^="triage-"] > section { margin-bottom: 1.4rem; }
 }
 
 /* The live home page, its lists of report dates, and the Collection Cycles page */
-.priorities--next { border-left-color: #b99fc9; background: #f1e8f6; }
 .live-boxes, .focus-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 0 1rem; align-items: start; }
 .live-boxes { align-items: stretch; }
-.card .live-links { padding: 0; list-style: none; }
-.live-links li { padding: 0.25rem 0; }
-.live-links .detail { display: block; }
+.program-logo { float: right; height: 5.5rem; width: auto; margin: -0.4rem -0.9rem 0 1rem; }
+.live-boxes { clear: both; }
+.card .cycle-heading { margin: 0 0 0.4rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--edge); font-size: 1.05rem; }
+.cycle-heading .detail { margin-left: 0.3rem; font-weight: 400; }
+.card .cycle-areas { margin: 0; padding-left: 1.3rem; }
+.cycle-areas li { padding: 0.15rem 0; }
+.featured { display: block; color: var(--ink); text-decoration: none; }
+.featured h2 { text-decoration: underline; }
+.featured:hover { border-color: var(--ink); }
+.other-reports { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.8rem 1.2rem; }
+.other-reports h2 { margin-bottom: 0.2rem; font-size: 1rem; }
+.panel.other-reports ul { padding: 0; list-style: none; }
+@media (max-width: 760px) { .program-logo { display: block; float: none; margin: 0 0 0 -0.9rem; } }
 .card .date-list { columns: 3 14rem; padding: 0; list-style: none; }
 .date-list li { padding: 0.15rem 0; }
 .cycle { margin-top: 1.4rem; }

@@ -10,6 +10,7 @@
 </head>
 <body class="home">
   <header>
+    {% block logo %}{% endblock %}
     {% block back %}
     {# Two levels up is the home page, both on the dashboard and on the public site. #}
     <a href="{% block home %}../../{% endblock %}">← Harvest Task Dashboard</a>

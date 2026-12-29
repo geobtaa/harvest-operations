@@ -154,6 +154,9 @@ def test_build_pages_site_publishes_current_collection_cycle(tmp_path: Path) -> 
     assert 'class="pill pill--complete">Complete</span>' in priorities_html
     assert 'class="pill pill--waiting">Waiting</span>' in priorities_html
     assert 'href="../"' in priorities_html
+    assert 'src="static/BTAA-Geospatial-logo.png"' in index_html
+    assert 'src="../static/BTAA-Geospatial-logo.png"' in priorities_html
+    assert output_dir.joinpath("static/BTAA-Geospatial-logo.png").is_file()
 
 
 def test_the_collection_cycles_page_folds_past_cycles_away() -> None:

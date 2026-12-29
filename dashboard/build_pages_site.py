@@ -11,7 +11,7 @@ import shutil
 from zoneinfo import ZoneInfo
 
 from dashboard.collection_cycles import CYCLES_PATH, group_cycles, load_cycles
-from dashboard.page_templates import render_saved_page
+from dashboard.page_templates import ROOT, render_saved_page
 
 
 SITE_TITLE = "Harvest Task Dashboard"
@@ -35,19 +35,19 @@ STANDARD_REPORT_TYPES = {
     "retrospective": {
         "suffix": "harvest-task-dashboard-retrospective.html",
         "label": "Retrospective",
-        "description": "Past harvests and reviews by month",
+        "description": "What was harvested and reviewed each month",
         "latest_href": "latest/retrospective/",
     },
     "institutions": {
         "suffix": "harvest-task-dashboard-institutions.html",
         "label": "Institutions",
-        "description": "Harvest records by institution",
+        "description": "Harvest records for each institution and source",
         "latest_href": "latest/institutions/",
     },
     "map-collections": {
         "suffix": "harvest-task-dashboard-map-collections.html",
         "label": "Map collections",
-        "description": "Scanned map collections by institution",
+        "description": "Scanned maps, grouped by institution",
         "latest_href": "latest/map-collections/",
     },
     "standalone": {
@@ -57,20 +57,24 @@ STANDARD_REPORT_TYPES = {
         "latest_href": "latest/standalone-websites/",
     },
 }
-# The boxes on the home page: heading, color, and reports.
-HOME_BOXES = (
-    ("Triage", "green", ("review", "todo")),
+LOGO = "static/BTAA-Geospatial-logo.png"
+# The most visited reports get their own boxes on the home page: report and color.
+FEATURED_REPORTS = (
+    ("retrospective", "orange"),
+    ("institutions", "green"),
+    ("map-collections", "purple"),
+)
+OTHER_REPORTS = (
     (
-        "Reports",
-        "blue",
+        "Batch harvest reports",
         (
-            "retrospective",
             f"workflow:{ARCGIS_WORKFLOW_SLUG}",
             f"workflow:{SOCRATA_WORKFLOW_SLUG}",
             f"workflow:{CKAN_WORKFLOW_SLUG}",
         ),
     ),
-    ("Lists", "purple", ("institutions", "map-collections", "standalone")),
+    ("Review queues", ("review", "todo")),
+    ("Other lists", ("standalone",)),
 )
 
 
@@ -168,6 +172,8 @@ def build_pages_site(
     output_dir.joinpath(".nojekyll").write_text("", encoding="utf-8")
 
     _copy_reports(reports, output_dir)
+    output_dir.joinpath(LOGO).parent.mkdir(exist_ok=True)
+    shutil.copy2(ROOT / LOGO, output_dir / LOGO)
     write_page(output_dir, render_home_page(reports, cycles, today))
     if cycles:
         write_page(
@@ -194,13 +200,9 @@ def _copy_reports(reports: dict[str, DashboardReport], output_dir: Path) -> None
 def render_home_page(
     reports: dict[str, DashboardReport], cycles: list[dict], today: date
 ) -> str:
-    boxes = [
-        {
-            "heading": heading,
-            "color": color,
-            "reports": [reports[k] for k in keys if k in reports],
-        }
-        for heading, color, keys in HOME_BOXES
+    others = [
+        (name, [reports[k] for k in keys if k in reports])
+        for name, keys in OTHER_REPORTS
     ]
     return render_saved_page(
         "live_home.html",
@@ -209,7 +211,11 @@ def render_home_page(
         cycles=[
             group for group in group_cycles(cycles, today) if group["timing"] != "past"
         ],
-        boxes=[box for box in boxes if box["reports"]],
+        featured=[
+            (reports[key], color) for key, color in FEATURED_REPORTS if key in reports
+        ],
+        others=[(name, items) for name, items in others if items],
+        logo_url=LOGO,
     )
 
 
@@ -220,6 +226,7 @@ def render_collection_cycles_page(
         "live_collection_cycles.html",
         title="Collection Cycles",
         home_url=home_url,
+        logo_url=home_url + LOGO,
         cycles=group_cycles(cycles, today),
     )
 
@@ -244,6 +251,7 @@ def write_workflow_report_pages(
             "live_report_dates.html",
             title=f"{reports[0].label} harvest reports",
             years=years,
+            logo_url="../../" + LOGO,
         )
         write_page(output_dir / "workflows" / workflow_slug, html)
 

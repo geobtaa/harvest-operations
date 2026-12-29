@@ -1,4 +1,6 @@
 {% extends "saved_page.html" %}
+{% from "macros.html" import program_logo %}
+{% block logo %}{{ program_logo(logo_url) }}{% endblock %}
 {% block intro %}Choose a date to see that harvest's results.{% endblock %}
 {% block content %}
 <main>

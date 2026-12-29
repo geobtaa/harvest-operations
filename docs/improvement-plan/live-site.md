@@ -23,10 +23,10 @@ Use the local dashboard's look: compact boxes with colored headings.
 
 **Homepage**
 
-- A short header with the title and the date it was last updated.
-- A Collection Cycles strip like the local one: the current cycle, its focus areas, and
-  their statuses. The next cycle appears below it once it has been added.
-- Three colored boxes for Triage, Reports, and Lists, each with one heading.
+- A short header with the title, the program logo, and the date it was last updated.
+- The most visited pages come first: a Collection Cycles box with the current and next
+  cycles, then boxes for Retrospective, Institutions, and Map collections.
+- Batch harvest reports, Triage, To do, and Websites are in a plainer box below.
 - Publishing notes move to the README.
 
 **Collection Cycles page**

@@ -15,6 +15,7 @@ on:
       - "templates/macros.html"
       - "static/dashboard.css"
       - "static/task-pages.css"
+      - "static/BTAA-Geospatial-logo.png"
       - ".github/workflows/publish-dashboard-pages.yml"
   workflow_dispatch:
 
