@@ -25,6 +25,7 @@ unpublished. Those come first.
 | 4 | Align the harvesters | Medium | [Harvesters](improvement-plan/harvesters.md) |
 | 5 | Refresh the dashboard | Medium | [Dashboard](improvement-plan/dashboard.md) |
 | 6 | Simplify the largest files | Large, optional | [Task dashboard](improvement-plan/task-dashboard.md), [other files](improvement-plan/harvesters.md#later-the-largest-files) |
+| 7 | Refresh the live dashboard and Collection Cycles | Medium | [Live site](improvement-plan/live-site.md) |
 
 Each step can be its own pull request, or several small ones. Harvests can
 continue between steps.
@@ -87,8 +88,8 @@ Nothing runs them automatically today.
 ### 6. Simplify the largest files (optional)
 
 **Status:** The [task dashboard](improvement-plan/task-dashboard.md) was finished on
-2026-12-29, and so were the shared curation steps. The PASDA harvester is the only
-[large file](improvement-plan/harvesters.md#later-the-largest-files) left to consider.
+2026-12-29, and so were the shared curation steps. The PASDA harvester, the only
+[large file](improvement-plan/harvesters.md#later-the-largest-files) left, is deferred.
 
 1. Remove unused code. *Done 2026-12-29.*
 2. Retire the pages that nothing links to. *Done 2026-12-29.*
@@ -99,7 +100,16 @@ Nothing runs them automatically today.
 5. Split what is left into smaller files. *Done 2026-12-29.*
 6. Move the steps that the curation pipelines share into one file. *Done 2026-12-29.*
 
-The PASDA file is also large. It works, so it can wait for the harvester refactor.
+The PASDA file is also large. It works, so it is deferred until the harvester refactor.
+
+### 7. Refresh the live dashboard and Collection Cycles
+
+**Status:** Planned on 2026-12-29.
+
+- Give the public homepage and the Collection Cycles page the look of the local
+  dashboard, with one heading per box and no small capitals labels.
+- Keep several cycles: current, next, and past.
+- Add a page to the local dashboard for adding the next cycle and checking off items.
 
 ## Ground rules
 
