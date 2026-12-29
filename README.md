@@ -33,7 +33,7 @@ The repository includes:
 | `harvesters/` | Source-specific harvester implementations such as ArcGIS, CKAN, Socrata, PASDA, HDX, OAI-QDC, and others. |
 | `harvesters/base.py` | Shared base class for the common harvest pipeline. |
 | `routers/` | FastAPI routers, including job execution endpoints such as `/jobs/{job_id}/stream` and `/jobs/{job_id}/run`. |
-| `static/` | The OAI-PMH page, plus shared styles and scripts. |
+| `static/` | Styles and scripts for the web pages. |
 | `templates/` | The home page, the curation page, the one template used for every harvester page, and the options some of them offer. |
 | `config/` | YAML job definitions. These connect a job id to a harvester type plus the input and output file paths it should use. A `page:` section holds the text for the harvester's page. |
 | `schemas/` | Metadata schema files, schema maps, controlled value files, and other schema-support assets. |
@@ -82,8 +82,8 @@ between sources are in `SOURCES` in `routers/curation.py`.
 
 The **OAI-PMH Harvester** page follows the same source-job model for university
 repositories. It discovers every `type: oai_qdc` YAML in `config/`, creates new
-source jobs from `config/templates/oai_pmh.yaml`, and exposes validation,
-Identify, ListSets discovery, atomic XML download, and output-building stages.
+settings files from `config/templates/oai_pmh.yaml`, and has a button for each step:
+checking the settings and connection, listing collections, downloading, and building.
 See `harvesters/oai_pmh_jobs.md` for the job schema and terminal commands.
 
 The [Oregon Digital maps workflow](harvesters/oregon_digital_workflow.md)

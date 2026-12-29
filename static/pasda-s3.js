@@ -3,7 +3,7 @@
   const panel = document.getElementById("pasda-s3-workflow");
   panel.innerHTML = `
     <style>
-      #pasda-s3-workflow { max-width: 1000px; margin: 2em 0; padding: 1.2em; border: 1px solid #bbb; border-radius: 6px; }
+      #pasda-s3-workflow { margin: 2em 0; padding: 1.2em; border: 1px solid #bbb; border-radius: 6px; }
       #pasda-s3-workflow p { line-height: 1.5; }
       #pasda-s3-workflow button { padding: .5em .8em; margin: .5em .4em .5em 0; }
       #pasda-s3-workflow input[type="text"] { width: min(90%, 430px); padding: .5em; }

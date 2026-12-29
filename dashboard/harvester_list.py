@@ -41,7 +41,7 @@ HARVESTERS = {
         },
         {
             "label": "OAI-PMH",
-            "url": "/static/oai-qdc.html",
+            "url": "/harvesters/oai-pmh",
             "record_workflows": ("py_oaipmh", "py_oai_pmh", "py_oai_qdc"),
         },
         {"label": "uMedia", "url": "/harvesters/umedia", "record": "harvest_05d-01_py"},

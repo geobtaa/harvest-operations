@@ -21,15 +21,26 @@ app = FastAPI()
 # Register routers
 app.include_router(home_router.router)
 app.include_router(jobs_router.router)
+# Before the harvester pages, whose address would match /harvesters/oai-pmh first.
+app.include_router(oai_pmh_router.router)
 app.include_router(harvester_pages_router.router)
 app.include_router(curation_router.router)
-app.include_router(oai_pmh_router.router)
 app.include_router(pasda_s3_router.router)
 
 app.add_exception_handler(FileNotFoundError, home_router.missing_file)
 
+
+class CurrentStaticFiles(StaticFiles):
+    """Have browsers check for a newer copy, so a page never uses an old style or script."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 # Mount static files at /static
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", CurrentStaticFiles(directory="static"), name="static")
 
 
 @app.get("/collection-priorities", response_class=HTMLResponse)

@@ -10,7 +10,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import signal
 import sys
+import traceback
 import xml.etree.ElementTree as ET
 from typing import Any
 
@@ -29,6 +31,11 @@ from scripts.oai_download import (  # noqa: E402
     write_text,
 )
 from scripts.oai_list_sets import fetch_all_sets  # noqa: E402
+from scripts.run_harvest import (  # noqa: E402
+    finish_saving_before_stopping,
+    keep_mac_awake,
+    summarize_results,
+)
 from utils.oai_pmh import (  # noqa: E402
     ALL_RECORDS_SET,
     load_configured_sets,
@@ -526,7 +533,9 @@ def run_harvest(
         f"[OAI-PMH] Harvesting {len(selected_sets)} configured set(s) "
         f"for {config['source_name']}."
     )
-    results = OaiQdcHarvester(run_config).harvest_pipeline()
+    harvester = OaiQdcHarvester(run_config)
+    finish_saving_before_stopping(harvester)
+    results = harvester.harvest_pipeline()
     return {
         key: value
         for key, value in results.items()
@@ -575,7 +584,7 @@ def execute_stage(
             else:
                 print(
                     f"[OAI-PMH] Base configuration is valid for {config['source_name']}. "
-                    "No sets are configured yet; run Discover sets, copy the desired "
+                    "No sets are configured yet; list the collections, copy the desired "
                     "setSpec into the YAML, save, and validate again before downloading."
                 )
         elif stage == "identify":
@@ -621,6 +630,24 @@ def execute_stage(
         raise
 
 
+def summarize_stage(stage: str, result: dict[str, Any]) -> dict[str, Any] | None:
+    """List the files and counts from a stage, for the web page to show."""
+    if stage == "discover":
+        return {"files": [], "counts": {"Sets found": result["set_count"]}}
+    if stage not in {"download", "harvest", "all"}:
+        return None
+    download = result if stage == "download" else result.get("download", {})
+    harvest = result if stage == "harvest" else result.get("harvest", {})
+    counts = {
+        "Pages downloaded": download.get("page_count"),
+        "Companion pages": download.get("companion_page_count"),
+        "Files listed": download.get("dspace_file_count"),
+    }
+    summary = summarize_results(harvest)
+    summary["counts"] = {name: n for name, n in counts.items() if n} | summary["counts"]
+    return summary
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run a staged OAI-PMH source job.")
     parser.add_argument("config", type=Path, help="Path to an OAI-PMH YAML job.")
@@ -630,18 +657,29 @@ def build_parser() -> argparse.ArgumentParser:
         default=ALL_RECORDS_SET,
         help="Run one configured set; the default runs all configured sets.",
     )
+    parser.add_argument(
+        "--json-result", action="store_true", help="Print the results for a web page"
+    )
     return parser
 
 
 def main() -> int:
     args = build_parser().parse_args()
+    # Exit normally when asked to stop, so temporary files are removed.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     os.chdir(REPO_ROOT)
+    keep_mac_awake()
     try:
         result = execute_stage(args.config, args.stage, args.set_spec)
     except Exception as exc:
-        print(f"PIPELINE_ERROR: {type(exc).__name__}: {exc}", file=sys.stderr)
+        traceback.print_exc()
+        print(f"ERROR: {type(exc).__name__}: {exc}")
         return 1
-    print(f"PIPELINE_COMPLETE: {args.stage}: {json.dumps(result, sort_keys=True)}")
+    if args.json_result:
+        if summary := summarize_stage(args.stage, result):
+            print("RESULT " + json.dumps(summary))
+    else:
+        print(f"PIPELINE_COMPLETE: {args.stage}: {json.dumps(result, sort_keys=True)}")
     return 0
 
 

@@ -5,10 +5,16 @@ import yaml
 from starlette.routing import Match
 
 from main import app
+from tests.page_helpers import get
 
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "static"
+
+
+def test_browsers_check_for_new_styles_and_scripts() -> None:
+    status, headers, _ = get("/static/dashboard.css")
+    assert (status, headers["cache-control"]) == (200, "no-cache")
 
 
 def test_every_address_the_pages_call_exists() -> None:
