@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from harvesters.oai_qdc import OaiQdcHarvester
+from harvesters.oai_qdc import OaiQdcHarvester, oai_build_distributions
 from utils.metadata_reconciliation import reconcile
 from utils.umich_oai import collapse_umich_catalog_items
 
@@ -65,7 +65,12 @@ def test_group_across_xml_pages_keep_aliases_and_manifest(tmp_path):
     assert row["Creator"] == "Cartographer"
     manifest = "https://quod.lib.umich.edu/cgi/i/image/api/manifest/clark1ic:003281819"
     assert row["manifest"] == manifest
-    dist = harvester.oai_build_distributions(frame)
+    dist = oai_build_distributions(
+        frame,
+        harvester.config,
+        harvester.distribution_types,
+        harvester.source_id_prefix,
+    )
     assert dist.reference_type.tolist().count("iiif_manifest") == 1
     assert (
         dist.loc[dist.reference_type == "iiif_manifest", "distribution_url"].iloc[0]

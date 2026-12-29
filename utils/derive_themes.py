@@ -2,6 +2,24 @@ import pandas as pd
 import re
 
 
+def load_theme_map(themes_csv_path) -> dict[str, str]:
+    """Map each lowercase keyword to its theme. Return an empty map if it cannot be read."""
+    theme_map = {}
+    try:
+        themes_df = pd.read_csv(themes_csv_path, dtype=str).fillna('')
+        for _, row in themes_df.iterrows():
+            for keyword in row['Keyword'].split('|'):
+                clean_keyword = keyword.strip().lower()
+                if clean_keyword:
+                    theme_map[clean_keyword] = row['Theme']
+        print(f"[Base] Successfully loaded {len(theme_map)} theme keyword mappings.")
+    except FileNotFoundError:
+        print(f"[Base] Warning: Themes CSV not found at {themes_csv_path}. Themes will not be derived.")
+    except Exception as e:
+        print(f"[Base] Error loading themes CSV: {e}")
+    return theme_map
+
+
 def derive_themes_from_keywords(df: pd.DataFrame, theme_map: dict) -> pd.DataFrame:
     """
     Derives a 'Theme' by matching keywords from a provided map against

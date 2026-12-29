@@ -2,6 +2,12 @@ import re
 
 import pandas as pd
 
+from utils.field_values import (
+    join_field_values,
+    split_field_values,
+    unique_values,
+)
+
 
 def load_city_spatial_lookup(cities_csv_path, state):
     city_lookup = {}
@@ -195,6 +201,45 @@ def match_state_spatial(normalized_values, state_lookup, state_alias_lookup):
     return empty_match
 
 
+def load_nation_spatial_lookup(nations_csv_path):
+    """Build a lookup of country rows keyed by lowercase name and alternate name."""
+    lookup = {}
+    nations_df = pd.read_csv(nations_csv_path, encoding="utf-8", dtype=str).fillna("")
+    for _, row in nations_df.iterrows():
+        nation = {
+            "bounding_box": row.get("Bounding Box", ""),
+            "geometry": row.get("Geometry", ""),
+            "geonames": row.get("GeoNames ID", ""),
+        }
+        for name in (row.get("Label", ""), row.get("altLabel", "")):
+            if name.strip():
+                lookup[name.strip().lower()] = nation
+    return lookup
+
+
+def match_nation_spatial_values(place_names, nation_lookup, key):
+    """Return one field for each known country in a pipe-separated list of names."""
+    values = [
+        nation_lookup.get(name.strip().lower(), {}).get(key, "")
+        for name in str(place_names or "").split("|")
+    ]
+    return "|".join(value for value in values if value)
+
+
+def combine_bounding_boxes(bounding_boxes):
+    """Return one bounding box around all boxes in a pipe-separated list."""
+    boxes = [
+        coordinates
+        for coordinates in map(_bbox_coordinates, str(bounding_boxes or "").split("|"))
+        if coordinates
+    ]
+    if not boxes:
+        return ""
+
+    west, south, east, north = zip(*boxes)
+    return f"{min(west)},{min(south)},{max(east)},{max(north)}"
+
+
 def load_plss_bbox_lookup(plss_csv_path, state_abbr):
     plss_lookup = {}
     if not state_abbr:
@@ -235,6 +280,178 @@ def match_plss_bbox(normalized_values, plss_lookup):
         "has_plss": True,
         "bounding_box": plss_lookup.get(plss_key, ""),
     }
+
+
+def normalize_spatial_coverage(
+    df,
+    field_separators,
+    state="",
+    append_state="",
+    default_when_blank="",
+    replacements=None,
+):
+    """Rewrite place names as "State--Place" so they can match the lookup tables."""
+    if df.empty or "Spatial Coverage" not in df.columns:
+        return df
+
+    def normalize(value):
+        places = unique_values(
+            place
+            for raw_value in split_field_values(
+                "Spatial Coverage", value, field_separators
+            )
+            for place in _normalize_spatial_value(raw_value, state, replacements or {})
+        )
+        if not places and default_when_blank:
+            places = [default_when_blank]
+        places = _append_spatial_state(places, append_state)
+        return join_field_values("Spatial Coverage", places, field_separators)
+
+    df["Spatial Coverage"] = df["Spatial Coverage"].apply(normalize)
+    return df
+
+
+def add_spatial_matches(
+    df,
+    field_separators,
+    city_lookups,
+    county_lookups,
+    state_lookups,
+    plss_lookup,
+    use_geometry=True,
+):
+    """Fill blank Bounding Box, Geometry, and GeoNames from matched place names.
+
+    Each of the city, county, and state lookups is the pair of tables returned by
+    its load function.
+    """
+    if df.empty or "Spatial Coverage" not in df.columns:
+        return df
+
+    places = df["Spatial Coverage"].apply(
+        lambda value: split_field_values("Spatial Coverage", value, field_separators)
+    )
+    city_matches = places.apply(
+        lambda values: match_city_spatial(values, *city_lookups)
+    )
+    plss_matches = places.apply(
+        lambda values: match_plss_bbox(values, plss_lookup)
+    )
+    county_matches = places.apply(
+        lambda values: match_county_spatial(values, *county_lookups)
+    )
+    state_matches = places.apply(
+        lambda values: match_state_spatial(values, *state_lookups)
+    )
+
+    existing_bboxes = df.get("Bounding Box", pd.Series([""] * len(df)))
+    df["Bounding Box"] = [
+        _normalize_space(existing_value)
+        or plss_match.get("bounding_box", "")
+        or city_match.get("bounding_box", "")
+        or county_match.get("bounding_box", "")
+        or state_match.get("bounding_box", "")
+        for existing_value, city_match, county_match, plss_match, state_match in zip(
+            existing_bboxes,
+            city_matches,
+            county_matches,
+            plss_matches,
+            state_matches,
+        )
+    ]
+
+    existing_geometry = df.get("Geometry", pd.Series([""] * len(df)))
+    df["Geometry"] = [
+        _normalize_space(existing_value)
+        or (
+            city_match.get("geometry", "")
+            or (
+                ""
+                if plss_match.get("has_plss")
+                else county_match.get("geometry", "")
+                or state_match.get("geometry", "")
+            )
+            if use_geometry
+            else ""
+        )
+        for existing_value, city_match, county_match, plss_match, state_match in zip(
+            existing_geometry,
+            city_matches,
+            county_matches,
+            plss_matches,
+            state_matches,
+        )
+    ]
+
+    existing_geonames = df.get("GeoNames", pd.Series([""] * len(df)))
+    df["GeoNames"] = [
+        _normalize_space(existing_value)
+        or city_match.get("geonames", "")
+        or county_match.get("geonames", "")
+        or state_match.get("geonames", "")
+        for existing_value, city_match, county_match, state_match in zip(
+            existing_geonames,
+            city_matches,
+            county_matches,
+            state_matches,
+        )
+    ]
+
+    return df
+
+
+def _normalize_spatial_value(value, state, replacements):
+    clean_value = _normalize_space(value)
+    if not clean_value:
+        return []
+
+    parts = [
+        part
+        for raw_part in re.split(r"\s*--\s*", clean_value)
+        if (part := replacements.get(raw_part, raw_part))
+    ]
+    if parts and parts[0].lower() == "united states":
+        parts = parts[1:]
+
+    if not parts:
+        return []
+
+    if len(parts) == 1:
+        single_value = parts[0]
+        if state and single_value.endswith(" County"):
+            return [f"{state}--{single_value}"]
+        return [single_value]
+
+    parent_place = parts[0]
+    child_parts = parts[1:]
+    if child_parts[0].endswith("County") and len(child_parts) > 1:
+        return [
+            f"{parent_place}--{child_parts[0]}",
+            f"{parent_place}--{'--'.join(child_parts[1:])}",
+        ]
+
+    return [f"{parent_place}--{'--'.join(child_parts)}"]
+
+
+def _append_spatial_state(values, append_state):
+    append_state = _normalize_space(append_state)
+    if not append_state:
+        return values
+
+    normalized_values = unique_values(values)
+    append_state_lower = append_state.lower()
+    if any(value.lower() == append_state_lower for value in normalized_values):
+        return normalized_values
+
+    state_pattern = re.compile(rf"\b{re.escape(append_state_lower)}\b")
+    if any(
+        value.lower().startswith(f"{append_state_lower}--")
+        or state_pattern.search(value.lower())
+        for value in normalized_values
+    ):
+        normalized_values.append(append_state)
+
+    return unique_values(normalized_values)
 
 
 def _resolve_city_lookup_key(value, city_lookup, city_alias_lookup):

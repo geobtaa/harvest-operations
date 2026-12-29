@@ -9,19 +9,19 @@ functions belong in `utils/` or at the end of the file.
 
 | Harvester | Follows the template? | What to change |
 | --- | --- | --- |
-| ArcGIS | Yes | Replace copied functions with the shared versions |
-| CKAN | Yes | Share the report code |
-| Socrata | Yes | Share the report code |
+| ArcGIS | Yes | Done: uses the shared upload and report code |
+| CKAN | Yes | Done: uses the shared report code |
+| Socrata | Yes | Done: uses the shared report code |
 | uMedia | Yes | Add to the harvester list |
 | PGC | Yes | Add to the harvester list; add a page |
 | OGM Wisconsin | Mostly | Default values are set in the wrong step |
 | PASDA | Partly | Most template steps are empty; the work happens in `write_outputs` |
 | Standalone websites | Partly | A link checker, not a harvester; document it as an exception |
-| HDX | No | Move 7 extra methods; remove its copy of the theme loader |
-| OGM Aardvark | No | Move 12 extra methods; remove its copy of the theme loader |
-| Hyrax | No | Move 20 extra methods; add a page if still used |
-| Chicago Luna | No | Move 23 extra methods; its page still calls it a "skeleton" |
-| OAI | No | Move 59 extra methods; do this one last |
+| HDX | Yes | Done on 2026-12-28 |
+| OGM Aardvark | Yes | Done on 2026-12-28 |
+| Hyrax | Yes | Methods moved on 2026-12-28; still in use for Oregon Digital, so add a page |
+| Chicago Luna | Yes | Done on 2026-12-28 |
+| OAI | Yes | Done on 2026-12-28; used for several sites |
 
 ISGS and PASDA Portal are not listed because they are being
 [deprecated](#deprecated-harvesters).
@@ -29,6 +29,8 @@ ISGS and PASDA Portal are not listed because they are being
 ## Work to do
 
 ### 1. Share the copied code
+
+**Status:** Done on 2026-12-28.
 
 - **Registry and uploads.** 19 ArcGIS functions are copies, or near copies, of
   functions in `utils/registry_uploads.py` and `utils/harvester_helpers.py`.
@@ -52,10 +54,27 @@ Move them out of the class, one harvester per pull request, from smallest to
 largest: HDX, OGM Aardvark, Hyrax, Chicago Luna, OAI. Compare the output
 files before and after each move; they should match.
 
+**Status:** HDX was done on 2026-12-28. A run on the real HDX download (14,568 records)
+gave identical files before and after.
+
+OGM Aardvark was done on 2026-12-28. Runs on the Texas, Wisconsin-Milwaukee, Cornell,
+and Princeton repositories gave identical results before and after, in every mode.
+
+Hyrax was done on 2026-12-28. The saved Oregon Digital records and 600 made-up records
+gave identical results before and after.
+
+Chicago Luna was done on 2026-12-28. Its saved data was not on this computer, so 8,300
+made-up records were used, many with real map titles. The results were identical before
+and after.
+
+OAI was done on 2026-12-28. The saved Maryland, Michigan, and Minnesota (UDC) records
+and about 5,200 made-up records gave identical results before and after. The made-up
+records covered Iowa, Washington, and settings that no current site uses.
+
 ### 4. Keep them aligned
 
-Add one test that fails if a harvester class has a method outside the template.
-Then the rule is checked automatically, whoever or whatever writes the code.
+**Status:** Added on 2026-12-28 as `tests/test_harvester_template.py`. It fails if a
+harvester class has a method outside the template.
 
 ## Deprecated harvesters
 
@@ -94,7 +113,6 @@ Portal. Keep them, with a note saying so.
 | `harvesters/pasda.py` | 4,640 | XML parsing, file matching, and registry |
 | `curation/src/curation/mncommons_curation_pipeline.py` | 2,456 | Shared curation steps |
 | `curation/src/curation/arcgis_curation_pipeline.py` | 2,259 | Shared curation steps |
-| `harvesters/oai_qdc.py` | 1,864 | Crosswalk, spatial, and distributions |
 
 The CKAN and Socrata curation pipelines already import shared steps from the
 ArcGIS one. Moving those steps into a neutral file, such as

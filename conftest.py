@@ -23,7 +23,7 @@ CATEGORIES = {
 FILES = {
     "harvests": """
         arcgis_harvester arcgis_parent_context base_harvester build_uploads
-        ckan_harvester dataframe_priority hdx_harvester main_arcgis
+        ckan_harvester dataframe_priority harvester_template hdx_harvester main_arcgis
         run_arcgis_review socrata_harvester standalone_websites_harvester
     """,
     "pasda": "pasda_harvester pasda_s3_dashboard reprocess_pasda s3_xml",
@@ -37,8 +37,8 @@ FILES = {
         build_dashboard_pages_site harvest_task_dashboard sync_issue_project_iteration
     """,
     "occasional": """
-        oai_list_sets oai_pmh_pipeline oai_qdc ogm_aardvark_harvester
-        ogm_wisc_harvester pasda_portal_harvester pgc_harvester umd_oai_rdf
+        chicago_luna_harvester hyrax_harvester oai_list_sets oai_pmh_pipeline oai_qdc
+        ogm_aardvark_harvester ogm_wisc_harvester pasda_portal_harvester pgc_harvester umd_oai_rdf
         umedia_harvester umich_oai
     """,
     "pages": """

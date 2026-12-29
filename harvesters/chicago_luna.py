@@ -14,41 +14,77 @@ from utils.distribution_writer import generate_secondary_table
 from utils.temporal_fields import create_date_range
 
 
+EMPTY_PRIMARY_COLUMNS = [
+    "ID",
+    "Identifier",
+    "Title",
+    "Description",
+    "Creator",
+    "Keyword",
+    "Access Rights",
+    "Resource Class",
+    "Resource Type",
+    "Format",
+    "Language",
+    "Publisher",
+    "Provider",
+    "Temporal Coverage",
+    "Date Issued",
+    "Date Range",
+    "Spatial Coverage",
+    "Bounding Box",
+    "Spatial Resolution as Text",
+    "manifest",
+    "iiif",
+    "image",
+    "thumbnail",
+    "information",
+]
+# Words that suggest a title's language. Each is a regular expression for a whole word.
+LANGUAGE_WORDS = {
+    "fre": [
+        r"carte", r"cartes", r"plan", r"plans", r"feuille", r"feuilles", r"dress[eé]",
+        r"grav[eé]", r"publi[eé]", r"d[ée]partement", r"arrondissement", r"commune",
+        r"chemin", r"environs", r"g[eé]ographique", r"[eé]chelle",
+    ],
+    "eng": [
+        r"chicago", r"map", r"maps", r"atlas", r"plat", r"plats", r"chart", r"census",
+        r"postal", r"insurance", r"fire insurance", r"land use", r"drainage", r"street",
+        r"streets", r"avenue", r"avenues", r"road", r"roads", r"highway", r"highways",
+        r"ward", r"wards", r"precinct", r"precincts", r"election", r"elections",
+        r"soil", r"geologic", r"county", r"counties", r"city", r"cities", r"town",
+        r"towns", r"township", r"townships", r"survey", r"surveys", r"topographic",
+        r"sheet", r"sheets", r"quadrangle", r"quadrangles", r"railroad", r"railroads",
+        r"harbor", r"river", r"rivers", r"lake", r"lakes", r"territory", r"state",
+        r"states", r"geological survey", r"united states", r"department", r"vicinity",
+    ],
+    "ger": [
+        r"karte", r"karten", r"plan von", r"blatt", r"blätter", r"deutschland",
+        r"preussen", r"gezeichnet", r"herausgegeben", r"fluss", r"gebiet",
+    ],
+    "rus": [
+        r"karta", r"rossi[ī]i", r"rossiiskoi", r"evrop[eĭ]+", r"guberni[ī]",
+        r"ui[e͡]zdam", r"oblast", r"selo", r"sel[ʹ']skikh", r"uchilishch",
+        r"naseleni[ī]", r"vozrasta", r"goda", r"sostavil[ai]?", r"statisticheskago",
+        r"komiteta", r"petrovski[ĭ]?", r"dubrovski[ĭ]?", r"t[s͡]entral[ʹ']nago",
+    ],
+    "lat": [
+        r"tabula", r"tabulae", r"orbis", r"terrae", r"imperii", r"nova", r"novum",
+        r"americae", r"europae", r"asiae", r"africae", r"septentrionalis",
+        r"meridionalis", r"insula", r"insulae", r"cosmographia",
+    ],
+}
+# Accented letters count as two matching words.
+LANGUAGE_ACCENTS = {"fre": "[àâçéèêëîïôùûüœæ]", "ger": "[äöüß]"}
+
+
 class ChicagoLunaHarvester(BaseHarvester):
     """
     Harvester for a University of Chicago LUNA IIIF collection.
 
-    This currently maps collection item references into a minimal schema-compatible
-    table. The upstream endpoint may return an access verification page instead of
-    IIIF JSON, so this class handles that case by returning an empty collection.
+    It reads the JSON saved by scripts/chicago_luna_download.py, or a raw CSV from an
+    earlier run when input_csv is set and the file exists. Each canvas becomes a record.
     """
-
-    EMPTY_PRIMARY_COLUMNS = [
-        "ID",
-        "Identifier",
-        "Title",
-        "Description",
-        "Creator",
-        "Keyword",
-        "Access Rights",
-        "Resource Class",
-        "Resource Type",
-        "Format",
-        "Language",
-        "Publisher",
-        "Provider",
-        "Temporal Coverage",
-        "Date Issued",
-        "Date Range",
-        "Spatial Coverage",
-        "Bounding Box",
-        "Spatial Resolution as Text",
-        "manifest",
-        "iiif",
-        "image",
-        "thumbnail",
-        "information",
-    ]
 
     def __init__(self, config):
         super().__init__(config)
@@ -57,12 +93,9 @@ class ChicagoLunaHarvester(BaseHarvester):
         self.input_json = self.config.get("input_json", "inputs/chicago_luna.json")
         self.raw_canvas_df = pd.DataFrame()
 
-    def load_reference_data(self):
-        super().load_reference_data()
-
     def fetch(self):
         if self.input_csv and os.path.exists(self.input_csv):
-            records = self.chicago_luna_load_raw_csv()
+            records = chicago_luna_load_raw_csv(self.input_csv)
             print(
                 f"[Chicago Luna] Loaded {len(records)} raw canvas records "
                 f"from {self.input_csv}"
@@ -76,7 +109,7 @@ class ChicagoLunaHarvester(BaseHarvester):
             )
             return []
 
-        bundle = self.chicago_luna_load_bundle()
+        bundle = chicago_luna_load_bundle(self.input_json)
         print(
             f"[Chicago Luna] Loaded {len(bundle.get('manifests', []))} manifests "
             f"from {self.input_json}"
@@ -90,24 +123,23 @@ class ChicagoLunaHarvester(BaseHarvester):
         if not isinstance(raw_data, dict):
             return []
 
-        return self.chicago_luna_parse_bundle(raw_data)
-
-    def flatten(self, harvested_metadata):
-        return harvested_metadata
+        return chicago_luna_parse_bundle(
+            raw_data, self.config.get("name", "Chicago Luna"), self.collection_url
+        )
 
     def build_dataframe(self, parsed_data):
         self.raw_canvas_df = pd.DataFrame(parsed_data)
 
         if not parsed_data:
             print("[Chicago Luna] No local manifest records found. Returning an empty dataframe.")
-            return pd.DataFrame(columns=self.EMPTY_PRIMARY_COLUMNS)
+            return pd.DataFrame(columns=EMPTY_PRIMARY_COLUMNS)
 
-        self.raw_canvas_df = self.chicago_luna_enrich_raw_dataframe(self.raw_canvas_df)
+        self.raw_canvas_df = self.raw_canvas_df.pipe(chicago_luna_parse_format_column)
         mapped_rows = [
-            self.chicago_luna_build_schema_row(record)
+            chicago_luna_build_schema_row(record, self.collection_url)
             for record in self.raw_canvas_df.to_dict(orient="records")
         ]
-        return pd.DataFrame(mapped_rows).reindex(columns=self.EMPTY_PRIMARY_COLUMNS)
+        return pd.DataFrame(mapped_rows).reindex(columns=EMPTY_PRIMARY_COLUMNS)
 
     def derive_fields(self, df):
         df = super().derive_fields(df)
@@ -124,7 +156,6 @@ class ChicagoLunaHarvester(BaseHarvester):
 
     def add_defaults(self, df):
         df = super().add_defaults(df)
-        df["Code"] = df.get("Code", "12d-00")
         df["Member Of"] = df.get("Member Of", "64bd8c4c-8e60-4956-b43d-bdc3f93db488")
         df["Is Part Of"] = df.get("Is Part Of", "")
         return df
@@ -143,14 +174,6 @@ class ChicagoLunaHarvester(BaseHarvester):
         )
         return df
 
-    def clean(self, df):
-        df = super().clean(df)
-        return df
-
-    def validate(self, df):
-        df = super().validate(df)
-        return df
-
     def write_outputs(self, primary_df, distributions_df=None):
         distributions_df = generate_secondary_table(primary_df.copy(), self.distribution_types)
         results = super().write_outputs(primary_df, distributions_df)
@@ -167,588 +190,367 @@ class ChicagoLunaHarvester(BaseHarvester):
 
         return results
 
-# --- Chicago Luna-Specific Functions --- #
 
-    def chicago_luna_load_bundle(self):
-        with open(self.input_json, encoding="utf-8") as handle:
-            return json.load(handle)
+# Custom functions for this harvester
 
-    def chicago_luna_load_raw_csv(self):
-        with open(self.input_csv, encoding="utf-8", newline="") as handle:
-            reader = csv.DictReader(handle)
-            return [row for row in reader]
 
-    def chicago_luna_parse_bundle(self, bundle):
-        collection_title = self._extract_label(bundle.get("label")) or self.config.get("name", "Chicago Luna")
-        parsed_items = []
+def chicago_luna_load_bundle(input_json):
+    with open(input_json, encoding="utf-8") as handle:
+        return json.load(handle)
 
-        for manifest_json in bundle.get("manifests", []):
-            if not isinstance(manifest_json, dict):
+
+def chicago_luna_load_raw_csv(input_csv):
+    with open(input_csv, encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def chicago_luna_parse_bundle(bundle, default_title, collection_url):
+    """Return one raw record for each canvas in the saved manifests."""
+    collection_title = chicago_luna_label_text(bundle.get("label")) or default_title
+    parsed_items = []
+
+    for manifest_json in bundle.get("manifests", []):
+        if not isinstance(manifest_json, dict):
+            continue
+
+        canvas_records = chicago_luna_extract_canvas_records(
+            manifest_json=manifest_json,
+            collection_title=collection_title,
+            collection_url=collection_url,
+        )
+        parsed_items.extend(canvas_records)
+        print(
+            f"[Chicago Luna] Manifest {chicago_luna_resource_id(manifest_json)} "
+            f"yielded {len(canvas_records)} canvas records."
+        )
+
+    print(f"[Chicago Luna] Parsed {len(parsed_items)} collection items.")
+    return parsed_items
+
+
+def chicago_luna_extract_canvas_records(manifest_json, collection_title, collection_url):
+    manifest_id = chicago_luna_resource_id(manifest_json)
+    manifest_label = chicago_luna_label_text(manifest_json.get("label"))
+    manifest_related = chicago_luna_first_url(manifest_json.get("related"))
+    manifest_service = chicago_luna_first_url(manifest_json.get("service"))
+    manifest_attribution = chicago_luna_label_text(manifest_json.get("attribution"))
+
+    records = []
+    for sequence_index, sequence in enumerate(manifest_json.get("sequences", [])):
+        if not isinstance(sequence, dict):
+            continue
+
+        for canvas_index, canvas in enumerate(sequence.get("canvases", [])):
+            if not isinstance(canvas, dict):
                 continue
 
-            canvas_records = self.chicago_luna_extract_canvas_records(
-                manifest_json=manifest_json,
-                collection_title=collection_title,
+            metadata_map = chicago_luna_metadata_map(canvas.get("metadata", []))
+            image_resource = chicago_luna_first_image_resource(canvas.get("images", []))
+            image_service = chicago_luna_first_url(image_resource.get("service"))
+            image_url = chicago_luna_resource_id(image_resource) or chicago_luna_resource_id(canvas.get("thumbnail"))
+            canvas_descriptions = metadata_map.get("description", [])
+
+            records.append(
+                {
+                    "collection_title": collection_title,
+                    "manifest_id": manifest_id,
+                    "manifest_label": manifest_label,
+                    "manifest_attribution": manifest_attribution,
+                    "manifest_related": manifest_related,
+                    "manifest_service": manifest_service,
+                    "manifest_json": json.dumps(manifest_json, ensure_ascii=True),
+                    "canvas_index": canvas_index,
+                    "sequence_index": sequence_index,
+                    "canvas_id": chicago_luna_resource_id(canvas),
+                    "canvas_type": canvas.get("@type") or canvas.get("type", ""),
+                    "canvas_label": chicago_luna_label_text(canvas.get("label")),
+                    "canvas_description": chicago_luna_label_text(canvas.get("description")),
+                    "canvas_metadata_json": json.dumps(canvas.get("metadata", []), ensure_ascii=True),
+                    "canvas_images_json": json.dumps(canvas.get("images", []), ensure_ascii=True),
+                    "canvas_json": json.dumps(canvas, ensure_ascii=True),
+                    "canvas_thumbnail": chicago_luna_resource_id(canvas.get("thumbnail")),
+                    "canvas_width": canvas.get("width", ""),
+                    "canvas_height": canvas.get("height", ""),
+                    "call_number": "|".join(metadata_map.get("call number", [])),
+                    "filename": "|".join(metadata_map.get("filename", [])),
+                    "identifier_text": "|".join(metadata_map.get("identifier", [])),
+                    "title_text": "|".join(metadata_map.get("title", [])),
+                    "creator": "|".join(metadata_map.get("creator", [])),
+                    "subject": "|".join(metadata_map.get("subject", [])),
+                    "description_text": "|".join(canvas_descriptions),
+                    "publisher_text": "|".join(metadata_map.get("publisher", [])),
+                    "date_text": "|".join(metadata_map.get("date", [])),
+                    "type_text": "|".join(metadata_map.get("type", [])),
+                    "format_text": "|".join(metadata_map.get("format", [])),
+                    "coverage_text": "|".join(metadata_map.get("coverage", [])),
+                    "source_id": manifest_id,
+                    "source_title": chicago_luna_label_text(canvas.get("label")) or manifest_label,
+                    "source_summary": chicago_luna_label_text(canvas.get("description")) or "|".join(canvas_descriptions),
+                    "manifest": manifest_id,
+                    "iiif": image_service,
+                    "image": image_url,
+                    "thumbnail": chicago_luna_resource_id(canvas.get("thumbnail")),
+                    "information": manifest_related or manifest_id or collection_url,
+                }
             )
-            parsed_items.extend(canvas_records)
-            print(
-                f"[Chicago Luna] Manifest {self._extract_resource_id(manifest_json)} "
-                f"yielded {len(canvas_records)} canvas records."
-            )
 
-        print(f"[Chicago Luna] Parsed {len(parsed_items)} collection items.")
-        return parsed_items
+    return records
 
-    def chicago_luna_extract_canvas_records(self, manifest_json, collection_title=""):
-        manifest_id = self._extract_resource_id(manifest_json)
-        manifest_label = self._extract_label(manifest_json.get("label"))
-        manifest_related = self._extract_first_url(manifest_json.get("related"))
-        manifest_service = self._extract_first_url(manifest_json.get("service"))
-        manifest_attribution = self._extract_label(manifest_json.get("attribution"))
 
-        records = []
-        for sequence_index, sequence in enumerate(manifest_json.get("sequences", [])):
-            if not isinstance(sequence, dict):
-                continue
+def chicago_luna_build_schema_row(record, collection_url):
+    """Map one raw canvas record to the output schema."""
 
-            for canvas_index, canvas in enumerate(sequence.get("canvases", [])):
-                if not isinstance(canvas, dict):
-                    continue
+    def text(name, default=""):
+        value = record.get(name)
+        return default if pd.isna(value) else value
 
-                metadata_map = self._metadata_to_multimap(canvas.get("metadata", []))
-                image_resource = self._extract_first_image_resource(canvas.get("images", []))
-                image_service = self._extract_first_url(image_resource.get("service"))
-                image_url = self._extract_resource_id(image_resource) or self._extract_thumbnail(canvas.get("thumbnail"))
-                canvas_descriptions = metadata_map.get("description", [])
+    record_id = chicago_luna_record_id(text("canvas_id") or text("manifest_id"))
+    title = text("title_text") or text("canvas_label") or record_id
+    years = chicago_luna_years(text("date_text"))
+    return {
+        "ID": record_id,
+        "Identifier": text("identifier_text") or text("manifest_id"),
+        "Title": title,
+        "Description": chicago_luna_join_values(
+            [text("description_text"), text("format_description_text"), text("canvas_description")]
+        ),
+        "Creator": text("creator"),
+        "Keyword": text("subject"),
+        "Access Rights": "Public",
+        "Resource Class": "Maps",
+        "Resource Type": chicago_luna_clean_resource_type(text("type_text")),
+        "Format": "JPEG",
+        "Language": chicago_luna_detect_language(title),
+        "Publisher": chicago_luna_clean_publisher(text("publisher_text")),
+        "Provider": "University of Chicago",
+        "Temporal Coverage": "-".join(years if len(years) < 2 else [years[0], years[-1]]),
+        "Date Issued": years[0] if years else "",
+        "Date Range": "",
+        "Spatial Coverage": chicago_luna_clean_spatial_coverage(text("coverage_text")),
+        "Bounding Box": text("temp-Bbox"),
+        "Spatial Resolution as Text": text("Spatial Resolution as Text"),
+        "manifest": text("manifest_id"),
+        "iiif": text("iiif"),
+        "image": text("image"),
+        "thumbnail": text("thumbnail"),
+        "information": text("information", collection_url),
+    }
 
-                records.append(
-                    {
-                        "collection_title": collection_title,
-                        "manifest_id": manifest_id,
-                        "manifest_label": manifest_label,
-                        "manifest_attribution": manifest_attribution,
-                        "manifest_related": manifest_related,
-                        "manifest_service": manifest_service,
-                        "manifest_json": json.dumps(manifest_json, ensure_ascii=True),
-                        "canvas_index": canvas_index,
-                        "sequence_index": sequence_index,
-                        "canvas_id": self._extract_resource_id(canvas),
-                        "canvas_type": canvas.get("@type") or canvas.get("type", ""),
-                        "canvas_label": self._extract_label(canvas.get("label")),
-                        "canvas_description": self._extract_label(canvas.get("description")),
-                        "canvas_metadata_json": json.dumps(canvas.get("metadata", []), ensure_ascii=True),
-                        "canvas_images_json": json.dumps(canvas.get("images", []), ensure_ascii=True),
-                        "canvas_json": json.dumps(canvas, ensure_ascii=True),
-                        "canvas_thumbnail": self._extract_thumbnail(canvas.get("thumbnail")),
-                        "canvas_width": canvas.get("width", ""),
-                        "canvas_height": canvas.get("height", ""),
-                        "call_number": "|".join(metadata_map.get("call number", [])),
-                        "filename": "|".join(metadata_map.get("filename", [])),
-                        "identifier_text": "|".join(metadata_map.get("identifier", [])),
-                        "title_text": "|".join(metadata_map.get("title", [])),
-                        "creator": "|".join(metadata_map.get("creator", [])),
-                        "subject": "|".join(metadata_map.get("subject", [])),
-                        "description_text": "|".join(canvas_descriptions),
-                        "publisher_text": "|".join(metadata_map.get("publisher", [])),
-                        "date_text": "|".join(metadata_map.get("date", [])),
-                        "type_text": "|".join(metadata_map.get("type", [])),
-                        "format_text": "|".join(metadata_map.get("format", [])),
-                        "coverage_text": "|".join(metadata_map.get("coverage", [])),
-                        "source_id": manifest_id,
-                        "source_title": self._extract_label(canvas.get("label")) or manifest_label,
-                        "source_summary": self._extract_label(canvas.get("description")) or "|".join(canvas_descriptions),
-                        "manifest": manifest_id,
-                        "iiif": image_service,
-                        "image": image_url,
-                        "thumbnail": self._extract_thumbnail(canvas.get("thumbnail")),
-                        "information": manifest_related or manifest_id or self.collection_url,
-                    }
-                )
 
-        return records
+def chicago_luna_parse_format_column(df):
+    """Add the scale, coordinates, and description found in the format text."""
+    format_text = df.get("format_text", pd.Series("", index=df.index))
+    format_df = pd.DataFrame(
+        list(format_text.apply(chicago_luna_parse_format_text)), index=df.index
+    )
+    return pd.concat([df, format_df], axis=1)
 
-    def chicago_luna_build_schema_row(self, record):
-        df = pd.DataFrame([record])
-        row = {}
-        row["ID"] = self._series_or_default(df, "canvas_id").replace("", pd.NA).fillna(
-            self._series_or_default(df, "manifest_id")
-        ).iloc[0]
-        row["ID"] = self._build_record_id(row["ID"])
-        row["Identifier"] = self._series_or_default(df, "identifier_text").replace("", pd.NA).fillna(
-            self._series_or_default(df, "manifest_id")
-        ).iloc[0]
-        row["Title"] = self._series_or_default(df, "title_text").replace("", pd.NA).fillna(
-            self._series_or_default(df, "canvas_label").replace("", pd.NA)
-        ).fillna(row["ID"]).iloc[0]
-        description_parts = [
-            self._series_or_default(df, "description_text").iloc[0],
-            self._series_or_default(df, "format_description_text").iloc[0],
-            self._series_or_default(df, "canvas_description").iloc[0],
-        ]
-        row["Description"] = self._join_pipe_values(description_parts)
-        row["Creator"] = self._series_or_default(df, "creator").iloc[0]
-        row["Keyword"] = self._series_or_default(df, "subject").iloc[0]
-        row["Access Rights"] = "Public"
-        row["Resource Class"] = "Maps"
-        row["Resource Type"] = self.chicago_luna_clean_resource_type(
-            self._series_or_default(df, "type_text").iloc[0]
-        )
-        row["Format"] = "JPEG"
-        row["Language"] = self.chicago_luna_detect_language(row["Title"])
-        row["Publisher"] = self.chicago_luna_clean_publisher(
-            self._series_or_default(df, "publisher_text").replace("", pd.NA).fillna("").iloc[0]
-        )
-        row["Provider"] = "University of Chicago"
-        row["Temporal Coverage"] = self.chicago_luna_temporal_coverage(
-            self._series_or_default(df, "date_text").iloc[0]
-        )
-        row["Date Issued"] = self.chicago_luna_date_issued(
-            self._series_or_default(df, "date_text").iloc[0]
-        )
-        row["Date Range"] = ""
-        row["Spatial Coverage"] = self.chicago_luna_clean_spatial_coverage(
-            self._series_or_default(df, "coverage_text").iloc[0]
-        )
-        row["Bounding Box"] = self._series_or_default(df, "temp-Bbox").iloc[0]
-        row["Spatial Resolution as Text"] = self._series_or_default(
-            df, "Spatial Resolution as Text"
-        ).iloc[0]
-        row["manifest"] = self._series_or_default(df, "manifest_id").iloc[0]
-        row["iiif"] = self._series_or_default(df, "iiif").iloc[0]
-        row["image"] = self._series_or_default(df, "image").iloc[0]
-        row["thumbnail"] = self._series_or_default(df, "thumbnail").iloc[0]
-        row["information"] = self._series_or_default(df, "information", self.collection_url).iloc[0]
-        return row
 
-    def chicago_luna_enrich_raw_dataframe(self, df):
-        format_parts = df.get("format_text", pd.Series("", index=df.index)).apply(
-            self.chicago_luna_parse_format_text
-        )
-        format_df = pd.DataFrame(list(format_parts), index=df.index)
-        return pd.concat([df, format_df], axis=1)
+def chicago_luna_parse_format_text(format_text):
+    spatial_resolution_values = []
+    temp_bbox_values = []
+    description_values = []
 
-    def chicago_luna_parse_format_text(self, format_text):
-        spatial_resolution_values = []
-        temp_bbox_values = []
-        description_values = []
+    for part in str(format_text or "").split("|"):
+        clean_part = part.strip()
+        if not clean_part:
+            continue
 
-        for part in str(format_text or "").split("|"):
-            clean_part = part.strip()
-            if not clean_part:
-                continue
+        bbox_matches = [match.strip() for match in re.findall(r"\(([^()]+)\)", clean_part) if match.strip()]
+        temp_bbox_values.extend(bbox_matches)
 
-            bbox_matches = [match.strip() for match in re.findall(r"\(([^()]+)\)", clean_part) if match.strip()]
-            temp_bbox_values.extend(bbox_matches)
+        remainder = re.sub(r"\([^()]+\)", "", clean_part).strip(" ;,.")
+        if remainder.lower().startswith("scale"):
+            spatial_resolution_values.append(remainder.rstrip("."))
+            continue
 
-            remainder = re.sub(r"\([^()]+\)", "", clean_part).strip(" ;,.")
-            if remainder.lower().startswith("scale"):
-                spatial_resolution_values.append(remainder.rstrip("."))
-                continue
+        if remainder:
+            description_values.append(remainder)
 
-            if remainder:
-                description_values.append(remainder)
+    return {
+        "Spatial Resolution as Text": chicago_luna_join_values(spatial_resolution_values),
+        "temp-Bbox": chicago_luna_join_values(temp_bbox_values),
+        "format_description_text": chicago_luna_join_values(description_values),
+    }
 
-        return {
-            "Spatial Resolution as Text": self._join_pipe_values(spatial_resolution_values),
-            "temp-Bbox": self._join_pipe_values(temp_bbox_values),
-            "format_description_text": self._join_pipe_values(description_values),
-        }
 
-    def chicago_luna_temporal_coverage(self, date_text):
-        text = str(date_text or "").strip()
-        if not text:
-            return ""
+def chicago_luna_years(date_text):
+    """Return every year from 1500 to 2099 in the text, in order."""
+    return re.findall(r"\b(1[5-9]\d{2}|20\d{2})\b", str(date_text or ""))
 
-        years = re.findall(r"\b(1[5-9]\d{2}|20\d{2})\b", text)
-        if not years:
-            return ""
-        if len(years) == 1:
-            return years[0]
-        return f"{years[0]}-{years[-1]}"
 
-    def chicago_luna_date_issued(self, date_text):
-        text = str(date_text or "").strip()
-        if not text:
-            return ""
+def chicago_luna_clean_publisher(publisher_text):
+    values = []
+    for part in str(publisher_text or "").split("|"):
+        clean_part = part.strip()
+        if not clean_part:
+            continue
 
-        years = re.findall(r"\b(1[5-9]\d{2}|20\d{2})\b", text)
-        return years[0] if years else ""
+        if ":" in clean_part:
+            clean_part = clean_part.split(":", 1)[1].strip()
 
-    def chicago_luna_clean_publisher(self, publisher_text):
-        values = []
-        for part in str(publisher_text or "").split("|"):
-            clean_part = part.strip()
-            if not clean_part:
-                continue
-
-            if ":" in clean_part:
-                clean_part = clean_part.split(":", 1)[1].strip()
-
-            clean_part = clean_part.strip(" ;,")
-            if clean_part:
-                values.append(clean_part)
-
-        return self._join_pipe_values(values)
-
-    def chicago_luna_clean_spatial_coverage(self, coverage_text):
-        values = []
-        for part in str(coverage_text or "").split("|"):
-            clean_part = part.strip()
-            if not clean_part:
-                continue
-
-            normalized = clean_part.replace("Unitd States", "United States")
-            segments = [segment.strip(" .;,") for segment in normalized.split("--") if segment.strip(" .;,")]
-
-            if segments and segments[0].lower() == "united states":
-                segments = segments[1:]
-
-            segments = [self.chicago_luna_normalize_place_segment(segment) for segment in segments]
-
-            if segments == ["Illinois", "Cook County", "Chicago"]:
-                clean_part = "Illinois--Cook County"
-            else:
-                clean_part = "--".join(segments)
-
-            if clean_part:
-                values.append(clean_part)
-
-        return self._join_pipe_values(values)
-
-    def chicago_luna_clean_resource_type(self, type_text):
-        values = []
-        for part in str(type_text or "").split("|"):
-            clean_part = part.strip()
-            if not clean_part:
-                continue
-
-            clean_part = clean_part.split("--", 1)[0].strip()
-            clean_part = clean_part.replace(".", "").strip()
-            if not clean_part:
-                continue
-
-            lowered = clean_part.lower()
-            if lowered in {"cartographic", "maps"}:
-                continue
-
+        clean_part = clean_part.strip(" ;,")
+        if clean_part:
             values.append(clean_part)
 
-        return self._join_pipe_values(match_resource_type_values(values))
+    return chicago_luna_join_values(values)
 
-    def chicago_luna_normalize_place_segment(self, segment):
-        text = str(segment or "").strip()
-        lowered = text.lower()
-        if lowered == "hicago":
-            return "Chicago"
-        return text
 
-    def chicago_luna_detect_language(self, title):
-        text = str(title or "").strip().lower()
-        if not text:
-            return ""
+def chicago_luna_clean_spatial_coverage(coverage_text):
+    values = []
+    for part in str(coverage_text or "").split("|"):
+        clean_part = part.strip()
+        if not clean_part:
+            continue
 
-        normalized_text = re.sub(r"\s+", " ", text)
-        french_score = 0
-        english_score = 0
-        german_score = 0
-        latin_score = 0
+        normalized = clean_part.replace("Unitd States", "United States")
+        segments = [segment.strip(" .;,") for segment in normalized.split("--") if segment.strip(" .;,")]
 
-        if re.search(r"[àâçéèêëîïôùûüœæ]", normalized_text):
-            french_score += 2
-        if re.search(r"[äöüß]", normalized_text):
-            german_score += 2
+        if segments and segments[0].lower() == "united states":
+            segments = segments[1:]
 
-        french_patterns = [
-            r"\bcarte\b",
-            r"\bcartes\b",
-            r"\bplan\b",
-            r"\bplans\b",
-            r"\bfeuille\b",
-            r"\bfeuilles\b",
-            r"\bdress[eé]\b",
-            r"\bgrav[eé]\b",
-            r"\bpubli[eé]\b",
-            r"\bd[ée]partement\b",
-            r"\barrondissement\b",
-            r"\bcommune\b",
-            r"\bchemin\b",
-            r"\benvirons\b",
-            r"\bg[eé]ographique\b",
-            r"\b[eé]chelle\b",
-        ]
-        english_patterns = [
-            r"\bchicago\b",
-            r"\bmap\b",
-            r"\bmaps\b",
-            r"\batlas\b",
-            r"\bplat\b",
-            r"\bplats\b",
-            r"\bchart\b",
-            r"\bcensus\b",
-            r"\bpostal\b",
-            r"\binsurance\b",
-            r"\bfire insurance\b",
-            r"\bland use\b",
-            r"\bdrainage\b",
-            r"\bstreet\b",
-            r"\bstreets\b",
-            r"\bavenue\b",
-            r"\bavenues\b",
-            r"\broad\b",
-            r"\broads\b",
-            r"\bhighway\b",
-            r"\bhighways\b",
-            r"\bward\b",
-            r"\bwards\b",
-            r"\bprecinct\b",
-            r"\bprecincts\b",
-            r"\belection\b",
-            r"\belections\b",
-            r"\bsoil\b",
-            r"\bgeologic\b",
-            r"\bcounty\b",
-            r"\bcounties\b",
-            r"\bcity\b",
-            r"\bcities\b",
-            r"\btown\b",
-            r"\btowns\b",
-            r"\btownship\b",
-            r"\btownships\b",
-            r"\bsurvey\b",
-            r"\bsurveys\b",
-            r"\btopographic\b",
-            r"\bsheet\b",
-            r"\bsheets\b",
-            r"\bquadrangle\b",
-            r"\bquadrangles\b",
-            r"\brailroad\b",
-            r"\brailroads\b",
-            r"\bharbor\b",
-            r"\briver\b",
-            r"\brivers\b",
-            r"\blake\b",
-            r"\blakes\b",
-            r"\bterritory\b",
-            r"\bstate\b",
-            r"\bstates\b",
-            r"\bgeological survey\b",
-            r"\bunited states\b",
-            r"\bdepartment\b",
-            r"\bvicinity\b",
-        ]
-        german_patterns = [
-            r"\bkarte\b",
-            r"\bkarten\b",
-            r"\bplan von\b",
-            r"\bblatt\b",
-            r"\bblätter\b",
-            r"\bdeutschland\b",
-            r"\bpreussen\b",
-            r"\bgezeichnet\b",
-            r"\bherausgegeben\b",
-            r"\bfluss\b",
-            r"\bgebiet\b",
-        ]
-        russian_patterns = [
-            r"\bkarta\b",
-            r"\brossi[ī]i\b",
-            r"\brossiiskoi\b",
-            r"\bevrop[eĭ]+\b",
-            r"\bguberni[ī]\b",
-            r"\bui[e͡]zdam\b",
-            r"\boblast\b",
-            r"\bselo\b",
-            r"\bsel[ʹ']skikh\b",
-            r"\buchilishch\b",
-            r"\bnaseleni[ī]\b",
-            r"\bvozrasta\b",
-            r"\bgoda\b",
-            r"\bsostavil[ai]?\b",
-            r"\bstatisticheskago\b",
-            r"\bkomiteta\b",
-            r"\bpetrovski[ĭ]?\b",
-            r"\bdubrovski[ĭ]?\b",
-            r"\bt[s͡]entral[ʹ']nago\b",
-        ]
-        latin_patterns = [
-            r"\btabula\b",
-            r"\btabulae\b",
-            r"\borbis\b",
-            r"\bterrae\b",
-            r"\bimperii\b",
-            r"\bnova\b",
-            r"\bnovum\b",
-            r"\bamericae\b",
-            r"\beuropae\b",
-            r"\basiae\b",
-            r"\bafricae\b",
-            r"\bseptentrionalis\b",
-            r"\bmeridionalis\b",
-            r"\binsula\b",
-            r"\binsulae\b",
-            r"\bcosmographia\b",
-        ]
+        segments = ["Chicago" if segment.lower() == "hicago" else segment for segment in segments]
 
-        french_score += sum(1 for pattern in french_patterns if re.search(pattern, normalized_text))
-        english_score += sum(1 for pattern in english_patterns if re.search(pattern, normalized_text))
-        german_score += sum(1 for pattern in german_patterns if re.search(pattern, normalized_text))
-        russian_score = sum(1 for pattern in russian_patterns if re.search(pattern, normalized_text))
-        latin_score += sum(1 for pattern in latin_patterns if re.search(pattern, normalized_text))
+        if segments == ["Illinois", "Cook County", "Chicago"]:
+            clean_part = "Illinois--Cook County"
+        else:
+            clean_part = "--".join(segments)
 
-        scores = {
-            "fre": french_score,
-            "eng": english_score,
-            "ger": german_score,
-            "rus": russian_score,
-            "lat": latin_score,
-        }
-        best_code, best_score = max(scores.items(), key=lambda item: item[1])
-        if best_score <= 0:
-            return ""
+        if clean_part:
+            values.append(clean_part)
 
-        sorted_scores = sorted(scores.values(), reverse=True)
-        if len(sorted_scores) > 1 and best_score == sorted_scores[1]:
-            return ""
+    return chicago_luna_join_values(values)
 
-        if best_code == "fre":
-            return "fre"
-        if best_code == "eng":
-            return "eng"
-        if best_code == "ger":
-            return "ger"
-        if best_code == "rus":
-            return "rus"
-        if best_code == "lat":
-            return "lat"
-        return ""
 
-    @staticmethod
-    def _metadata_to_multimap(metadata_entries):
-        metadata_map = {}
-        if not isinstance(metadata_entries, list):
-            return metadata_map
+def chicago_luna_clean_resource_type(type_text):
+    values = []
+    for part in str(type_text or "").split("|"):
+        clean_part = part.strip()
+        if not clean_part:
+            continue
 
-        for entry in metadata_entries:
-            if not isinstance(entry, dict):
-                continue
+        clean_part = clean_part.split("--", 1)[0].strip()
+        clean_part = clean_part.replace(".", "").strip()
+        if not clean_part:
+            continue
 
-            label = str(entry.get("label", "")).strip().lower()
-            value = ChicagoLunaHarvester._extract_label(entry.get("value"))
-            if not label or not value:
-                continue
+        lowered = clean_part.lower()
+        if lowered in {"cartographic", "maps"}:
+            continue
 
-            metadata_map.setdefault(label, []).append(value)
+        values.append(clean_part)
 
+    return chicago_luna_join_values(match_resource_type_values(values))
+
+
+def chicago_luna_detect_language(title):
+    """Guess a title's language from its words. Return a blank for a tie or no match."""
+    text = re.sub(r"\s+", " ", str(title or "").strip().lower())
+    scores = {
+        code: sum(bool(re.search(rf"\b{word}\b", text)) for word in words)
+        for code, words in LANGUAGE_WORDS.items()
+    }
+    for code, letters in LANGUAGE_ACCENTS.items():
+        if re.search(letters, text):
+            scores[code] += 2
+
+    best_score = max(scores.values())
+    best_codes = [code for code, score in scores.items() if score == best_score]
+    return best_codes[0] if best_score > 0 and len(best_codes) == 1 else ""
+
+
+def chicago_luna_metadata_map(metadata_entries):
+    metadata_map = {}
+    if not isinstance(metadata_entries, list):
         return metadata_map
 
-    @staticmethod
-    def _extract_first_image_resource(images):
-        if not isinstance(images, list):
-            return {}
+    for entry in metadata_entries:
+        if not isinstance(entry, dict):
+            continue
 
-        for image in images:
-            if not isinstance(image, dict):
-                continue
-            resource = image.get("resource")
-            if isinstance(resource, dict):
-                return resource
+        label = str(entry.get("label", "")).strip().lower()
+        value = chicago_luna_label_text(entry.get("value"))
+        if not label or not value:
+            continue
 
+        metadata_map.setdefault(label, []).append(value)
+
+    return metadata_map
+
+
+def chicago_luna_first_image_resource(images):
+    if not isinstance(images, list):
         return {}
 
-    @staticmethod
-    def _extract_label(value):
-        if isinstance(value, str):
-            return value.strip()
-        if isinstance(value, list):
-            return next((str(item).strip() for item in value if str(item).strip()), "")
-        if isinstance(value, dict):
-            for candidate in value.values():
-                text = ChicagoLunaHarvester._extract_label(candidate)
-                if text:
-                    return text
-        return ""
+    for image in images:
+        if not isinstance(image, dict):
+            continue
+        resource = image.get("resource")
+        if isinstance(resource, dict):
+            return resource
 
-    @staticmethod
-    def _extract_first_url(value):
-        if isinstance(value, str):
-            return value.strip()
-        if isinstance(value, list):
-            for item in value:
-                url = ChicagoLunaHarvester._extract_first_url(item)
-                if url:
-                    return url
-        if isinstance(value, dict):
-            for key in ("id", "@id", "href"):
-                if value.get(key):
-                    return str(value[key]).strip()
-        return ""
+    return {}
 
-    @staticmethod
-    def _extract_thumbnail(value):
-        if isinstance(value, str):
-            return value.strip()
-        if isinstance(value, list):
-            for item in value:
-                thumb = ChicagoLunaHarvester._extract_thumbnail(item)
-                if thumb:
-                    return thumb
-        if isinstance(value, dict):
-            if value.get("id"):
-                return str(value["id"]).strip()
-            if value.get("@id"):
-                return str(value["@id"]).strip()
-        return ""
 
-    @staticmethod
-    def _extract_resource_id(value):
-        if isinstance(value, str):
-            return value.strip()
-        if isinstance(value, dict):
-            if value.get("id"):
-                return str(value["id"]).strip()
-            if value.get("@id"):
-                return str(value["@id"]).strip()
-        return ""
+def chicago_luna_label_text(value):
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        return next((str(item).strip() for item in value if str(item).strip()), "")
+    if isinstance(value, dict):
+        for candidate in value.values():
+            text = chicago_luna_label_text(candidate)
+            if text:
+                return text
+    return ""
 
-    @staticmethod
-    def _build_record_id(source_id):
-        source_id = str(source_id or "").strip()
-        if not source_id:
-            return "unknown"
 
-        path = urlparse(source_id).path.rstrip("/")
-        parts = [part for part in path.split("/") if part]
-        if parts[-2:] and len(parts) >= 2 and parts[-2] == "canvas":
-            base = f"{parts[-3]}-{parts[-1]}" if len(parts) >= 3 else parts[-1]
-        else:
-            base = "-".join(parts[-2:]) if len(parts) >= 2 else (parts[-1] if parts else "")
+def chicago_luna_first_url(value, keys=("id", "@id", "href")):
+    """Return the first address in a string, an object, or a list of either."""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        return next(filter(None, (chicago_luna_first_url(item, keys) for item in value)), "")
+    if isinstance(value, dict):
+        return next((str(value[key]).strip() for key in keys if value.get(key)), "")
+    return ""
 
-        slug = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")
-        if slug:
-            return slug
 
-        digest = hashlib.sha1(source_id.encode("utf-8")).hexdigest()[:12]
-        return digest
+def chicago_luna_resource_id(value):
+    """Return the ID of an IIIF resource, which is also its address."""
+    return chicago_luna_first_url(value, keys=("id", "@id"))
 
-    @staticmethod
-    def _series_or_default(df, column_name, default=""):
-        if column_name in df.columns:
-            return df[column_name].fillna(default)
-        return pd.Series([default] * len(df), index=df.index, dtype="string")
 
-    @staticmethod
-    def _join_pipe_values(values):
-        cleaned = []
-        seen = set()
-        for value in values:
-            try:
-                if pd.isna(value):
-                    continue
-            except TypeError:
-                pass
-            text = str(value or "").strip()
-            if not text or text in seen:
+def chicago_luna_record_id(source_id):
+    source_id = str(source_id or "").strip()
+    if not source_id:
+        return "unknown"
+
+    path = urlparse(source_id).path.rstrip("/")
+    parts = [part for part in path.split("/") if part]
+    if len(parts) >= 2 and parts[-2] == "canvas":
+        parts.pop(-2)
+    base = "-".join(parts[-2:])
+
+    slug = re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-")
+    if slug:
+        return slug
+
+    return hashlib.sha1(source_id.encode("utf-8")).hexdigest()[:12]
+
+
+def chicago_luna_join_values(values):
+    cleaned = []
+    seen = set()
+    for value in values:
+        try:
+            if pd.isna(value):
                 continue
-            seen.add(text)
-            cleaned.append(text)
-        return "|".join(cleaned)
+        except TypeError:
+            pass
+        text = str(value or "").strip()
+        if not text or text in seen:
+            continue
+        seen.add(text)
+        cleaned.append(text)
+    return "|".join(cleaned)
