@@ -6,7 +6,7 @@ from pathlib import Path
 HARVESTERS = Path(__file__).resolve().parents[1] / "harvesters"
 
 # These still have extra methods. Remove each one from this list once it is aligned.
-NOT_YET_ALIGNED = {"chicago_luna", "hyrax", "oai_qdc"}
+NOT_YET_ALIGNED = {"chicago_luna", "oai_qdc"}
 
 
 def class_methods(path: Path) -> set[str]:

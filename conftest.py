@@ -37,7 +37,7 @@ FILES = {
         build_dashboard_pages_site harvest_task_dashboard sync_issue_project_iteration
     """,
     "occasional": """
-        oai_list_sets oai_pmh_pipeline oai_qdc ogm_aardvark_harvester
+        hyrax_harvester oai_list_sets oai_pmh_pipeline oai_qdc ogm_aardvark_harvester
         ogm_wisc_harvester pasda_portal_harvester pgc_harvester umd_oai_rdf
         umedia_harvester umich_oai
     """,
