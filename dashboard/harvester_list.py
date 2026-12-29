@@ -6,6 +6,12 @@ from typing import Any
 import pandas as pd
 
 from dashboard.harvest_task_dashboard import HarvestTaskDashboardJob
+from dashboard.records import ensure_columns, harvest_record_url, load_csv
+from dashboard.saved_reports import (
+    harvest_report_paths,
+    load_harvest_report,
+    standalone_website_report_paths,
+)
 from harvesters.standalone_websites import count_broken_links, load_broken_links
 
 # In page order. The last run comes from one of these:
@@ -65,8 +71,8 @@ def build_harvester_list(job: HarvestTaskDashboardJob) -> dict[str, list[dict[st
     """Return each group of harvesters with last_run, result, and links filled in."""
     records = pd.DataFrame(columns=["ID", "Harvest Workflow", "Last Harvested"])
     if job.harvest_records_path.is_file():
-        records = job._load_csv(job.harvest_records_path)
-        job._ensure_columns(records, ["ID", "Harvest Workflow", "Last Harvested"])
+        records = load_csv(job.harvest_records_path)
+        ensure_columns(records, ["ID", "Harvest Workflow", "Last Harvested"])
 
     return {
         group: [
@@ -78,7 +84,7 @@ def build_harvester_list(job: HarvestTaskDashboardJob) -> dict[str, list[dict[st
                 **(
                     last_run_from_report(job, harvester["report"])
                     if "report" in harvester
-                    else last_run_from_records(job, records, harvester)
+                    else last_run_from_records(records, harvester)
                 ),
             }
             for harvester in harvesters
@@ -89,19 +95,19 @@ def build_harvester_list(job: HarvestTaskDashboardJob) -> dict[str, list[dict[st
 
 def last_run_from_report(job: HarvestTaskDashboardJob, workflow: str) -> dict[str, Any]:
     if workflow == "standalone-websites":
-        paths = job._standalone_website_report_paths()
+        paths = standalone_website_report_paths(job.standalone_websites_reports_dir)
         if not paths:
             return {}
-        report = job._load_csv(paths[0][1])
+        report = load_csv(paths[0][1])
         total = count(report, "Sites Checked")
         problems = count_broken_links(paths[0][1], count(report, "Broken Links"))
         short_text = "broken"
         problem_text, good_text = "links broken", f"{total} of {total} links work"
     else:
-        paths = job._harvest_report_paths(workflow)
+        paths = harvest_report_paths(job.harvest_report_dirs, workflow)
         if not paths:
             return {}
-        report = job._load_harvest_report(paths[0][1])
+        report = load_harvest_report(paths[0][1])
         total = len(report)
         problems = int(report["Harvest Run"].str.strip().str.lower().eq("error").sum())
         short_text = "failed"
@@ -121,8 +127,8 @@ def last_run_from_report(job: HarvestTaskDashboardJob, workflow: str) -> dict[st
 def link_check_reports(job: HarvestTaskDashboardJob) -> list[dict[str, Any]]:
     """Return each Standalone Websites link check, newest first, with its broken links."""
     reports = []
-    for report_date, path in job._standalone_website_report_paths():
-        report = job._load_csv(path)
+    for report_date, path in standalone_website_report_paths(job.standalone_websites_reports_dir):
+        report = load_csv(path)
         reports.append(
             {
                 "date": format_date(report_date),
@@ -135,7 +141,7 @@ def link_check_reports(job: HarvestTaskDashboardJob) -> list[dict[str, Any]]:
 
 
 def last_run_from_records(
-    job: HarvestTaskDashboardJob, records: pd.DataFrame, harvester: dict[str, Any]
+    records: pd.DataFrame, harvester: dict[str, Any]
 ) -> dict[str, Any]:
     if "record" in harvester:
         matches = records[records["ID"].str.strip().eq(harvester["record"])]
@@ -149,7 +155,7 @@ def last_run_from_records(
     return {
         "last_run": "" if pd.isna(last_run) else format_date(last_run),
         "note": f"latest of {len(matches)} sources" if len(matches) > 1 else "",
-        "record_url": job._harvest_record_url(harvester.get("record", "")) or "",
+        "record_url": harvest_record_url(harvester.get("record", "")) or "",
     }
 
 

@@ -86,14 +86,17 @@ Nothing runs them automatically today.
 
 ### 6. Simplify the largest files (optional)
 
-**Status:** Started on 2026-12-29 with the [task dashboard](improvement-plan/task-dashboard.md).
+**Status:** The [task dashboard](improvement-plan/task-dashboard.md) was finished on
+2026-12-29. The [other large files](improvement-plan/harvesters.md#later-the-largest-files)
+have not been started.
 
 1. Remove unused code. *Done 2026-12-29.*
 2. Retire the pages that nothing links to. *Done 2026-12-29.*
 3. Describe each page once, and have each button build only its own pages. *Done
    2026-12-29.*
-4. Use one template and one set of styles, matching the rest of the dashboard.
-5. Split what is left into smaller files.
+4. Use one template and one set of styles, matching the rest of the dashboard. *Done
+   2026-12-29.*
+5. Split what is left into smaller files. *Done 2026-12-29.*
 
 The PASDA file and two curation files are also large. They work, so they can wait.
 

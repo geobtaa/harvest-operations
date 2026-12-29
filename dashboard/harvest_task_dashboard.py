@@ -1,16 +1,18 @@
+"""What each task dashboard button does: which pages it builds, and where it saves them."""
+
 from __future__ import annotations
 
-import csv
 from dataclasses import dataclass
-import os
+from functools import cached_property
 from pathlib import Path
 import re
 from typing import Any
-from urllib.parse import quote, urlencode
 
 import pandas as pd
-import requests
 
+from dashboard.due_dates import build_task_dataframe
+from dashboard.geoportal_counts import fetch_item_counts
+from dashboard.github_issues import GitHubIssues
 from dashboard.harvest_report_page import build_harvest_report, build_report_list
 from dashboard.list_pages import (
     build_institutions,
@@ -18,46 +20,31 @@ from dashboard.list_pages import (
     build_standalone_websites,
 )
 from dashboard.page_templates import render_saved_page
+from dashboard.records import (
+    clean_value,
+    ensure_columns,
+    filter_standalone_websites,
+    load_csv,
+    load_institution_map,
+    slugify,
+)
 from dashboard.retrospective_page import build_retrospective
+from dashboard.saved_reports import (
+    HARVEST_REPORT_TITLES,
+    harvest_report_date_from_path,
+    harvest_report_path_for_date,
+    harvest_report_paths,
+    latest_harvest_report_path,
+)
 from dashboard.todo_page import build_todo
 from dashboard.triage_page import build_triage
 
-
-UNSCHEDULED_PERIODICITIES = {
-    "",
-    "ad hoc",
-    "as needed",
-    "irregular",
-    "not planned",
-    "none",
-    "one time",
-    "once",
-    "unknown",
-}
-
-ADMIN_BASE_URL = "https://geomg.lib.umn.edu/admin"
-
 DEFAULT_HARVEST_RECORDS_CSV = "inputs/harvest-records.csv"
 DEFAULT_WEBSITES_CSV = "reference_data/websites.csv"
-STANDALONE_WEBSITE_CODE = "w00_01"
-
-HARVEST_RECORD_LINKS = {
-    "py_arcgis_hub": f"{ADMIN_BASE_URL}/documents?f%5Bb1g_harvestWorkflow_s%5D%5B%5D=py_arcgis_hub&f%5Bgbl_resourceClass_sm%5D%5B%5D=Series&rows=20&sort=score+desc",
-    "py_socrata": f"{ADMIN_BASE_URL}/documents?f%5Bb1g_websitePlatform_s%5D%5B%5D=Socrata&f%5Bgbl_resourceClass_sm%5D%5B%5D=Series&rows=20&sort=score+desc",
-}
-
 DEFAULT_DEDICATED_WORKFLOW_VIEWS = ("py_arcgis_hub", "py_socrata")
-ISSUE_TASK_MARKER_PREFIX = "harvest-task-key"
-DEFAULT_STANDALONE_ISSUE_TEMPLATE = "standalone-website.md"
-TODO_ISSUE_TEMPLATES = (
-    {"label": "Harvest task", "template": "harvest-task.md", "issue_type": "harvest"},
-    {"label": "Review due", "template": "review-due.md", "issue_type": "review"},
-)
 DEFAULT_CODE_SCHEMA_MAP_PATH = "schemas/code-schema-map.csv"
 DEFAULT_GEO_API_FACET_URL = ""
 DEFAULT_GEO_API_TIMEOUT_SECONDS = 10
-GEO_API_FACET_PAGE_SIZE = 100
-OTHER_INSTITUTION_LABEL = "Other"
 DEFAULT_PAGES_DIR = "reports"
 DEFAULT_ARCGIS_REPORTS_DIR = "reports/arcgis"
 DEFAULT_SOCRATA_REPORTS_DIR = "reports/socrata"
@@ -79,23 +66,6 @@ LEGACY_DATED_TASK_CSV_PATTERN = re.compile(
 DATED_WORKFLOW_DASHBOARD_REPORT_PATTERN = re.compile(
     r"^(\d{4}-\d{2}-\d{2})_harvest-task-dashboard-(py-[a-z0-9-]+)\.html$"
 )
-ARCGIS_REPORT_FILENAME_PATTERN = re.compile(r"^(\d{4}-\d{2}-\d{2})_arcgis_report\.csv$")
-SOCRATA_REPORT_FILENAME_PATTERN = re.compile(r"^(\d{4}-\d{2}-\d{2})_socrata_report\.csv$")
-CKAN_REPORT_FILENAME_PATTERN = re.compile(r"^(\d{4}-\d{2}-\d{2})_ckan_report\.csv$")
-STANDALONE_WEBSITES_REPORT_FILENAME_PATTERN = re.compile(
-    r"^(\d{4}-\d{2}-\d{2})_standalone_websites_report\.csv$"
-)
-ARCGIS_REPORT_NUMBER_COLUMNS = (
-    "Total Records Found",
-    "New Records",
-    "Unpublished Records",
-)
-ARCGIS_REPORT_STATUS_COLUMNS = ("Harvest Run", "Harvest Message")
-HARVEST_REPORT_TITLES = {
-    "py_arcgis_hub": "ArcGIS Hubs Harvest Report",
-    "py_socrata": "Socrata Harvest Report",
-    "py_ckan": "CKAN Harvest Report",
-}
 
 
 @dataclass(frozen=True)
@@ -120,7 +90,7 @@ PAGES = {
 class HarvestTaskDashboardJob:
     def __init__(self, config: dict[str, Any]):
         self.config = config
-        self.dashboard_task = self._clean_value(config.get("dashboard_task", "all")).lower() or "all"
+        self.dashboard_task = clean_value(config.get("dashboard_task", "all")).lower() or "all"
         if self.dashboard_task not in VALID_DASHBOARD_TASKS:
             raise ValueError(
                 "dashboard_task must be one of: "
@@ -134,15 +104,11 @@ class HarvestTaskDashboardJob:
         self.output_workflow_dir = Path(
             config.get("output_workflow_dir", "inputs/harvest-workflow-inputs")
         )
-        self.arcgis_reports_dir = Path(
-            config.get("arcgis_reports_dir", DEFAULT_ARCGIS_REPORTS_DIR)
-        )
-        self.socrata_reports_dir = Path(
-            config.get("socrata_reports_dir", DEFAULT_SOCRATA_REPORTS_DIR)
-        )
-        self.ckan_reports_dir = Path(
-            config.get("ckan_reports_dir", DEFAULT_CKAN_REPORTS_DIR)
-        )
+        self.harvest_report_dirs = {
+            "py_arcgis_hub": Path(config.get("arcgis_reports_dir", DEFAULT_ARCGIS_REPORTS_DIR)),
+            "py_socrata": Path(config.get("socrata_reports_dir", DEFAULT_SOCRATA_REPORTS_DIR)),
+            "py_ckan": Path(config.get("ckan_reports_dir", DEFAULT_CKAN_REPORTS_DIR)),
+        }
         self.standalone_websites_reports_dir = Path(
             config.get(
                 "standalone_websites_reports_dir",
@@ -150,7 +116,7 @@ class HarvestTaskDashboardJob:
             )
         )
         self.public_dashboard_site_base_path = (
-            self._clean_value(
+            clean_value(
                 config.get(
                     "public_dashboard_site_base_path",
                     DEFAULT_PUBLIC_DASHBOARD_SITE_BASE_PATH,
@@ -158,7 +124,6 @@ class HarvestTaskDashboardJob:
             ).rstrip("/")
             or DEFAULT_PUBLIC_DASHBOARD_SITE_BASE_PATH
         )
-        self.issue_repositories = config.get("issue_repositories", [])
         configured_dedicated_workflows = config.get(
             "dedicated_workflow_views",
             DEFAULT_DEDICATED_WORKFLOW_VIEWS,
@@ -169,7 +134,7 @@ class HarvestTaskDashboardJob:
             dict.fromkeys(
                 workflow
                 for workflow in (
-                    self._clean_value(value) for value in configured_dedicated_workflows
+                    clean_value(value) for value in configured_dedicated_workflows
                 )
                 if workflow
             )
@@ -183,22 +148,28 @@ class HarvestTaskDashboardJob:
         self.code_schema_map_path = Path(
             config.get("code_schema_map_csv", DEFAULT_CODE_SCHEMA_MAP_PATH)
         )
-        self.geoportal_api_facet_url = self._clean_value(
+        self.geoportal_api_facet_url = clean_value(
             config.get("geoportal_api_facet_url", DEFAULT_GEO_API_FACET_URL)
         )
         self.geoportal_api_timeout_seconds = int(
             config.get("geoportal_api_timeout_seconds", DEFAULT_GEO_API_TIMEOUT_SECONDS)
         )
-        self.institution_map = self._load_institution_map()
-        self._issue_index_cache: dict[str, dict[str, dict[str, str]]] = {}
-        self._geoportal_code_count_cache: dict[str, int] = {}
-        self._geoportal_code_counts_loaded = False
-        self._geoportal_code_counts_available = False
+        self.institution_map = load_institution_map(self.code_schema_map_path)
+        self.issues = GitHubIssues(
+            config.get("issue_repositories", []), self.websites_path, self.institution_map
+        )
+
+    @cached_property
+    def geoportal_counts(self) -> dict[str, int] | None:
+        """Items for each code, read once. None if no address is set or it does not answer."""
+        if not self.geoportal_api_facet_url:
+            return None
+        return fetch_item_counts(self.geoportal_api_facet_url, self.geoportal_api_timeout_seconds)
 
     def harvest_pipeline(self) -> dict[str, Any]:
         """Do the work behind one dashboard button, or behind all of them."""
-        harvest_df = self._load_csv(self.harvest_records_path)
-        websites_df = self._load_csv(self.websites_path)
+        harvest_df = load_csv(self.harvest_records_path)
+        websites_df = load_csv(self.websites_path)
         results: dict[str, Any] = {
             "status": "completed",
             "dashboard_task": self.dashboard_task,
@@ -231,15 +202,15 @@ class HarvestTaskDashboardJob:
         report_date: str = "",
     ) -> str:
         """Show one page on screen, or one harvest report if a workflow is given."""
-        workflow_name = self._clean_value(workflow)
+        workflow_name = clean_value(workflow)
         if workflow_name:
             return self._render_harvest_report_view(workflow_name, report_date)
         if report_type not in PAGES:
             raise ValueError(f"There is no report named {report_type}.")
         return self._render_page(
             report_type,
-            self._load_csv(self.harvest_records_path),
-            self._load_csv(self.websites_path),
+            load_csv(self.harvest_records_path),
+            load_csv(self.websites_path),
         )
 
     def _render_page(
@@ -249,10 +220,10 @@ class HarvestTaskDashboardJob:
         template = "list.html"
         if name == "review":
             template = "triage.html"
-            values = build_triage(self, self._build_task_dataframe(harvest_df, websites_df))
+            values = build_triage(self, build_task_dataframe(self.today, harvest_df, websites_df))
         elif name == "todo":
             template = "todo.html"
-            values = build_todo(self, self._build_task_dataframe(harvest_df, websites_df))
+            values = build_todo(self, build_task_dataframe(self.today, harvest_df, websites_df))
         elif name == "institutions":
             values = build_institutions(self, harvest_df)
         elif name == "map-collections":
@@ -263,196 +234,52 @@ class HarvestTaskDashboardJob:
                 self, self._filter_harvest_view(harvest_df), list(HARVEST_REPORT_TITLES)
             )
         else:
-            values = build_standalone_websites(self, self._filter_standalone_websites(websites_df))
+            values = build_standalone_websites(self, filter_standalone_websites(websites_df))
         return render_saved_page(template, title=PAGES[name].title, **values)
 
     def _render_harvest_report_view(self, workflow: str, report_date: str = "") -> str:
         if workflow not in self.dedicated_workflow_views:
             raise ValueError(f"There are no harvest reports for {workflow}.")
-        report_path = self._latest_harvest_report_path(workflow)
+        report_path = latest_harvest_report_path(self.harvest_report_dirs, workflow)
         if report_date:
-            report_path = self._harvest_report_path_for_date(workflow, report_date)
+            report_path = harvest_report_path_for_date(self.harvest_report_dirs, workflow, report_date)
             if report_path is None:
                 raise ValueError(f"No {workflow} report was found for {report_date}.")
         return self._render_harvest_report(
-            self._load_csv(self.harvest_records_path), workflow, report_path
+            load_csv(self.harvest_records_path), workflow, report_path
         )
 
     def _render_harvest_report(
         self, harvest_df: pd.DataFrame, workflow: str, report_path: Path | None
     ) -> str:
-        values = build_harvest_report(
-            self, self._filter_harvest_view(harvest_df, workflow), report_path
-        )
-        title = f"{self._harvest_report_title(workflow)} - {values['report_date']}"
+        values = build_harvest_report(self._filter_harvest_view(harvest_df, workflow), report_path)
+        title = f"{HARVEST_REPORT_TITLES[workflow]} - {values['report_date']}"
         return render_saved_page("harvest_report.html", title=title, **values)
 
     def render_workflow_report_archive(self, workflow: str) -> str:
-        workflow_name = self._clean_value(workflow)
+        workflow_name = clean_value(workflow)
         if workflow_name not in HARVEST_REPORT_TITLES:
             raise ValueError(f"Unsupported workflow report archive: {workflow_name}")
         return render_saved_page(
             "harvest_report_list.html",
-            title=f"{self._harvest_report_title(workflow_name)}s",
+            title=f"{HARVEST_REPORT_TITLES[workflow_name]}s",
             **build_report_list(self, workflow_name),
         )
 
-    def _load_csv(self, path: Path) -> pd.DataFrame:
-        df = pd.read_csv(path, dtype=str).fillna("")
-        df.columns = [str(column).strip() for column in df.columns]
-        return df
-
-    def _filter_standalone_websites(self, websites_df: pd.DataFrame) -> pd.DataFrame:
-        working_df = websites_df.copy()
-        self._ensure_columns(working_df, ["ID", "Title", "Code"])
-        return working_df[
-            working_df["Code"].map(self._clean_value).eq(STANDALONE_WEBSITE_CODE)
-        ].reset_index(drop=True)
-
-    def _build_task_dataframe(
-        self,
-        harvest_df: pd.DataFrame,
-        websites_df: pd.DataFrame,
-    ) -> pd.DataFrame:
-        harvest_df = harvest_df.copy()
-        websites_df = websites_df.copy()
-
-        self._ensure_columns(
-            harvest_df,
-            [
-                "ID",
-                "Identifier",
-                "Harvest Workflow",
-                "Last Harvested",
-                "Accrual Periodicity",
-                "Provenance",
-            ],
-        )
-        self._ensure_columns(websites_df, ["ID", "Harvest Workflow"])
-
-        website_columns = list(websites_df.columns)
-        prefixed_website_columns = [f"Website {column}" for column in website_columns]
-
-        websites_df["__normalized_id"] = websites_df["ID"].map(self._normalize_key)
-        website_lookup = {}
-        for _, website_row in websites_df.iterrows():
-            website_key = website_row["__normalized_id"]
-            if website_key:
-                website_lookup.setdefault(website_key, []).append(website_row)
-
-        task_rows: list[dict[str, Any]] = []
-
-        for _, harvest_row in harvest_df.iterrows():
-            row_dict = harvest_row.to_dict()
-            base_task = row_dict.copy()
-
-            schedule_due_date = self._calculate_due_date(
-                row_dict.get("Last Harvested", ""),
-                row_dict.get("Accrual Periodicity", ""),
-            )
-            tag_due_date = self._tag_due_date(row_dict)
-            due_date = schedule_due_date
-            if self._has_pending_queue_tag(row_dict):
-                due_date = tag_due_date or self.today
-            base_task["Schedule Due Date"] = (
-                schedule_due_date.strftime("%Y-%m-%d") if schedule_due_date is not None else ""
-            )
-            base_task["Schedule Due Status"] = self._determine_due_status(schedule_due_date)
-            base_task["Tag Due Date"] = (
-                tag_due_date.strftime("%Y-%m-%d") if tag_due_date is not None else ""
-            )
-            base_task["Tag Due Status"] = self._determine_tag_due_status(tag_due_date)
-            base_task["Due Date"] = due_date.strftime("%Y-%m-%d") if due_date is not None else ""
-            base_task["Due Status"] = self._determine_due_status(due_date)
-            base_task["Days Until Due"] = (
-                str((due_date - self.today).days) if due_date is not None else ""
-            )
-            review_date = self._calculate_review_date(
-                row_dict.get("Last Harvested", ""),
-                row_dict.get("Accrual Periodicity", ""),
-                row_dict,
-            )
-            last_reviewed = self._last_reviewed_date(row_dict)
-            base_task["Last Reviewed"] = (
-                last_reviewed.strftime("%Y-%m-%d") if last_reviewed is not None else ""
-            )
-            base_task["Review Date"] = review_date.strftime("%Y-%m-%d") if review_date is not None else ""
-            base_task["Review Status"] = self._determine_review_status(review_date)
-
-            identifier_values = self._extract_identifier_values(row_dict.get("Identifier", ""))
-            matched_websites = []
-            for identifier in identifier_values:
-                matched_websites.extend(website_lookup.get(identifier, []))
-
-            unique_matches = []
-            seen_match_ids = set()
-            for match in matched_websites:
-                website_id = self._normalize_key(match.get("ID", ""))
-                if website_id and website_id not in seen_match_ids:
-                    seen_match_ids.add(website_id)
-                    unique_matches.append(match)
-
-            if not unique_matches:
-                task_row = base_task.copy()
-                for website_column in prefixed_website_columns:
-                    task_row[website_column] = ""
-                task_row["Effective Harvest Workflow"] = self._clean_value(
-                    row_dict.get("Harvest Workflow", "")
-                )
-                task_row["Website Match Count"] = "0"
-                task_rows.append(task_row)
-                continue
-
-            for website_match in unique_matches:
-                task_row = base_task.copy()
-                for website_column in website_columns:
-                    task_row[f"Website {website_column}"] = self._clean_value(
-                        website_match.get(website_column, "")
-                    )
-                task_row["Effective Harvest Workflow"] = self._first_non_empty(
-                    row_dict.get("Harvest Workflow", ""),
-                    website_match.get("Harvest Workflow", ""),
-                )
-                task_row["Website Match Count"] = str(len(unique_matches))
-                task_rows.append(task_row)
-
-        task_df = pd.DataFrame(task_rows)
-
-        for column in prefixed_website_columns:
-            if column not in task_df.columns:
-                task_df[column] = ""
-
-        if task_df.empty:
-            return task_df
-
-        task_df["Effective Harvest Workflow"] = task_df["Effective Harvest Workflow"].map(
-            lambda value: self._clean_value(value) or "unspecified"
-        )
-        task_df["__due_sort"] = pd.to_datetime(task_df["Due Date"], errors="coerce")
-        task_df["__display_name"] = task_df.apply(self._build_display_name, axis=1)
-
-        task_df = task_df.sort_values(
-            by=["__due_sort", "Effective Harvest Workflow", "__display_name"],
-            ascending=[True, True, True],
-            na_position="last",
-        ).reset_index(drop=True)
-
-        return task_df.drop(columns=["__due_sort", "__display_name"])
-
     def _write_workflow_inputs(self, harvest_df: pd.DataFrame) -> dict[str, str]:
-        self._ensure_columns(harvest_df, ["Harvest Workflow"])
+        ensure_columns(harvest_df, ["Harvest Workflow"])
         output_dir = self.output_workflow_dir
         output_dir.mkdir(parents=True, exist_ok=True)
 
         workflow_outputs: dict[str, str] = {}
         workflow_series = harvest_df["Harvest Workflow"].map(
-            lambda value: self._clean_value(value) or "unspecified"
+            lambda value: clean_value(value) or "unspecified"
         )
 
         for workflow_name, workflow_group in harvest_df.assign(
             **{"Harvest Workflow": workflow_series}
         ).groupby("Harvest Workflow", dropna=False):
-            workflow_slug = self._slugify(workflow_name or "unspecified")
+            workflow_slug = slugify(workflow_name or "unspecified")
             output_path = output_dir / f"{workflow_slug}.csv"
             workflow_group.drop(
                 columns=["Created At", "Updated At"],
@@ -510,11 +337,11 @@ class HarvestTaskDashboardJob:
         workflow_slug: str,
     ) -> bool:
         workflow = workflow_slug.replace("-", "_")
-        if not self._is_harvest_report_workflow(workflow):
+        if workflow not in HARVEST_REPORT_TITLES:
             return True
         return any(
             date_value.strftime("%Y-%m-%d") == report_date
-            for date_value, _ in self._harvest_report_paths(workflow)
+            for date_value, _ in harvest_report_paths(self.harvest_report_dirs, workflow)
         )
 
     def _write_dedicated_workflow_dashboards(self, harvest_df: pd.DataFrame) -> dict[str, str]:
@@ -523,11 +350,11 @@ class HarvestTaskDashboardJob:
         for workflow in sorted(self.dedicated_workflow_views):
             configured_path = self._dedicated_workflow_output_path(workflow)
             # With no reports yet, save one page that lists the portals without results.
-            for path in [path for _, path in self._harvest_report_paths(workflow)] or [None]:
+            for path in [path for _, path in harvest_report_paths(self.harvest_report_dirs, workflow)] or [None]:
                 output_path = self._write_text(
                     self._render_harvest_report(harvest_df, workflow, path),
                     self._dated_output_path(
-                        configured_path, report_date=self._harvest_report_date_from_path(path)
+                        configured_path, report_date=harvest_report_date_from_path(path)
                     ),
                 )
                 newest_reports.setdefault(workflow, str(output_path))
@@ -537,10 +364,10 @@ class HarvestTaskDashboardJob:
         if harvest_df.empty:
             return harvest_df.copy()
 
-        workflow_name = self._clean_value(workflow)
+        workflow_name = clean_value(workflow)
         view_df = harvest_df.copy()
-        self._ensure_columns(view_df, ["Harvest Workflow"])
-        normalized_workflow = view_df["Harvest Workflow"].map(self._clean_value)
+        ensure_columns(view_df, ["Harvest Workflow"])
+        normalized_workflow = view_df["Harvest Workflow"].map(clean_value)
         if workflow_name:
             return view_df.loc[normalized_workflow == workflow_name].copy()
 
@@ -550,1060 +377,8 @@ class HarvestTaskDashboardJob:
         dedicated_workflows = set(self.dedicated_workflow_views)
         return view_df.loc[~normalized_workflow.isin(dedicated_workflows)].copy()
 
-    def _load_institution_map(self) -> dict[str, str]:
-        if not self.code_schema_map_path.exists():
-            return {}
-
-        institution_map: dict[str, str] = {}
-
-        with self.code_schema_map_path.open(encoding="utf-8", newline="") as map_file:
-            reader = csv.reader(map_file)
-            next(reader, None)
-            for row in reader:
-                if len(row) < 2:
-                    continue
-                normalized_prefix = self._normalize_code_prefix(row[0])
-                institution_label = self._clean_value(row[1])
-                if not normalized_prefix or not institution_label:
-                    continue
-                institution_map[normalized_prefix] = institution_label
-
-        return institution_map
-
-    def _institution_label_for_code(self, code: Any) -> str:
-        prefix = self._code_prefix(code)
-        if not prefix:
-            return OTHER_INSTITUTION_LABEL
-        return self.institution_map.get(prefix, OTHER_INSTITUTION_LABEL)
-
-    def _institution_label_for_standalone_website(
-        self, row: pd.Series | dict[str, Any]
-    ) -> str:
-        for candidate in (row.get("ID", ""), row.get("Code", "")):
-            prefix = self._standalone_code_prefix(candidate)
-            if prefix:
-                return self.institution_map.get(prefix, OTHER_INSTITUTION_LABEL)
-        return OTHER_INSTITUTION_LABEL
-
-    def _standalone_code_prefix(self, value: Any) -> str:
-        cleaned_value = self._clean_value(value)
-        if not cleaned_value:
-            return ""
-        match = re.match(r"^(\d{2})(?=[A-Za-z]-)", cleaned_value)
-        if not match:
-            return ""
-        return self._normalize_code_prefix(match.group(1))
-
-    def _code_prefix(self, code: Any) -> str:
-        cleaned_code = self._clean_value(code)
-        if not cleaned_code:
-            return ""
-        match = re.match(r"^(\d+)", cleaned_code)
-        if match:
-            return self._normalize_code_prefix(match.group(1))
-
-        match = re.match(r"^([A-Za-z][A-Za-z0-9]*)", cleaned_code)
-        if not match:
-            return ""
-        return self._normalize_code_prefix(match.group(1))
-
-    def _normalize_code_prefix(self, prefix: Any) -> str:
-        cleaned_prefix = self._clean_value(prefix)
-        if not cleaned_prefix:
-            return ""
-
-        alphanumeric = re.sub(r"[^A-Za-z0-9]+", "", cleaned_prefix).lower()
-        if not alphanumeric:
-            return ""
-        return alphanumeric
-
-    def _normalize_code_value(self, code: Any) -> str:
-        return self._clean_value(code).lower()
-
-    def _record_code_sort_value(self, code: Any) -> str:
-        cleaned_code = self._clean_value(code)
-        if not cleaned_code:
-            return "~"
-        return cleaned_code.lower()
-
-    def _subject_values(self, value: Any) -> list[str]:
-        cleaned_value = self._clean_value(value)
-        if not cleaned_value:
-            return []
-        return [part.strip() for part in cleaned_value.split("|") if part.strip()]
-
-    def _has_subject_value(self, value: Any, subject: str) -> bool:
-        normalized_subject = self._clean_value(subject).lower()
-        if not normalized_subject:
-            return False
-        return any(
-            self._clean_value(subject_value).lower() == normalized_subject
-            for subject_value in self._subject_values(value)
-        )
-
-    def _filter_harvest_records_by_subject(
-        self,
-        harvest_df: pd.DataFrame,
-        subject: str,
-    ) -> pd.DataFrame:
-        if harvest_df.empty:
-            return harvest_df.copy()
-
-        view_df = harvest_df.copy()
-        self._ensure_columns(view_df, ["Subject"])
-        subject_mask = view_df["Subject"].map(lambda value: self._has_subject_value(value, subject))
-        return view_df.loc[subject_mask].copy()
-
-    def _geoportal_code_counts(self) -> dict[str, int] | None:
-        if not self.geoportal_api_facet_url:
-            return None
-        if not self._geoportal_code_counts_loaded:
-            code_counts = self._fetch_geoportal_code_counts()
-            self._geoportal_code_counts_loaded = True
-            self._geoportal_code_counts_available = code_counts is not None
-            self._geoportal_code_count_cache = code_counts or {}
-        if not self._geoportal_code_counts_available:
-            return None
-        return self._geoportal_code_count_cache
-
-    def _geoportal_match_count_for_code(
-        self,
-        code: Any,
-        code_counts: dict[str, int] | None,
-    ) -> int | None:
-        cleaned_code = self._clean_value(code)
-        if not cleaned_code:
-            return None
-        if code_counts is None:
-            return None
-        return code_counts.get(self._normalize_code_value(cleaned_code), 0)
-
-    def _fetch_geoportal_code_counts(self) -> dict[str, int] | None:
-        page = 1
-        code_counts: dict[str, int] = {}
-
-        try:
-            while True:
-                response = requests.get(
-                    self.geoportal_api_facet_url,
-                    params={"page": page, "per_page": GEO_API_FACET_PAGE_SIZE},
-                    timeout=self.geoportal_api_timeout_seconds,
-                )
-                response.raise_for_status()
-                response_data = response.json()
-
-                for facet_value in response_data.get("data", []):
-                    attributes = facet_value.get("attributes", {})
-                    normalized_code = self._normalize_code_value(attributes.get("value", ""))
-                    hits = attributes.get("hits")
-                    if not normalized_code or not isinstance(hits, int):
-                        continue
-                    code_counts[normalized_code] = hits
-
-                meta = response_data.get("meta", {})
-                total_pages = meta.get("totalPages", 0)
-                if not isinstance(total_pages, int) or page >= total_pages:
-                    break
-                page += 1
-        except (requests.RequestException, ValueError):
-            return None
-
-        return code_counts
-
-    def _public_site_url(self, code: str) -> str | None:
-        cleaned_code = self._clean_value(code)
-        if not cleaned_code:
-            return None
-        return (
-            "https://geo.btaa.org/search?include_filters%5Bb1g_code_s%5D%5B%5D="
-            f"{quote(cleaned_code, safe='')}"
-        )
-
-    def _standalone_catalog_url(self, record_id: str) -> str | None:
-        cleaned_id = self._clean_value(record_id)
-        if not cleaned_id:
-            return None
-        return f"https://geo.btaa.org/catalog/{quote(cleaned_id, safe='')}"
-
-    def _harvest_record_url(self, record_id: str) -> str | None:
-        cleaned_id = self._clean_value(record_id)
-        if not cleaned_id:
-            return None
-        if cleaned_id in HARVEST_RECORD_LINKS:
-            return HARVEST_RECORD_LINKS[cleaned_id]
-        return self._admin_document_url(cleaned_id)
-
-    def _admin_document_url(self, record_id: str) -> str:
-        return f"{ADMIN_BASE_URL}/documents/{quote(self._clean_value(record_id), safe='')}/edit"
-
-    def _geoportal_resource_url(self, record_id: str) -> str:
-        return f"https://geo.btaa.org/resources/{quote(self._clean_value(record_id), safe='')}"
-
-    def _calculate_due_date(self, last_harvested: str, periodicity: str) -> pd.Timestamp | None:
-        periodicity_offset = self._periodicity_to_offset(periodicity)
-        if periodicity_offset is None:
-            return None
-
-        last_harvested_date = pd.to_datetime(last_harvested, errors="coerce")
-        if pd.isna(last_harvested_date):
-            return self.today
-
-        return (last_harvested_date + periodicity_offset).normalize()
-
-    def _periodicity_to_offset(self, value: str) -> pd.DateOffset | pd.Timedelta | None:
-        normalized = self._normalize_periodicity(value)
-        if normalized in UNSCHEDULED_PERIODICITIES:
-            return None
-
-        every_match = re.fullmatch(
-            r"every\s+(\d+)\s+(day|week|month|year)s?",
-            normalized,
-        )
-        if every_match:
-            interval = int(every_match.group(1))
-            unit = every_match.group(2)
-            return self._offset_from_unit(interval, unit)
-
-        periodicity_map: list[tuple[tuple[str, ...], pd.DateOffset | pd.Timedelta | None]] = [
-            (("continual", "continuous", "daily"), pd.Timedelta(days=1)),
-            (("weekly",), pd.Timedelta(weeks=1)),
-            (("biweekly", "fortnightly"), pd.Timedelta(days=14)),
-            (("semimonthly", "semi monthly"), pd.Timedelta(days=15)),
-            (("monthly",), pd.DateOffset(months=1)),
-            (("bimonthly",), pd.DateOffset(months=2)),
-            (("quarterly",), pd.DateOffset(months=3)),
-            (("semiannual", "semi annual", "biannual", "twice a year"), pd.DateOffset(months=6)),
-            (("annual", "annually", "yearly"), pd.DateOffset(years=1)),
-        ]
-
-        for aliases, offset in periodicity_map:
-            if normalized in aliases:
-                return offset
-
-        return None
-
-    def _offset_from_unit(self, interval: int, unit: str) -> pd.DateOffset | pd.Timedelta:
-        if unit == "day":
-            return pd.Timedelta(days=interval)
-        if unit == "week":
-            return pd.Timedelta(weeks=interval)
-        if unit == "month":
-            return pd.DateOffset(months=interval)
-        return pd.DateOffset(years=interval)
-
-    def _determine_due_status(self, due_date: pd.Timestamp | None) -> str:
-        if due_date is None:
-            return "No Schedule"
-        if due_date <= self.today:
-            return "Due"
-        return "Scheduled"
-
-    def _determine_tag_due_status(self, due_date: pd.Timestamp | None) -> str:
-        if due_date is None:
-            return ""
-        if due_date <= self.today:
-            return "Due"
-        return "Scheduled"
-
-    def _calculate_review_date(
-        self,
-        last_harvested: str,
-        periodicity: str,
-        row: pd.Series | dict[str, Any] | None = None,
-    ) -> pd.Timestamp | None:
-        if self._has_pending_review_tag(row):
-            return self._tag_due_date(row) or self.today
-
-        if self._normalize_periodicity(periodicity) != "irregular":
-            return None
-
-        review_interval_years = self._review_interval_years(row)
-        if review_interval_years is None:
-            return None
-
-        review_base_date = self._last_reviewed_date(row)
-        if review_base_date is None:
-            last_harvested_date = pd.to_datetime(last_harvested, errors="coerce")
-            if not pd.isna(last_harvested_date):
-                review_base_date = last_harvested_date.normalize()
-
-        if review_base_date is None:
-            return None
-
-        return review_base_date + pd.DateOffset(years=review_interval_years)
-
-    def _last_reviewed_date(
-        self,
-        row: pd.Series | dict[str, Any] | None,
-    ) -> pd.Timestamp | None:
-        if row is None:
-            return None
-
-        review_dates = []
-        for entry in self._extract_provenance_entries(row.get("Provenance", "")):
-            action_type = self._extract_provenance_action_type(entry).lower()
-            if action_type != "review":
-                continue
-            entry_date = self._extract_dated_entry_date(entry)
-            if entry_date is not None:
-                review_dates.append(entry_date)
-
-        return max(review_dates) if review_dates else None
-
-    def _determine_review_status(self, review_date: pd.Timestamp | None) -> str:
-        if review_date is None:
-            return "No Review"
-        if review_date <= self.today:
-            return "Due"
-        return "Scheduled"
-
-    def _has_pending_updates_tag(self, row: pd.Series | dict[str, Any] | None) -> bool:
-        if row is None:
-            return False
-
-        return "queue:pending_updates" in self._extract_tag_values(row)
-
-    def _has_pending_harvest_tag(self, row: pd.Series | dict[str, Any] | None) -> bool:
-        if row is None:
-            return False
-
-        return "queue:pending_harvest" in self._extract_tag_values(row)
-
-    def _has_pending_review_tag(self, row: pd.Series | dict[str, Any] | None) -> bool:
-        if row is None:
-            return False
-
-        return "queue:pending_review" in self._extract_tag_values(row)
-
-    def _has_pending_queue_tag(self, row: pd.Series | dict[str, Any] | None) -> bool:
-        return (
-            self._has_pending_harvest_tag(row)
-            or self._has_pending_updates_tag(row)
-            or self._has_pending_review_tag(row)
-        )
-
-    def _tag_due_date(self, row: pd.Series | dict[str, Any] | None) -> pd.Timestamp | None:
-        if row is None:
-            return None
-
-        if not self._has_pending_queue_tag(row):
-            return None
-        return self._queue_due_date(row) or self.today
-
-    def _queue_due_date(self, row: pd.Series | dict[str, Any] | None) -> pd.Timestamp | None:
-        if row is None or not self._has_pending_queue_tag(row):
-            return None
-
-        for tag in self._extract_tag_values(row):
-            match = re.fullmatch(r"(?:harvest_due|due):(\d{4}-\d{2}-\d{2})", tag)
-            if not match:
-                continue
-            due_date = pd.to_datetime(match.group(1), errors="coerce")
-            if not pd.isna(due_date):
-                return due_date.normalize()
-
-        return self.today
-
-    def _review_interval_years(self, row: pd.Series | dict[str, Any] | None) -> int | None:
-        if row is None:
-            return None
-
-        review_intervals = []
-        for tag in self._extract_tag_values(row):
-            match = re.fullmatch(r"review:(\d+)y", tag)
-            if match:
-                review_intervals.append(int(match.group(1)))
-
-        if not review_intervals:
-            return None
-        return min(review_intervals)
-
-    def _extract_tag_values(self, row: pd.Series | dict[str, Any] | None) -> set[str]:
-        if row is None:
-            return set()
-
-        raw_values = [
-            self._clean_value(row.get("Tag", "")),
-            self._clean_value(row.get("Tags", "")),
-        ]
-        tags: set[str] = set()
-        for raw_value in raw_values:
-            if not raw_value:
-                continue
-            for tag in re.split(r"[|;,]", raw_value):
-                cleaned_tag = self._clean_value(tag).lower()
-                if cleaned_tag:
-                    tags.add(cleaned_tag)
-        return tags
-
-    def _extract_identifier_values(self, value: str) -> list[str]:
-        candidates = re.split(r"[|;,]", self._clean_value(value))
-        return [normalized for candidate in candidates if (normalized := self._normalize_key(candidate))]
-
-    def _build_display_name(self, row: pd.Series | dict[str, Any]) -> str:
-        candidates = [
-            "Title",
-            "Name",
-            "Collection Name",
-            "Site Name",
-            "Website Name",
-            "ID",
-            "Identifier",
-        ]
-        for candidate in candidates:
-            value = self._clean_value(row.get(candidate, ""))
-            if value:
-                return re.sub(
-                    r"^\s*Harvest record for\s+", "", value, flags=re.IGNORECASE
-                ) or value
-        return "Unnamed task"
-
-    def _periodicity_group_label(self, value: str) -> str:
-        cleaned_value = self._clean_value(value)
-        if not cleaned_value:
-            return "Not provided"
-        normalized = self._normalize_periodicity(cleaned_value)
-        label_map = {
-            "ad hoc": "Ad hoc",
-            "as needed": "As needed",
-            "irregular": "Irregular",
-            "not planned": "Not planned",
-        }
-        if normalized in label_map:
-            return label_map[normalized]
-        return " ".join(word.capitalize() for word in cleaned_value.split())
-
-    def _periodicity_group_sort_key(self, value: str) -> tuple[int, str]:
-        normalized = self._normalize_periodicity(value)
-        order = {
-            "continual": 0,
-            "continuous": 0,
-            "daily": 0,
-            "weekly": 1,
-            "biweekly": 2,
-            "fortnightly": 2,
-            "semimonthly": 3,
-            "semi monthly": 3,
-            "monthly": 4,
-            "bimonthly": 5,
-            "quarterly": 6,
-            "semiannual": 7,
-            "semi annual": 7,
-            "biannual": 7,
-            "twice a year": 7,
-            "annual": 8,
-            "annually": 8,
-            "yearly": 8,
-            "irregular": 9,
-            "ad hoc": 10,
-            "as needed": 10,
-            "not planned": 11,
-            "none": 11,
-            "one time": 11,
-            "once": 11,
-            "unknown": 11,
-            "": 11,
-        }
-        return (order.get(normalized, 12), self._periodicity_group_label(value).lower())
-
-    def _extract_provenance_entries(self, value: str) -> list[str]:
-        cleaned_value = self._clean_value(value)
-        if not cleaned_value:
-            return []
-        entries = re.split(r"\|(?=\d{4}-\d{2}-\d{2}\b)", cleaned_value)
-        return [cleaned_entry for entry in entries if (cleaned_entry := self._clean_value(entry))]
-
-    def _extract_dated_entry_date(self, value: str) -> pd.Timestamp | None:
-        cleaned_value = self._clean_value(value)
-        if not cleaned_value:
-            return None
-        match = re.match(r"^(\d{4}-\d{2}-\d{2})\b", cleaned_value)
-        if not match:
-            return None
-        parsed_date = pd.to_datetime(match.group(1), errors="coerce")
-        if pd.isna(parsed_date):
-            return None
-        return parsed_date.normalize()
-
-    def _strip_dated_entry_prefix(self, value: str) -> str:
-        cleaned_value = self._clean_value(value)
-        stripped_value = re.sub(r"^\d{4}-\d{2}-\d{2}\s*", "", cleaned_value)
-        stripped_value = re.sub(r"^[|/\-]+\s*", "", stripped_value)
-        return stripped_value or cleaned_value
-
-    def _extract_provenance_action_type(self, value: str) -> str:
-        content = self._strip_dated_entry_prefix(value)
-        if not content:
-            return ""
-        parts = [self._clean_value(part) for part in content.split("/")]
-        for part in parts:
-            if part:
-                return part
-        return ""
-
-    def _extract_provenance_details(self, value: str) -> str:
-        content = self._strip_dated_entry_prefix(value)
-        if not content:
-            return ""
-        parts = [self._clean_value(part) for part in content.split("/")]
-        non_empty_parts = [part for part in parts if part]
-        if len(non_empty_parts) <= 1:
-            return ""
-        return " / ".join(non_empty_parts[1:])
-
-    def _select_month_provenance_note(
-        self, provenance_entries: list[str], target_date: pd.Timestamp | None
-    ) -> str:
-        if target_date is None:
-            return "Not provided"
-
-        target_period = target_date.to_period("M")
-        matched_notes: list[str] = []
-        for provenance_entry in provenance_entries:
-            provenance_date = self._extract_dated_entry_date(provenance_entry)
-            if provenance_date is None or provenance_date.to_period("M") != target_period:
-                continue
-            note = self._extract_provenance_details(provenance_entry)
-            if note:
-                matched_notes.append(note)
-
-        if not matched_notes:
-            return ""
-
-        unique_notes = list(dict.fromkeys(matched_notes))
-        return " | ".join(unique_notes)
-
-    def _select_month_provenance_action_type(
-        self, provenance_entries: list[str], target_date: pd.Timestamp | None
-    ) -> str:
-        if target_date is None:
-            return ""
-
-        target_period = target_date.to_period("M")
-        for provenance_entry in provenance_entries:
-            provenance_date = self._extract_dated_entry_date(provenance_entry)
-            if provenance_date is None or provenance_date.to_period("M") != target_period:
-                continue
-            action_type = self._extract_provenance_action_type(provenance_entry)
-            if action_type:
-                return action_type
-        return ""
-
-    def _has_provenance_entry_for_month(
-        self, provenance_entries: list[str], target_date: pd.Timestamp | None
-    ) -> bool:
-        if target_date is None:
-            return False
-
-        target_period = target_date.to_period("M")
-        for provenance_entry in provenance_entries:
-            provenance_date = self._extract_dated_entry_date(provenance_entry)
-            if provenance_date is not None and provenance_date.to_period("M") == target_period:
-                return True
-        return False
-
-    def _issue_links(self, row: pd.Series | dict[str, Any]) -> list[dict[str, str]]:
-        """Link to the task's GitHub issue, or to a new one from each template."""
-        links = []
-        for issue_repository in self.issue_repositories:
-            existing_issue = self._find_existing_issue(row, issue_repository)
-            if not existing_issue:
-                for issue_template in TODO_ISSUE_TEMPLATES:
-                    existing_issue = self._find_existing_issue_for_task_key(
-                        self._issue_task_key(
-                            row,
-                            self._clean_value(issue_template["issue_type"]),
-                        ),
-                        issue_repository,
-                    )
-                    if existing_issue:
-                        break
-            if existing_issue:
-                issue_state = self._clean_value(existing_issue.get("state", "")).lower()
-                issue_label = "Closed issue" if issue_state == "closed" else "Open issue"
-                issue_number = self._clean_value(existing_issue.get("number", ""))
-                label = f"{issue_label} #{issue_number}" if issue_number else issue_label
-                links.append({"label": label, "url": existing_issue["html_url"]})
-                continue
-
-            for issue_template in TODO_ISSUE_TEMPLATES:
-                issue_type = self._clean_value(issue_template["issue_type"])
-                configured_template = (
-                    self._clean_value(issue_repository.get("review_due_template"))
-                    if issue_type == "review"
-                    else self._clean_value(issue_repository.get("template"))
-                )
-                issue_url = self._build_issue_url(
-                    row,
-                    issue_repository,
-                    template=configured_template
-                    or self._clean_value(issue_template["template"]),
-                    issue_type=issue_type,
-                )
-                links.append(
-                    {"label": f"Create {issue_template['label']} issue", "url": issue_url}
-                )
-        return links
-
-    def _standalone_issue_links(self, row: pd.Series | dict[str, Any]) -> list[dict[str, str]]:
-        links = []
-        task_key = self._standalone_issue_task_key(row)
-        for issue_repository in self.issue_repositories:
-            existing_issue = self._find_existing_issue_for_task_key(task_key, issue_repository)
-            if existing_issue:
-                issue_state = self._clean_value(existing_issue.get("state", "")).lower()
-                issue_label = "Closed issue" if issue_state == "closed" else "Open issue"
-                issue_number = self._clean_value(existing_issue.get("number", ""))
-                label = f"{issue_label} #{issue_number}" if issue_number else issue_label
-                links.append({"label": label, "url": existing_issue["html_url"]})
-                continue
-
-            issue_url = self._build_standalone_issue_url(row, issue_repository)
-            links.append({"label": "Create issue", "url": issue_url})
-        return links
-
-    def _build_issue_url(
-        self,
-        row: pd.Series | dict[str, Any],
-        issue_repository: dict[str, Any],
-        template: str = "",
-        issue_type: str = "",
-    ) -> str:
-        labels = [
-            self._clean_value(label)
-            for label in issue_repository.get("labels", [])
-            if self._clean_value(label)
-        ]
-        issue_label = self._issue_label(row, issue_type)
-        if issue_label and issue_label not in labels:
-            labels.append(issue_label)
-
-        projects = [
-            self._clean_value(project)
-            for project in issue_repository.get("projects", [])
-            if self._clean_value(project)
-        ]
-        return self._build_prefilled_issue_url(
-            issue_repository,
-            title=self._build_issue_title(row, issue_type),
-            body=self._build_issue_body(row, issue_type),
-            template=(
-                self._clean_value(template)
-                or self._clean_value(issue_repository.get("template"))
-                or "harvest-task.md"
-            ),
-            labels=labels,
-            projects=projects,
-        )
-
-    def _build_standalone_issue_url(
-        self, row: pd.Series | dict[str, Any], issue_repository: dict[str, Any]
-    ) -> str:
-        return self._build_prefilled_issue_url(
-            issue_repository,
-            title=self._build_standalone_issue_title(row),
-            body=self._build_standalone_issue_body(row),
-            template=(
-                self._clean_value(issue_repository.get("standalone_website_template"))
-                or DEFAULT_STANDALONE_ISSUE_TEMPLATE
-            ),
-            labels=[
-                self._clean_value(label)
-                for label in issue_repository.get("labels", [])
-                if self._clean_value(label)
-            ],
-            projects=[
-                self._clean_value(project)
-                for project in issue_repository.get("projects", [])
-                if self._clean_value(project)
-            ],
-        )
-
-    def _build_new_standalone_website_issue_url(self, issue_repository: dict[str, Any]) -> str:
-        return self._build_prefilled_issue_url(
-            issue_repository,
-            title=self._build_new_standalone_website_issue_title(),
-            body=self._build_new_standalone_website_issue_body(),
-            template=(
-                self._clean_value(issue_repository.get("standalone_website_template"))
-                or DEFAULT_STANDALONE_ISSUE_TEMPLATE
-            ),
-            labels=[
-                self._clean_value(label)
-                for label in issue_repository.get("labels", [])
-                if self._clean_value(label)
-            ],
-            projects=[
-                self._clean_value(project)
-                for project in issue_repository.get("projects", [])
-                if self._clean_value(project)
-            ],
-        )
-
-    def _build_prefilled_issue_url(
-        self,
-        issue_repository: dict[str, Any],
-        *,
-        title: str,
-        body: str,
-        template: str = "",
-        labels: list[str] | None = None,
-        projects: list[str] | None = None,
-    ) -> str:
-        issues_new_url = self._clean_value(issue_repository.get("issues_new_url"))
-        if not issues_new_url:
-            return "#"
-
-        query_params = {
-            "title": title,
-            "body": body,
-        }
-
-        cleaned_template = self._clean_value(template)
-        if cleaned_template:
-            query_params["template"] = cleaned_template
-
-        cleaned_labels = list(
-            dict.fromkeys(self._clean_value(label) for label in (labels or []) if self._clean_value(label))
-        )
-        if cleaned_labels:
-            query_params["labels"] = ",".join(cleaned_labels)
-
-        cleaned_projects = list(
-            dict.fromkeys(
-                self._clean_value(project)
-                for project in (projects or [])
-                if self._clean_value(project)
-            )
-        )
-        if cleaned_projects:
-            query_params["projects"] = ",".join(cleaned_projects)
-
-        return f"{issues_new_url}?{urlencode(query_params)}"
-
-    def _build_issue_title(
-        self, row: pd.Series | dict[str, Any], issue_type: str = ""
-    ) -> str:
-        return f"[{self._issue_prefix(row, issue_type)}] {self._issue_display_name(row)}"
-
-    def _build_issue_body(
-        self, row: pd.Series | dict[str, Any], issue_type: str = ""
-    ) -> str:
-        issue_title = self._build_issue_title(row, issue_type)
-        due_date = self._issue_due_date(row, issue_type)
-        harvest_record_id = self._clean_value(row.get("ID", ""))
-        harvest_record_line = self._markdown_link_line(
-            "Harvest record",
-            harvest_record_id or "Not provided",
-            self._harvest_record_url(harvest_record_id),
-        )
-        identifier_line = self._build_identifier_markdown_line(row)
-        lines = [
-            f"# {issue_title}",
-            "",
-            harvest_record_line,
-            identifier_line,
-            f"- Due date: {due_date}",
-            f"- Last harvested: {self._clean_value(row.get('Last Harvested', '')) or 'Not yet harvested'}",
-            "",
-            self._issue_task_marker(row, issue_type),
-            "",
-            "## Notes",
-            "",
-        ]
-        return "\n".join(lines)
-
-    def _issue_prefix(self, row: pd.Series | dict[str, Any], issue_type: str = "") -> str:
-        return "Review due" if self._issue_label(row, issue_type) == "review" else "Harvest Due"
-
-    def _issue_display_name(self, row: pd.Series | dict[str, Any]) -> str:
-        display_name = self._build_display_name(row)
-        return re.sub(r"^\s*Harvest record for\s+", "", display_name, flags=re.IGNORECASE) or display_name
-
-    def _issue_label(self, row: pd.Series | dict[str, Any], issue_type: str = "") -> str:
-        normalized_issue_type = self._clean_value(issue_type).lower()
-        if normalized_issue_type in {"harvest", "review"}:
-            return normalized_issue_type
-        return "review" if self._is_review_issue(row) else "harvest"
-
-    def _issue_task_key(self, row: pd.Series | dict[str, Any], issue_type: str = "") -> str:
-        task_id = self._clean_value(row.get("ID", "")) or self._issue_display_name(row)
-        return f"{self._issue_label(row, issue_type)}:{task_id}:{self._issue_due_date(row, issue_type)}"
-
-    def _issue_task_marker(self, row: pd.Series | dict[str, Any], issue_type: str = "") -> str:
-        return self._issue_task_marker_for_key(self._issue_task_key(row, issue_type))
-
-    def _issue_task_marker_for_key(self, task_key: str) -> str:
-        cleaned_task_key = self._clean_value(task_key)
-        if not cleaned_task_key:
-            return ""
-        return f"<!-- {ISSUE_TASK_MARKER_PREFIX}: {cleaned_task_key} -->"
-
-    def _standalone_issue_task_key(self, row: pd.Series | dict[str, Any]) -> str:
-        website_id = self._clean_value(row.get("ID", "")) or self._build_display_name(row)
-        return f"standalone:{website_id}"
-
-    def _new_standalone_website_issue_task_key(self) -> str:
-        return "standalone:add-new-website"
-
-    def _build_standalone_issue_title(self, row: pd.Series | dict[str, Any]) -> str:
-        return f"[Standalone Website] {self._build_display_name(row)}"
-
-    def _build_new_standalone_website_issue_title(self) -> str:
-        return "[Standalone Website] Add new website"
-
-    def _build_standalone_issue_body(self, row: pd.Series | dict[str, Any]) -> str:
-        issue_title = self._build_standalone_issue_title(row)
-        website_id = self._clean_value(row.get("ID", ""))
-        website_url = self._standalone_website_source_url(row)
-        website_platform = self._clean_value(row.get("Website Platform", ""))
-        institution_group = self._clean_value(row.get("__institution_group", "")) or (
-            self._institution_label_for_standalone_website(row)
-        )
-        date_accessioned = self._clean_value(row.get("Date Accessioned", ""))
-        updated_at = self._clean_value(row.get("Updated At", ""))
-        admin_note = self._clean_value(row.get("Admin Note", ""))
-        lines = [
-            f"# {issue_title}",
-            "",
-            self._markdown_link_line(
-                "Standalone website record",
-                website_id or "Not provided",
-                self._harvest_record_url(website_id),
-            ),
-            self._markdown_link_line(
-                "Catalog page",
-                website_id or "Not provided",
-                self._standalone_catalog_url(website_id),
-            ),
-            self._markdown_link_line(
-                "Website URL",
-                website_url or "Not provided",
-                website_url or None,
-            ),
-            f"- Website platform: {website_platform or 'Not provided'}",
-            f"- Institution group: {institution_group or OTHER_INSTITUTION_LABEL}",
-            f"- Date accessioned: {date_accessioned or 'Not provided'}",
-            f"- Updated at: {updated_at or 'Not provided'}",
-            f"- Standalone Websites CSV: {self._standalone_websites_input_label()}",
-        ]
-        if admin_note:
-            lines.append(f"- Admin note: {admin_note}")
-        lines.extend(
-            [
-                "",
-                self._issue_task_marker_for_key(self._standalone_issue_task_key(row)),
-                "",
-                "## Summary",
-                "",
-                "Describe the standalone website follow-up needed.",
-                "",
-                "## Notes",
-                "",
-            ]
-        )
-        return "\n".join(lines)
-
-    def _build_new_standalone_website_issue_body(self) -> str:
-        issue_title = self._build_new_standalone_website_issue_title()
-        lines = [
-            f"# {issue_title}",
-            "",
-            self._markdown_link_line(
-                "Standalone websites harvest record",
-                "harvest_standalone_websites",
-                self._harvest_record_url("harvest_standalone_websites"),
-            ),
-            f"- Standalone Websites CSV: {self._standalone_websites_input_label()}",
-            "",
-            self._issue_task_marker_for_key(self._new_standalone_website_issue_task_key()),
-            "",
-            "## Website Details",
-            "",
-            "- Title:",
-            "- ID:",
-            "- URL:",
-            "- Creator/Publisher:",
-            "- Website platform:",
-            "- Justification for addition:",
-            "",
-            "## Notes",
-            "",
-        ]
-        return "\n".join(lines)
-
-    def _standalone_websites_input_label(self) -> str:
-        return str(self.websites_path)
-
-    def _standalone_website_source_url(self, row: pd.Series | dict[str, Any]) -> str:
-        return self._first_non_empty(
-            row.get("Identifier", ""),
-            row.get("Endpoint URL", ""),
-            row.get("Source", ""),
-        )
-
-    def _is_review_issue(self, row: pd.Series | dict[str, Any]) -> bool:
-        return self._clean_value(row.get("Review Date", "")) != ""
-
-    def _issue_due_date(self, row: pd.Series | dict[str, Any], issue_type: str = "") -> str:
-        if self._issue_label(row, issue_type) == "review":
-            return self._first_non_empty(
-                row.get("Review Date", ""),
-                row.get("Tag Due Date", ""),
-                row.get("Due Date", ""),
-            ) or "No review date"
-        return self._clean_value(row.get("Due Date", "")) or "No schedule"
-
-    def _markdown_link_line(self, label: str, text: str, url: str | None) -> str:
-        cleaned_text = self._clean_value(text) or "Not provided"
-        if url:
-            return f"- {label}: [{cleaned_text}]({url})"
-        return f"- {label}: {cleaned_text}"
-
-    def _build_identifier_markdown_line(self, row: pd.Series | dict[str, Any]) -> str:
-        identifiers = self._extract_identifier_values(self._clean_value(row.get("Identifier", "")))
-        if not identifiers:
-            return "- Identifier: None"
-
-        links = [f"[{identifier}]({self._geoportal_resource_url(identifier)})" for identifier in identifiers]
-        return f"- Identifier: {', '.join(links)}"
-
-    def _find_existing_issue(
-        self,
-        row: pd.Series | dict[str, Any],
-        issue_repository: dict[str, Any],
-    ) -> dict[str, str] | None:
-        return self._find_existing_issue_for_task_key(self._issue_task_key(row), issue_repository)
-
-    def _find_existing_issue_for_task_key(
-        self,
-        task_key: str,
-        issue_repository: dict[str, Any],
-    ) -> dict[str, str] | None:
-        cleaned_task_key = self._clean_value(task_key)
-        if not cleaned_task_key:
-            return None
-        return self._existing_issue_index(issue_repository).get(cleaned_task_key)
-
-    def _existing_issue_index(self, issue_repository: dict[str, Any]) -> dict[str, dict[str, str]]:
-        if not self._lookup_existing_issues_enabled(issue_repository):
-            return {}
-        repository_slug = self._issue_repository_slug(issue_repository)
-        if not repository_slug:
-            return {}
-        if repository_slug not in self._issue_index_cache:
-            self._issue_index_cache[repository_slug] = self._fetch_existing_issue_index(
-                issue_repository,
-                repository_slug,
-            )
-        return self._issue_index_cache[repository_slug]
-
-    def _fetch_existing_issue_index(
-        self,
-        issue_repository: dict[str, Any],
-        repository_slug: str,
-    ) -> dict[str, dict[str, str]]:
-        owner, repo = repository_slug.split("/", 1)
-        headers = {
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "harvest-task-dashboard",
-        }
-        token = self._issue_repository_token(issue_repository)
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
-
-        issue_index: dict[str, dict[str, str]] = {}
-        page = 1
-
-        try:
-            while True:
-                params = {
-                    "state": "all",
-                    "per_page": "100",
-                    "page": str(page),
-                }
-
-                response = requests.get(
-                    f"https://api.github.com/repos/{owner}/{repo}/issues",
-                    params=params,
-                    headers=headers,
-                    timeout=10,
-                )
-                response.raise_for_status()
-                issues = response.json()
-                if not isinstance(issues, list):
-                    return issue_index
-
-                for issue in issues:
-                    if "pull_request" in issue:
-                        continue
-                    body = self._clean_value(issue.get("body", ""))
-                    task_key = self._extract_issue_task_key(body)
-                    if not task_key or task_key in issue_index:
-                        continue
-
-                    html_url = self._clean_value(issue.get("html_url", ""))
-                    if not html_url:
-                        continue
-
-                    issue_index[task_key] = {
-                        "html_url": html_url,
-                        "number": self._clean_value(issue.get("number", "")),
-                        "state": self._clean_value(issue.get("state", "")),
-                    }
-
-                if len(issues) < 100:
-                    break
-                page += 1
-        except requests.RequestException:
-            return {}
-
-        return issue_index
-
-    def _lookup_existing_issues_enabled(self, issue_repository: dict[str, Any]) -> bool:
-        raw_value = self._clean_value(issue_repository.get("lookup_existing_issues", ""))
-        return raw_value.lower() in {"1", "true", "yes", "on"}
-
-    def _issue_repository_slug(self, issue_repository: dict[str, Any]) -> str:
-        configured_repository = self._clean_value(issue_repository.get("repository", ""))
-        if configured_repository:
-            return configured_repository.strip("/")
-
-        issues_new_url = self._clean_value(issue_repository.get("issues_new_url", ""))
-        match = re.search(r"github\.com/([^/]+/[^/]+)/issues/new/?$", issues_new_url)
-        if not match:
-            return ""
-        return match.group(1)
-
-    def _issue_repository_token(self, issue_repository: dict[str, Any]) -> str:
-        configured_env = self._clean_value(issue_repository.get("token_env", ""))
-        candidate_envs = [configured_env] if configured_env else ["GITHUB_TOKEN", "GEOBTAA_PROJECTS_TOKEN"]
-        for env_name in candidate_envs:
-            token = os.environ.get(env_name, "").strip()
-            if token:
-                return token
-        return ""
-
-    def _extract_issue_task_key(self, issue_body: str) -> str:
-        match = re.search(
-            rf"<!--\s*{ISSUE_TASK_MARKER_PREFIX}:\s*(.*?)\s*-->",
-            self._clean_value(issue_body),
-            flags=re.IGNORECASE,
-        )
-        if not match:
-            return ""
-        return self._clean_value(match.group(1))
-
-    def _normalize_periodicity(self, value: str) -> str:
-        normalized = re.sub(r"[^a-z0-9]+", " ", self._clean_value(value).lower()).strip()
-        return normalized
-
-    def _normalize_key(self, value: str) -> str:
-        return self._clean_value(value).strip().lower()
-
     def _dated_output_path(self, configured_path: Path, report_date: str = "") -> Path:
-        dated_value = pd.to_datetime(self._clean_value(report_date), errors="coerce")
+        dated_value = pd.to_datetime(clean_value(report_date), errors="coerce")
         date_prefix = (
             dated_value.strftime("%Y-%m-%d")
             if not pd.isna(dated_value)
@@ -1613,154 +388,9 @@ class HarvestTaskDashboardJob:
         return configured_path.parent / filename
 
     def _dedicated_workflow_output_path(self, workflow: str) -> Path:
-        workflow_slug = self._slugify(self._clean_value(workflow) or "unspecified")
+        workflow_slug = slugify(clean_value(workflow) or "unspecified")
         return self.pages_dir / f"{PAGE_FILE_PREFIX}-{workflow_slug}.html"
 
-    def _slugify(self, value: str) -> str:
-        slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
-        return slug or "unspecified"
-
-    def _clean_value(self, value: Any) -> str:
-        if value is None:
-            return ""
-        if pd.isna(value):
-            return ""
-        return str(value).strip()
-
-    def _first_non_empty(self, *values: Any) -> str:
-        for value in values:
-            cleaned = self._clean_value(value)
-            if cleaned:
-                return cleaned
-        return ""
-
-    def _ensure_columns(self, df: pd.DataFrame, required_columns: list[str]) -> None:
-        for column in required_columns:
-            if column not in df.columns:
-                df[column] = ""
-
-    def _latest_harvest_report_path(self, workflow: str) -> Path | None:
-        candidates = self._harvest_report_paths(workflow)
-        if not candidates:
-            return None
-        return max(candidates, key=lambda item: (item[0], item[1].name))[1]
-
-    def _harvest_report_paths(self, workflow: str) -> list[tuple[pd.Timestamp, Path]]:
-        workflow_name = self._clean_value(workflow)
-        reports_dir = self._harvest_reports_dir(workflow_name)
-        filename_pattern = self._harvest_report_filename_pattern(workflow_name)
-        if reports_dir is None or filename_pattern is None or not reports_dir.exists():
-            return []
-
-        candidates: list[tuple[pd.Timestamp, Path]] = []
-        for report_path in reports_dir.glob("*.csv"):
-            match = filename_pattern.match(report_path.name)
-            if match is None:
-                continue
-            report_date = pd.to_datetime(match.group(1), errors="coerce")
-            if pd.isna(report_date):
-                continue
-            candidates.append((report_date, report_path))
-        return sorted(candidates, key=lambda item: (item[0], item[1].name), reverse=True)
-
-    def _standalone_website_report_paths(self) -> list[tuple[pd.Timestamp, Path]]:
-        if not self.standalone_websites_reports_dir.exists():
-            return []
-
-        candidates: list[tuple[pd.Timestamp, Path]] = []
-        for report_path in self.standalone_websites_reports_dir.glob("*.csv"):
-            match = STANDALONE_WEBSITES_REPORT_FILENAME_PATTERN.match(report_path.name)
-            if match is None:
-                continue
-            report_date = pd.to_datetime(match.group(1), errors="coerce")
-            if pd.isna(report_date):
-                continue
-            candidates.append((report_date, report_path))
-        return sorted(candidates, key=lambda item: (item[0], item[1].name), reverse=True)
-
-    def _harvest_report_path_for_date(self, workflow: str, report_date: str) -> Path | None:
-        normalized_date = self._clean_value(report_date)
-        for date_value, report_path in self._harvest_report_paths(workflow):
-            if date_value.strftime("%Y-%m-%d") == normalized_date:
-                return report_path
-        return None
-
-    def _harvest_report_date_from_path(self, report_path: Path | None) -> str:
-        if report_path is None:
-            return ""
-        match = re.match(r"^(\d{4}-\d{2}-\d{2})_", report_path.name)
-        return match.group(1) if match else ""
-
-    def _load_harvest_report(self, report_path: Path) -> pd.DataFrame:
-        report_df = self._load_csv(report_path)
-        self._ensure_columns(
-            report_df,
-            ["Code", "Identifier", *ARCGIS_REPORT_NUMBER_COLUMNS, *ARCGIS_REPORT_STATUS_COLUMNS],
-        )
-        return report_df.loc[
-            report_df["Code"].map(self._clean_value).str.upper() != "TOTAL"
-        ].copy()
-
-    def _harvest_report_totals_for_path(self, report_path: Path) -> dict[str, str]:
-        report_df = self._load_csv(report_path)
-        self._ensure_columns(report_df, ["Code", *ARCGIS_REPORT_NUMBER_COLUMNS])
-        total_rows = report_df.loc[
-            report_df["Code"].map(self._clean_value).str.upper() == "TOTAL"
-        ]
-        if not total_rows.empty:
-            total_row = total_rows.iloc[-1]
-            return {
-                column: self._clean_value(total_row.get(column, ""))
-                for column in ARCGIS_REPORT_NUMBER_COLUMNS
-            }
-
-        non_total_rows = report_df.loc[
-            report_df["Code"].map(self._clean_value).str.upper() != "TOTAL"
-        ]
-        totals: dict[str, str] = {}
-        for column in ARCGIS_REPORT_NUMBER_COLUMNS:
-            values = pd.to_numeric(non_total_rows.get(column, pd.Series(dtype=str)), errors="coerce")
-            totals[column] = str(int(values.sum())) if values.notna().any() else ""
-        return totals
-
-    def _harvest_report_totals_details(self, totals: dict[str, str]) -> str:
-        return "; ".join(
-            f"{column}: {self._clean_value(totals.get(column, '')) or 'Not available'}"
-            for column in ARCGIS_REPORT_NUMBER_COLUMNS
-        )
-
-    def _harvest_report_href(self, workflow: str, report_date: str) -> str:
-        """The report's address on the public site. The dashboard sends it to the saved file."""
-        return (
-            f"{self.public_dashboard_site_base_path}/{report_date}"
-            f"/workflows/{self._slugify(workflow)}/"
-        )
-
-    def _is_harvest_report_workflow(self, workflow: str) -> bool:
-        return self._clean_value(workflow) in HARVEST_REPORT_TITLES
-
-    def _harvest_report_title(self, workflow: str) -> str:
-        return HARVEST_REPORT_TITLES[workflow]
-
-    def _harvest_reports_dir(self, workflow: str) -> Path | None:
-        workflow_name = self._clean_value(workflow)
-        if workflow_name == "py_arcgis_hub":
-            return self.arcgis_reports_dir
-        if workflow_name == "py_socrata":
-            return self.socrata_reports_dir
-        if workflow_name == "py_ckan":
-            return self.ckan_reports_dir
-        return None
-
-    def _harvest_report_filename_pattern(self, workflow: str) -> re.Pattern[str] | None:
-        workflow_name = self._clean_value(workflow)
-        if workflow_name == "py_arcgis_hub":
-            return ARCGIS_REPORT_FILENAME_PATTERN
-        if workflow_name == "py_socrata":
-            return SOCRATA_REPORT_FILENAME_PATTERN
-        if workflow_name == "py_ckan":
-            return CKAN_REPORT_FILENAME_PATTERN
-        return None
 
 if __name__ == "__main__":
     default_config = {

@@ -27,7 +27,7 @@ Each step is one commit.
 | 2 | Retire the pages with no links | Those pages go away | Done 2026-12-29 |
 | 3 | Describe each page once, and have each button build only its own pages | None | Done 2026-12-29 |
 | 4 | Use one template and one set of styles, matching the rest of the dashboard | Pages look different | Done 2026-12-29 |
-| 5 | Split what is left into smaller files | None | |
+| 5 | Split what is left into smaller files | None | Done 2026-12-29 |
 
 ### Step 2: what was retired
 
@@ -64,16 +64,25 @@ the same code. File names are no longer in the settings files.
 
 ### Step 5: the smaller files
 
-- Loading records
-- Deciding what is due
-- GitHub issues
-- Harvest reports
-- Building pages
+All of these are in `dashboard/`. `harvest_task_dashboard.py` now only decides what each
+button does.
+
+| File | What it does |
+| --- | --- |
+| `records.py` | Reads the GBL Admin files, and works out names, codes, institutions, and links |
+| `provenance.py` | Reads the dated notes in Provenance |
+| `due_dates.py` | Decides what is due, including the `queue:` and `due:` tags |
+| `github_issues.py` | Finds existing issues, and fills in new ones |
+| `geoportal_counts.py` | Looks up how many items the Geoportal has for each code |
+| `saved_reports.py` | Finds and reads the saved harvest reports and link checks |
+
+The files that end in `_page.py` or `_pages.py` work out what each page shows.
 
 ## Preparing for the harvester refactor
 
-- **Replacing GBL Admin:** Step 5 puts all reading of the GBL Admin files in one
-  place. Switching to the new tool's API should then mostly mean changing one file.
+- **Replacing GBL Admin:** The task dashboard's reading of the GBL Admin files is all in
+  `dashboard/records.py`. Switching to the new tool's API should mostly mean changing
+  that file, for the task dashboard.
 - **The `queue:` and `due:` tags:** Move these rules without redesigning them, because
   the new tool may replace them.
 
