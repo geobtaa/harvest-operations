@@ -20,7 +20,7 @@ functions belong in `utils/` or at the end of the file.
 | HDX | Yes | Done on 2026-12-28 |
 | OGM Aardvark | Yes | Done on 2026-12-28 |
 | Hyrax | Yes | Methods moved on 2026-12-28; still in use for Oregon Digital, so add a page |
-| Chicago Luna | No | Still in use for one site. Move 23 extra methods; its page still calls it a "skeleton" |
+| Chicago Luna | Yes | Done on 2026-12-28 |
 | OAI | No | Used for several sites. Move 59 extra methods; do this one last |
 
 ISGS and PASDA Portal are not listed because they are being
@@ -61,13 +61,17 @@ OGM Aardvark was done on 2026-12-28. Runs on the Texas, Wisconsin-Milwaukee, Cor
 and Princeton repositories gave identical results before and after, in every mode.
 
 Hyrax was done on 2026-12-28. The saved Oregon Digital records and 600 made-up records
-gave identical results before and after. Chicago Luna is next.
+gave identical results before and after.
+
+Chicago Luna was done on 2026-12-28. Its saved data was not on this computer, so 8,300
+made-up records were used, many with real map titles. The results were identical before
+and after. OAI is the last one.
 
 ### 4. Keep them aligned
 
 **Status:** Added on 2026-12-28 as `tests/test_harvester_template.py`. It fails if a
-harvester class has a method outside the template. The two harvesters not yet aligned
-are listed in the test; remove each one as it is finished.
+harvester class has a method outside the template. OAI, the only one not yet
+aligned, is listed in the test; remove it when it is finished.
 
 ## Deprecated harvesters
 

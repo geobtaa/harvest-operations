@@ -22,8 +22,9 @@
   </p>
 
   <p>
-    The current harvester is a skeleton. It creates the job wiring and a minimal schema-compatible output,
-    but additional field mapping will still be needed for a production harvest.
+    The harvester does not contact LUNA. It reads the raw CSV named by <code>input_csv</code> in
+    <code>config/chicago-luna.yaml</code> if that file is on this computer. Otherwise it reads
+    <code>inputs/chicago_luna.json</code>, which <code>scripts/chicago_luna_download.py</code> creates.
   </p>
 
   <h3>Run Harvester</h3>
